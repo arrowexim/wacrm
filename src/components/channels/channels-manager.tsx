@@ -1,12 +1,13 @@
 "use client";
 
-// Website stores & marketplaces (Wix, Shopify, WooCommerce, Walmart): connect a store, see its orders, keep
+// Website stores & marketplaces (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay): connect a store, see its orders, keep
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AMAZON_MARKETPLACES } from "@/lib/channels/amazon";
 import { LeadFeeds } from "@/components/sales/lead-feeds";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
@@ -58,17 +59,19 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { da
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Etsy", "eBay", "Alibaba"];
+const SOON = ["GoDaddy", "Zoho Commerce", "Etsy", "Alibaba"];
 
-type Kind = "wix" | "shopify" | "woocommerce" | "walmart";
+type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay";
 
-const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart" };
+const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart", amazon: "Amazon", ebay: "eBay" };
 
 interface Field {
   key: string;
   placeholder: string;
   secret?: boolean;
   optional?: boolean;
+  /** A dropdown instead of a text box. */
+  options?: { value: string; label: string }[];
 }
 
 const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
@@ -116,6 +119,32 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
       { key: "client_secret", placeholder: "Client Secret", secret: true },
     ],
   },
+  amazon: {
+    steps: [
+      <>In Seller Central → <b>Apps and Services → Develop Apps</b>, register as a private developer if asked, then add a new app client named “Sellora” with the <b>Product Listing</b>, <b>Inventory and Order Tracking</b> roles.</>,
+      <>Open the app’s <b>LWA credentials</b> and copy the <b>Client ID</b> and <b>Client Secret</b>. Then choose <b>Authorize</b> for your own account and copy the <b>Refresh Token</b>.</>,
+      <>Your <b>Seller ID</b> is under Settings → Account Info → Merchant Token.</>,
+    ],
+    fields: [
+      { key: "marketplace_id", placeholder: "Marketplace", options: Object.entries(AMAZON_MARKETPLACES).map(([value, m]) => ({ value, label: `Amazon ${m.label}` })) },
+      { key: "seller_id", placeholder: "Seller ID (Merchant Token)" },
+      { key: "client_id", placeholder: "LWA Client ID (amzn1.application-oa2-client…)" },
+      { key: "client_secret", placeholder: "LWA Client Secret", secret: true },
+      { key: "refresh_token", placeholder: "Refresh Token (Atzr|…)", secret: true },
+    ],
+  },
+  ebay: {
+    steps: [
+      <>At developer.ebay.com → <b>Application Keys</b>, create a <b>Production</b> keyset named “Sellora” and copy the <b>App ID</b> and <b>Cert ID</b>.</>,
+      <>Open <b>User Tokens</b>, choose “Get OAuth User Token”, sign in with your eBay seller account and allow access. Copy the <b>refresh token</b>.</>,
+      <>Stock is set only for items listed through eBay’s Inventory API; orders sync for every listing.</>,
+    ],
+    fields: [
+      { key: "client_id", placeholder: "App ID (Client ID)" },
+      { key: "client_secret", placeholder: "Cert ID (Client Secret)", secret: true },
+      { key: "refresh_token", placeholder: "Refresh token (v^1.1#…)", secret: true },
+    ],
+  },
 };
 
 function ConnectStore({ onDone }: { onDone: () => void }) {
@@ -157,7 +186,7 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
         <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
         <h2 className="font-semibold">Connect a website store</h2>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {(Object.keys(FORMS) as Kind[]).map((k) => (
           <button
             key={k}
@@ -180,7 +209,21 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
       <input className={fieldCls} placeholder="Store name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
       {/* Not a sign-in form: text inputs (secrets masked with CSS) so the
           browser never autofills a saved email and password here. */}
-      {form.fields.map((f) => (
+      {form.fields.map((f) =>
+        f.options ? (
+          <select
+            key={`${kind}-${f.key}`}
+            aria-label={f.placeholder}
+            className={fieldCls}
+            value={values[f.key] ?? ""}
+            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+          >
+            <option value="">{f.placeholder}…</option>
+            {f.options.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        ) : (
         <input
           key={`${kind}-${f.key}`}
           className={fieldCls}
@@ -195,7 +238,8 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
           data-1p-ignore
           data-lpignore="true"
         />
-      ))}
+        ),
+      )}
       <button
         onClick={submit}
         disabled={busy || !ready}
@@ -390,7 +434,7 @@ export function ChannelsManager() {
         <ConnectStore onDone={() => void load()} />
       ) : (
         <details className="rounded-2xl border bg-card p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart)</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay)</summary>
           <div className="mt-3">
             <ConnectStore onDone={() => void load()} />
           </div>
@@ -409,7 +453,7 @@ export function ChannelsManager() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold">More stores and marketplaces</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {SOON.map((s) => (
             <div key={s} className="flex items-center justify-between rounded-xl border bg-card px-3 py-2.5 text-sm">
               <span>{s}</span>

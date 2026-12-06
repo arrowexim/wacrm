@@ -6,6 +6,8 @@ import { wixAdapter } from '@/lib/channels/wix'
 import { normalizeShop, shopifyAdapter } from '@/lib/channels/shopify'
 import { normalizeWooUrl, wooAdapter } from '@/lib/channels/woocommerce'
 import { walmartAdapter } from '@/lib/channels/walmart'
+import { AMAZON_MARKETPLACES, amazonAdapter } from '@/lib/channels/amazon'
+import { ebayAdapter } from '@/lib/channels/ebay'
 import type { ChannelAdapter } from '@/lib/channels/types'
 import { CHANNEL_PUBLIC_COLUMNS, importCatalog, pullOrders, type ChannelRow } from '@/lib/channels/sync'
 
@@ -74,7 +76,29 @@ function buildAdapter(b: Record<string, unknown> | null): { adapter: ChannelAdap
     if (clientId.length < 10 || clientSecret.length < 10) return { error: 'Paste the whole Client ID and Client Secret from Walmart.' }
     return { adapter: walmartAdapter({ clientId, clientSecret }), creds: { clientId, clientSecret } }
   }
-  return { error: 'Choose Wix, Shopify, WooCommerce or Walmart.' }
+  if (b?.kind === 'amazon') {
+    const marketplaceId = str('marketplace_id')
+    const sellerId = str('seller_id')
+    const clientId = str('client_id')
+    const clientSecret = str('client_secret')
+    const refreshToken = str('refresh_token')
+    if (!AMAZON_MARKETPLACES[marketplaceId]) return { error: 'Choose the Amazon marketplace you sell in.' }
+    if (!/^[A-Z0-9]{8,20}$/.test(sellerId)) return { error: 'The Seller ID (Merchant Token) is letters and numbers, like A1B2C3D4E5F6G7.' }
+    if (!clientId.startsWith('amzn1.') || clientSecret.length < 10) return { error: 'Paste the LWA Client ID (amzn1.application-oa2-client…) and Client Secret.' }
+    if (!refreshToken.startsWith('Atzr|')) return { error: 'The Refresh Token starts with Atzr|.' }
+    const creds = { clientId, clientSecret, refreshToken, sellerId, marketplaceId }
+    return { adapter: amazonAdapter(creds), creds }
+  }
+  if (b?.kind === 'ebay') {
+    const clientId = str('client_id')
+    const clientSecret = str('client_secret')
+    const refreshToken = str('refresh_token')
+    if (clientId.length < 10 || clientSecret.length < 10) return { error: 'Paste the App ID and Cert ID from your eBay Production keyset.' }
+    if (refreshToken.length < 20) return { error: 'Paste the whole refresh token from eBay User Tokens.' }
+    const creds = { clientId, clientSecret, refreshToken }
+    return { adapter: ebayAdapter(creds), creds }
+  }
+  return { error: 'Choose Wix, Shopify, WooCommerce, Walmart, Amazon or eBay.' }
 }
 
 export async function POST(request: Request) {
