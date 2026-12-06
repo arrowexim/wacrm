@@ -1,5 +1,8 @@
-import type { NextConfig } from "next";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import createNextIntlPlugin from "next-intl/plugin";
+
+const projectDir = path.dirname(fileURLToPath(import.meta.url));
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -61,17 +64,31 @@ const SECURITY_HEADERS = [
       "form-action 'self'",
     ].join("; "),
   },
-] as const;
+];
 
 const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP_LOCALE ?? "")
-  ? (process.env.NEXT_PUBLIC_APP_LOCALE as string)
+  ? process.env.NEXT_PUBLIC_APP_LOCALE
   : "en";
 
-const nextConfig: NextConfig = {
+const MESSAGES_FILE = `./messages/${APP_LOCALE}.json`;
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   turbopack: {
     resolveAlias: {
-      "@app-messages": `./messages/${APP_LOCALE}.json`,
+      "@app-messages": MESSAGES_FILE,
     },
+  },
+  // Same alias for webpack builds. Hosts whose Linux is too old for
+  // Next's native compiler (e.g. Hostinger shared web-app plans) fall
+  // back to the WASM compiler, which cannot run Turbopack, so the
+  // build script uses webpack.
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@app-messages": path.join(projectDir, MESSAGES_FILE),
+    };
+    return config;
   },
   // Emit a self-contained server bundle (.next/standalone) so the
   // Docker image can run without node_modules or the Next CLI.
