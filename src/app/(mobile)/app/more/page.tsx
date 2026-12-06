@@ -63,7 +63,7 @@ const GROUPS: Group[] = [
   ] },
   { title: "Revenue", sub: "Money in, profit", items: [
     { label: "Profit report", icon: BarChart3, href: "/app/orders" },
-    { label: "Invoices", icon: Receipt, plan: "Export invoice and packing list PDFs with your GST details." },
+    { label: "Invoices", icon: Receipt, href: "/app/invoices" },
     { label: "Exchange rate", icon: Coins, href: "/app" },
     { label: "Discount rules", icon: Tags, href: "/export" },
   ] },
