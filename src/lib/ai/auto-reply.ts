@@ -107,7 +107,11 @@ export async function dispatchInboundToAiReply(
         .select('phone')
         .eq('id', contactId)
         .maybeSingle()
-      if (isPhoneSkipped(contact?.phone, skipPrefixes)) return
+      // AI_AUTOREPLY_TEST_NUMBERS: owner's own test phones always get the bot.
+      const testNumbers = parseSkipPrefixes(process.env.AI_AUTOREPLY_TEST_NUMBERS)
+      const digits = String(contact?.phone ?? '').replace(/\D/g, '')
+      const isTest = testNumbers.some((n) => n === digits)
+      if (!isTest && isPhoneSkipped(contact?.phone, skipPrefixes)) return
     }
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
