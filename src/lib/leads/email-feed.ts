@@ -6,7 +6,7 @@
 // owner's mailbox over IMAP with an app password. Only emails from
 // those sites are opened; nothing is sent, moved or marked read.
 // The account's AI (Settings → AI) reads each email and pulls out the
-// buyer; without AI the subject and text are saved as they are.
+// buyer. Only enquiries with a phone number or email become leads.
 // ============================================================
 
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
@@ -220,13 +220,24 @@ export function parseExtraction(raw: string): Extracted | null {
 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
 
+/** A real, unmasked email address (marketplaces often hide it as xxx.xxxx@gmail.com). */
+export function usableEmail(v: unknown): string | null {
+  const e = str(v, 200)?.toLowerCase() ?? null
+  if (!e || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return null
+  const local = e.split('@')[0]
+  if (/x{3,}|\*/.test(local) && /^[x.*_-]+$/.test(local)) return null
+  return e
+}
+
 /** Turn the AI's answer (or nothing, without AI) into a lead. Null = not an enquiry. */
 export function toLead(email: RawEnquiryEmail, x: Extracted | null): FeedLead | null {
   if (x && x.is_enquiry === false) return null
-  // Marketplace notices without AI: keep only mails that look like enquiries.
-  if (!x && !/enquir|inquir|rfq|buy(ing)? (lead|request|requirement)|quotation|interested|requirement/i.test(`${email.subject} ${email.text.slice(0, 2000)}`))
-    return null
+  // Without AI there is no phone or email to read: skip.
+  if (!x) return null
   const phone = normalizePhone(x?.phone, '')
+  // Owner's rule: a lead needs a way to reach the buyer.
+  const mail = usableEmail(x?.email)
+  if (!phone && !mail) return null
   const product = str(x?.product, 200)
   const qty = str(x?.quantity, 60)
   const message = str(x?.message, 1200)
@@ -235,11 +246,11 @@ export function toLead(email: RawEnquiryEmail, x: Extracted | null): FeedLead | 
     external_id: email.messageId.slice(0, 200),
     name: str(x?.name, 120),
     phone,
-    email: str(x?.email, 200),
+    email: mail,
     company: str(x?.company, 200),
     country: str(x?.country, 60) ?? countryFromPhone(phone),
     interest,
-    notes: [`Email: ${email.subject}`, x ? null : email.text.slice(0, 1500)].filter(Boolean).join('\n').slice(0, 4000) || null,
+    notes: `Email: ${email.subject}`.slice(0, 4000),
     received_at: email.date,
   }
 }

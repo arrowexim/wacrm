@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { explainMailError, htmlToText, parseExtraction, sourceForSender, toLead, type RawEnquiryEmail } from './email-feed'
+import { explainMailError, htmlToText, parseExtraction, usableEmail, sourceForSender, toLead, type RawEnquiryEmail } from './email-feed'
 
 const email: RawEnquiryEmail = {
   uid: 5,
@@ -50,9 +50,10 @@ describe('enquiry emails', () => {
     expect(toLead(email, { is_enquiry: false })).toBeNull()
   })
 
-  it('without AI keeps enquiry-looking emails and drops the rest', () => {
-    expect(toLead(email, null)).toMatchObject({ interest: 'New inquiry: Raw Indian hair bundles' })
-    expect(toLead({ ...email, subject: 'Your monthly invoice', text: 'Thanks for your payment.' }, null)).toBeNull()
+  it('skips enquiries with no phone and no email, and anything without AI', () => {
+    expect(toLead(email, { is_enquiry: true, name: 'Symone', country: 'United States' })).toBeNull()
+    expect(toLead(email, { is_enquiry: true, name: 'A', email: 'a@x.com' })).toMatchObject({ email: 'a@x.com' })
+    expect(toLead(email, null)).toBeNull()
   })
 
   it('explains mail login problems in plain words', () => {
@@ -68,5 +69,15 @@ describe('htmlToText', () => {
     const t = htmlToText('<html><head><style>.a{color:red}</style></head><body><p>Dear Paneer,</p><div>New RFQ &amp; quote</div></body></html>')
     expect(t).not.toContain('color')
     expect(t.replace(/\s+/g, ' ').trim()).toBe('Dear Paneer, New RFQ & quote')
+  })
+})
+
+describe('usableEmail', () => {
+  it('drops masked addresses', () => {
+    expect(usableEmail('xxx.xxxxx@gmail.com')).toBeNull()
+    expect(usableEmail('xxxxxxxxxxxxxxxxxxxx@gmail.com')).toBeNull()
+    expect(usableEmail('Ravi.Kumar@x.com')).toBe('ravi.kumar@x.com')
+    expect(usableEmail('maxx@x.com')).toBe('maxx@x.com')
+    expect(usableEmail('nope')).toBeNull()
   })
 })

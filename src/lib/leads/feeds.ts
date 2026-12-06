@@ -256,7 +256,9 @@ const SOURCE_LABEL: Record<FeedKind, string> = { indiamart: 'IndiaMART', tradein
 /** Insert leads not seen before; returns the new ones. */
 export async function saveFeedLeads(db: Db, accountId: string, source: FeedKind, leads: FeedLead[]): Promise<FeedLead[]> {
   if (!leads.length) return []
-  const unique = [...new Map(leads.map((l) => [l.external_id, l])).values()]
+  // Owner's rule: a lead needs a phone number or an email.
+  const reachable = leads.filter((l) => l.phone || l.email)
+  const unique = [...new Map(reachable.map((l) => [l.external_id, l])).values()]
   const { data: existing } = await db
     .from('leads')
     .select('external_id')
