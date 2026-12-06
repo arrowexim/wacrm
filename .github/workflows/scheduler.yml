@@ -26,7 +26,7 @@ jobs:
             exit 0
           fi
           fail=0
-          for path in /api/sales/cron /api/automations/cron /api/flows/cron; do
+          for path in /api/sales/cron /api/channels/cron /api/automations/cron /api/flows/cron; do
             code=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 240 \
               -H "x-cron-secret: $CRON_SECRET" "$CRM_URL$path" || echo 000)
             echo "$path -> $code $(head -c 300 /tmp/out.json 2>/dev/null)"

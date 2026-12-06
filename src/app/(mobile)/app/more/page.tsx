@@ -101,7 +101,7 @@ const GROUPS: Group[] = [
     { label: "Yield & wastage", icon: Factory, plan: "Yield per lot and grade." },
   ] },
   { title: "Integrations", sub: "Stores, marketplaces, apps", items: [
-    { label: "Website stores", icon: ShoppingBag, plan: "Wix, Shopify, WooCommerce, GoDaddy, Zoho: orders, buyers and stock sync both ways." },
+    { label: "Website stores", icon: ShoppingBag, href: "/app/stores" },
     { label: "Marketplaces", icon: Building2, plan: "Amazon, Walmart, Etsy, eBay, Alibaba, IndiaMART, TradeIndia: orders, messages and leads." },
     { label: "Email & Sheets", icon: Mail, plan: "Quotes by email, reports to Google Sheets." },
     { label: "Webhooks", icon: Plug, href: "/settings?tab=api" },

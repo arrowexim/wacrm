@@ -22,6 +22,7 @@ import {
   Radio,
   Settings,
   Shield,
+  Store,
   User,
   UserCog,
   Users,
@@ -106,6 +107,7 @@ const navItems: NavItem[] = [
   { href: "/leads", labelKey: "leads", icon: Target },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/products", labelKey: "productsStock", icon: Boxes },
+  { href: "/channels", labelKey: "channels", icon: Store },
   { href: "/export", labelKey: "exportStock", icon: Package },
 ];
 

@@ -1,0 +1,413 @@
+// ============================================================
+// Store sync: Wix → Sellora products, Wix orders → Sellora orders and
+// stock, Sellora stock → Wix (opt-in). Used by the API and the cron.
+// ============================================================
+
+import type { supabaseAdmin } from '@/lib/automations/admin-client'
+import { decrypt } from '@/lib/whatsapp/encryption'
+import { applyMove } from '@/lib/inventory'
+import { alertOwner } from '@/lib/sales/owner-alert'
+import {
+  bulkSetStock,
+  getCatalogVersion,
+  groupV3,
+  isSale,
+  listInventoryV3,
+  listVariantsV3,
+  mapOrder,
+  searchOrdersPage,
+  wixQty,
+  type MappedOrder,
+  type WixCreds,
+} from './wix'
+
+type Db = ReturnType<typeof supabaseAdmin>
+
+export interface ChannelRow {
+  id: string
+  account_id: string
+  kind: string
+  name: string
+  external_id: string
+  credentials_enc: string
+  catalog_version: string | null
+  currency: string | null
+  import_orders: boolean
+  push_stock: boolean
+  orders_synced_until: string | null
+  created_at: string
+  created_by: string | null
+}
+
+export const CHANNEL_PUBLIC_COLUMNS =
+  'id, kind, name, external_id, catalog_version, currency, import_orders, push_stock, status, last_error, products_synced_at, orders_synced_until, stock_pushed_at, created_at'
+
+export function credsFor(ch: Pick<ChannelRow, 'credentials_enc' | 'external_id'>): WixCreds {
+  return { apiKey: decrypt(ch.credentials_enc), siteId: ch.external_id }
+}
+
+const chunk = <T,>(arr: T[], n: number) => {
+  const out: T[][] = []
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n))
+  return out
+}
+
+export const isV3 = (v: string | null) => v === 'V3_CATALOG'
+
+// ---------------- Products ----------------
+
+export interface ImportSummary {
+  products_created: number
+  variants_created: number
+  linked_by_sku: number
+  listings: number
+}
+
+export async function importCatalog(db: Db, ch: ChannelRow, creds: WixCreds): Promise<ImportSummary> {
+  if (!isV3(ch.catalog_version)) {
+    throw new Error('This Wix store uses the older Wix catalog (V1). Orders sync works; product import for V1 stores is coming next.')
+  }
+  const [variants, inventory] = await Promise.all([listVariantsV3(creds), listInventoryV3(creds)])
+  const groups = groupV3(variants, inventory)
+  const acc = ch.account_id
+  const productKey = (pid: string) => `wix:${ch.external_id}:${pid}`
+
+  // What Sellora already has.
+  const [{ data: listings }, { data: products }, { data: allVariants }] = await Promise.all([
+    db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).limit(50000),
+    db.from('products').select('id, external_key').eq('account_id', acc).not('external_key', 'is', null).limit(50000),
+    db.from('product_variants').select('id, product_id, sku, name').eq('account_id', acc).limit(50000),
+  ])
+  const listed = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
+  const productByKey = new Map((products ?? []).map((p) => [p.external_key as string, p.id as string]))
+  const variantById = new Map((allVariants ?? []).map((v) => [v.id as string, v]))
+  // SKU → variant, only when the SKU is unique in Sellora.
+  const skuCount = new Map<string, number>()
+  for (const v of allVariants ?? []) if (v.sku) skuCount.set(String(v.sku).toLowerCase(), (skuCount.get(String(v.sku).toLowerCase()) ?? 0) + 1)
+  const bySku = new Map<string, string>()
+  for (const v of allVariants ?? []) {
+    const k = v.sku ? String(v.sku).toLowerCase() : null
+    if (k && skuCount.get(k) === 1) bySku.set(k, v.id as string)
+  }
+
+  const summary: ImportSummary = { products_created: 0, variants_created: 0, linked_by_sku: 0, listings: 0 }
+  const currency = ch.currency ?? 'USD'
+
+  // 1. Decide each variant: already listed, linked by SKU, or new.
+  type Pending = { group: (typeof groups)[number]; v: (typeof groups)[number]['variants'][number] }
+  const linkRows: { variant_id: string; group: Pending['group']; v: Pending['v'] }[] = []
+  const toCreate: Pending[] = []
+  for (const g of groups) {
+    for (const v of g.variants) {
+      const known = listed.get(`${g.externalProductId}|${v.externalVariantId}`)
+      if (known && variantById.has(known)) {
+        linkRows.push({ variant_id: known, group: g, v })
+        continue
+      }
+      const skuMatch = v.sku ? bySku.get(v.sku.toLowerCase()) : undefined
+      if (skuMatch) {
+        linkRows.push({ variant_id: skuMatch, group: g, v })
+        bySku.delete(v.sku!.toLowerCase()) // one Wix variant per Sellora variant
+        summary.linked_by_sku++
+        continue
+      }
+      toCreate.push({ group: g, v })
+    }
+  }
+
+  // 2. Products for the new variants (one per Wix product, found again by key).
+  const needProducts = [...new Map(toCreate.map((p) => [p.group.externalProductId, p.group])).values()].filter(
+    (g) => !productByKey.has(productKey(g.externalProductId)),
+  )
+  for (const part of chunk(needProducts, 300)) {
+    const { data, error } = await db
+      .from('products')
+      .insert(
+        part.map((g) => ({
+          account_id: acc,
+          name: g.name,
+          image_url: g.imageUrl,
+          option_name: g.variants.length > 1 || g.variants[0]?.name !== 'Default' ? g.optionName : null,
+          price: g.variants.length === 1 ? g.variants[0].price : null,
+          price_currency: currency,
+          unit: 'piece',
+          category: 'Wix store',
+          external_key: productKey(g.externalProductId),
+        })),
+      )
+      .select('id, external_key')
+    if (error) throw new Error(`Could not save products: ${error.message}`)
+    for (const p of data ?? []) productByKey.set(p.external_key as string, p.id as string)
+    summary.products_created += data?.length ?? 0
+  }
+
+  // 3. New variants. A product may already hold a variant with that name.
+  const existingNames = new Map<string, string>() // `${productId}|${lower name}` → variant id
+  for (const v of allVariants ?? []) existingNames.set(`${v.product_id}|${String(v.name).toLowerCase()}`, v.id as string)
+  const newVariantRows: { row: Record<string, unknown>; p: Pending }[] = []
+  for (const p of toCreate) {
+    const productId = productByKey.get(productKey(p.group.externalProductId))
+    if (!productId) continue
+    const same = existingNames.get(`${productId}|${p.v.name.toLowerCase()}`)
+    if (same) {
+      linkRows.push({ variant_id: same, group: p.group, v: p.v })
+      continue
+    }
+    newVariantRows.push({
+      p,
+      row: {
+        account_id: acc,
+        product_id: productId,
+        name: p.v.name,
+        sku: p.v.sku,
+        price: p.v.price,
+        position: p.group.variants.indexOf(p.v),
+      },
+    })
+  }
+  for (const part of chunk(newVariantRows, 500)) {
+    const { data, error } = await db.from('product_variants').insert(part.map((x) => x.row)).select('id, product_id, name')
+    if (error) throw new Error(`Could not save product options: ${error.message}`)
+    const idOf = new Map((data ?? []).map((d) => [`${d.product_id}|${String(d.name).toLowerCase()}`, d.id as string]))
+    for (const x of part) {
+      const id = idOf.get(`${x.row.product_id}|${String(x.row.name).toLowerCase()}`)
+      if (!id) continue
+      linkRows.push({ variant_id: id, group: x.p.group, v: x.p.v })
+      summary.variants_created++
+      // Opening stock: only when Wix tracks a quantity for it.
+      if (x.p.v.tracked && (x.p.v.qty ?? 0) > 0) {
+        await applyMove(db, {
+          accountId: acc,
+          variantId: id,
+          qtyChange: x.p.v.qty!,
+          reason: 'count',
+          note: `Opening stock from ${ch.name}`,
+        })
+      }
+    }
+  }
+
+  // 4. Listings (upsert keeps one row per Wix variant).
+  const now = new Date().toISOString()
+  const listingRows = linkRows.map((l) => ({
+    account_id: acc,
+    channel_id: ch.id,
+    variant_id: l.variant_id,
+    external_product_id: l.group.externalProductId,
+    external_variant_id: l.v.externalVariantId,
+    inventory_item_id: l.v.inventoryItemId,
+    inventory_revision: l.v.revision,
+    tracked: l.v.tracked,
+    updated_at: now,
+  }))
+  for (const part of chunk(listingRows, 500)) {
+    const { error } = await db.from('channel_listings').upsert(part, { onConflict: 'channel_id,external_product_id,external_variant_id' })
+    if (error) throw new Error(`Could not link products: ${error.message}`)
+  }
+  summary.listings = listingRows.length
+  await db.from('sales_channels').update({ products_synced_at: now, updated_at: now }).eq('id', ch.id)
+  return summary
+}
+
+// ---------------- Orders ----------------
+
+export interface OrdersSummary {
+  fetched: number
+  new_sales: number
+  stock_moves: number
+}
+
+export async function pullOrders(db: Db, ch: ChannelRow, creds: WixCreds, opts: { maxPages?: number } = {}): Promise<OrdersSummary> {
+  const since = ch.orders_synced_until ?? new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
+  const summary: OrdersSummary = { fetched: 0, new_sales: 0, stock_moves: 0 }
+  let cursor: string | null = null
+  let until = since
+  const all: MappedOrder[] = []
+  for (let page = 0; page < (opts.maxPages ?? 5); page++) {
+    const r = await searchOrdersPage(creds, since, cursor)
+    for (const o of r.orders) {
+      const m = mapOrder(o)
+      all.push(m)
+      if (m.external_updated_at && m.external_updated_at > until) until = m.external_updated_at
+    }
+    cursor = r.next
+    if (!cursor) break
+  }
+  summary.fetched = all.length
+  if (!all.length) return summary
+
+  const { data: before } = await db
+    .from('channel_orders')
+    .select('external_id, stock_applied_at')
+    .eq('channel_id', ch.id)
+    .in('external_id', all.map((o) => o.external_id))
+  const seen = new Map((before ?? []).map((b) => [b.external_id as string, b]))
+
+  const now = new Date().toISOString()
+  for (const part of chunk(all, 200)) {
+    const { error } = await db.from('channel_orders').upsert(
+      part.map((o) => ({ ...o, account_id: ch.account_id, channel_id: ch.id, updated_at: now })),
+      { onConflict: 'channel_id,external_id' },
+    )
+    if (error) throw new Error(`Could not save orders: ${error.message}`)
+  }
+  if (!ch.currency && all[0].currency) {
+    await db.from('sales_channels').update({ currency: all[0].currency }).eq('id', ch.id)
+  }
+
+  // Stock: each paid order is taken off stock exactly once.
+  const saleIds = all.filter(isSale).map((o) => o.external_id)
+  const { data: rows } = saleIds.length
+    ? await db
+        .from('channel_orders')
+        .select('id, external_id, number, items, total, currency, buyer_name, country, ordered_at, status, payment_status')
+        .eq('channel_id', ch.id)
+        .in('external_id', saleIds)
+        .is('stock_applied_at', null)
+    : { data: [] as never[] }
+  if (rows?.length) {
+    const { data: listings } = await db
+      .from('channel_listings')
+      .select('variant_id, external_product_id, external_variant_id')
+      .eq('channel_id', ch.id)
+      .limit(50000)
+    const byVariant = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
+    const byProduct = new Map<string, string[]>()
+    for (const l of listings ?? []) byProduct.set(l.external_product_id, [...(byProduct.get(l.external_product_id) ?? []), l.variant_id])
+
+    for (const row of rows) {
+      const old = !!row.ordered_at && row.ordered_at < ch.created_at
+      const { data: claimed } = await db
+        .from('channel_orders')
+        .update({ stock_applied_at: now, stock_note: old ? 'Placed before the store was connected: stock not changed.' : null })
+        .eq('id', row.id)
+        .is('stock_applied_at', null)
+        .select('id')
+      if (!claimed?.length || old) continue
+
+      const missing: string[] = []
+      for (const it of (row.items ?? []) as MappedOrder['items']) {
+        const pid = it.external_product_id ?? ''
+        let variantId = byVariant.get(`${pid}|${it.external_variant_id ?? ''}`)
+        if (!variantId && (byProduct.get(pid)?.length ?? 0) === 1) variantId = byProduct.get(pid)![0]
+        if (!variantId || !(it.qty > 0)) {
+          missing.push(it.name)
+          continue
+        }
+        await applyMove(db, {
+          accountId: ch.account_id,
+          variantId,
+          qtyChange: -it.qty,
+          reason: 'sale',
+          note: `${ch.name} order #${row.number ?? row.external_id}`,
+        })
+        summary.stock_moves++
+      }
+      if (missing.length) {
+        await db
+          .from('channel_orders')
+          .update({ stock_note: `Not in Sellora stock: ${missing.join(', ').slice(0, 400)}` })
+          .eq('id', row.id)
+      }
+      if (!seen.has(row.external_id as string)) {
+        summary.new_sales++
+        const items = ((row.items ?? []) as MappedOrder['items'])
+          .map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ''}`)
+          .join('\n')
+        await alertOwner({
+          title: `New ${ch.name} order #${row.number ?? ''}: ${row.currency ?? ''} ${row.total ?? ''}`,
+          message: `${row.buyer_name ?? 'Buyer'}${row.country ? `, ${row.country}` : ''}\n${items}`,
+          priority: 'high',
+        })
+      }
+    }
+  }
+
+  await db.from('sales_channels').update({ orders_synced_until: until, updated_at: now }).eq('id', ch.id)
+  return summary
+}
+
+// ---------------- Stock to the store ----------------
+
+export interface PushSummary {
+  checked: number
+  updated: number
+  failed: number
+}
+
+/**
+ * Send Sellora quantities to Wix for linked variants whose stock is
+ * managed in Sellora (at least one stock move). Off unless the owner
+ * turns on "Send stock to Wix".
+ */
+export async function pushStock(db: Db, ch: ChannelRow, creds: WixCreds): Promise<PushSummary> {
+  const summary: PushSummary = { checked: 0, updated: 0, failed: 0 }
+  if (!ch.push_stock || !isV3(ch.catalog_version)) return summary
+  const { data: listings } = await db
+    .from('channel_listings')
+    .select('id, variant_id, external_product_id, external_variant_id, inventory_item_id, pushed_qty, variant:product_variants(qty)')
+    .eq('channel_id', ch.id)
+    .limit(50000)
+  const rows = (listings ?? []).filter((l) => l.inventory_item_id)
+  if (!rows.length) return summary
+
+  const managed = new Set<string>()
+  for (const part of chunk([...new Set(rows.map((r) => r.variant_id as string))], 300)) {
+    const { data } = await db.from('inventory_moves').select('variant_id').eq('account_id', ch.account_id).in('variant_id', part).limit(100000)
+    for (const d of data ?? []) managed.add(d.variant_id as string)
+  }
+  const qtyOf = (r: (typeof rows)[number]) => {
+    const v = r.variant as unknown as { qty: number } | { qty: number }[] | null
+    return wixQty(Array.isArray(v) ? (v[0]?.qty ?? 0) : (v?.qty ?? 0))
+  }
+  const due = rows.filter((r) => managed.has(r.variant_id as string) && Number(r.pushed_qty ?? -1) !== qtyOf(r))
+  summary.checked = rows.length
+  if (!due.length) return summary
+
+  // Fresh revisions (they change whenever Wix stock changes).
+  const live = new Map((await listInventoryV3(creds)).map((i) => [i.id, i]))
+  const now = new Date().toISOString()
+  for (const part of chunk(due, 1000)) {
+    const send = part.filter((r) => live.has(r.inventory_item_id as string))
+    if (!send.length) continue
+    const results = await bulkSetStock(
+      creds,
+      send.map((r) => ({ id: r.inventory_item_id as string, revision: live.get(r.inventory_item_id as string)?.revision, quantity: qtyOf(r) })),
+    )
+    const byId = new Map(results.map((x) => [x.id, x]))
+    for (const r of send) {
+      const res = byId.get(r.inventory_item_id as string)
+      if (res && res.ok) {
+        summary.updated++
+        await db
+          .from('channel_listings')
+          .update({ pushed_qty: qtyOf(r), inventory_revision: res.revision ?? null, tracked: true, updated_at: now })
+          .eq('id', r.id)
+      } else summary.failed++
+    }
+  }
+  await db.from('sales_channels').update({ stock_pushed_at: now, updated_at: now }).eq('id', ch.id)
+  return summary
+}
+
+// ---------------- One full run (cron and "Sync now") ----------------
+
+export async function runChannel(db: Db, ch: ChannelRow, what: 'all' | 'products' | 'orders' | 'stock' = 'all') {
+  const creds = credsFor(ch)
+  const result: Record<string, unknown> = {}
+  try {
+    if (!ch.catalog_version) {
+      ch.catalog_version = await getCatalogVersion(creds)
+      await db.from('sales_channels').update({ catalog_version: ch.catalog_version }).eq('id', ch.id)
+    }
+    if (what === 'products') result.products = await importCatalog(db, ch, creds)
+    if ((what === 'all' || what === 'orders') && ch.import_orders) result.orders = await pullOrders(db, ch, creds)
+    if (what === 'all' || what === 'stock') result.stock = await pushStock(db, ch, creds)
+    await db.from('sales_channels').update({ status: 'ok', last_error: null }).eq('id', ch.id)
+    return { ok: true as const, ...result }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Sync failed'
+    await db.from('sales_channels').update({ status: 'error', last_error: message.slice(0, 500) }).eq('id', ch.id)
+    return { ok: false as const, error: message, ...result }
+  }
+}

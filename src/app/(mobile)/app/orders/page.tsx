@@ -46,6 +46,13 @@ export default function MobileOrders() {
         <div className="text-xs text-muted-foreground">Profit, orders quoted this month</div>
         <div className="mt-1 text-xl font-bold text-primary">{inr(profit)}</div>
       </div>
+      <Link href="/app/stores" className="flex items-center justify-between rounded-2xl border bg-card p-3.5 text-sm">
+        <span>
+          <b>Website store orders</b>
+          <span className="block text-xs text-muted-foreground">Wix orders, buyers and stock</span>
+        </span>
+        <span className="text-primary">Open →</span>
+      </Link>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!rows && !error && <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />}
       {rows?.length === 0 && <p className="text-center text-sm text-muted-foreground">No quotes yet.</p>}
