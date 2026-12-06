@@ -156,7 +156,7 @@ export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
       {!leads && !error && <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />}
       {leads && shown.length === 0 && (
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {leads.length === 0 ? "No leads yet. New WhatsApp buyers appear here automatically, or add / import them." : "Nothing matches."}
+          {leads.length === 0 ? "No leads yet. New WhatsApp buyers appear here automatically. Tap the upload button to add your existing chats or import a list." : "Nothing matches."}
         </p>
       )}
 
@@ -310,8 +310,32 @@ function ImportLeads({ onDone }: { onDone: () => void }) {
   const [source, setSource] = useState("alibaba");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chatsBusy, setChatsBusy] = useState(false);
   return (
     <div className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
+      <div className="flex flex-col gap-2 border-b pb-3">
+        <p className="text-xs text-muted-foreground">
+          Add a lead for every WhatsApp chat where the buyer has written to you. Chats that already have a lead are skipped.
+        </p>
+        <button
+          disabled={chatsBusy}
+          onClick={async () => {
+            setChatsBusy(true);
+            try {
+              const r = await api<{ added: number; already: number; no_buyer_message: number }>("/api/leads/from-chats", { method: "POST" });
+              toast.success(r.added ? `${r.added} WhatsApp chats added as leads` : "Every WhatsApp chat already has a lead");
+              onDone();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : String(e));
+            } finally {
+              setChatsBusy(false);
+            }
+          }}
+          className="flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-semibold disabled:opacity-50"
+        >
+          {chatsBusy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" aria-hidden="true" />} Add my WhatsApp chats
+        </button>
+      </div>
       <p className="text-xs text-muted-foreground">
         Copy your leads from Alibaba, IndiaMART, TradeIndia or a spreadsheet (with the header row if there is one) and paste them here.
         One lead per line also works: name, phone, email.
