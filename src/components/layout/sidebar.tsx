@@ -108,6 +108,7 @@ const navItems: NavItem[] = [
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
   { href: "/leads", labelKey: "leads", icon: Target },
+  { href: "/resellers", labelKey: "resellers", icon: Store },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/channels", labelKey: "channels", icon: Store },

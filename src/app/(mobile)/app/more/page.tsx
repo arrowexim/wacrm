@@ -75,10 +75,10 @@ const GROUPS: Group[] = [
     { label: "Raw material plan", icon: Package, plan: "How much raw material to buy next." },
   ] },
   { title: "Resellers", sub: "Buyers who resell", items: [
-    { label: "Resellers", icon: Store, plan: "Salons, shops and distributors with tier and buying pattern." },
-    { label: "Price tiers", icon: Tags, plan: "Wholesale price levels per tier." },
-    { label: "Standing orders", icon: Repeat, plan: "Repeat agreements with automatic quote and reminder." },
-    { label: "Reorder reminders", icon: Bell, plan: "Message a reseller when their usual reorder time comes." },
+    { label: "Resellers", icon: Store, href: "/app/resellers" },
+    { label: "Price tiers", icon: Tags, href: "/app/resellers?tab=tiers" },
+    { label: "Standing orders", icon: Repeat, href: "/app/resellers?tab=standing" },
+    { label: "Reorder reminders", icon: Bell, href: "/app/resellers?tab=due" },
   ] },
   { title: "Export finance", sub: "Costs, receipts, GST", items: [
     { label: "Expenses", icon: Wallet, href: "/app/finance" },

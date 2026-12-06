@@ -16,7 +16,7 @@ interface Task {
   due_at: string | null;
   done_at: string | null;
   priority: "low" | "normal" | "high";
-  source: "manual" | "followup_agent";
+  source: "manual" | "followup_agent" | "reorder" | "standing_order";
   conversation_id: string | null;
   contact: { id: string; name: string | null; phone: string } | null;
   lead: { id: string; name: string | null } | null;
@@ -130,6 +130,11 @@ export function TasksManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
                       {t.source === "followup_agent" && (
                         <span className="flex items-center gap-1 text-primary">
                           <Bot className="size-3" aria-hidden="true" /> Follow-up agent
+                        </span>
+                      )}
+                      {(t.source === "reorder" || t.source === "standing_order") && (
+                        <span className="flex items-center gap-1 text-primary">
+                          <Bot className="size-3" aria-hidden="true" /> {t.source === "reorder" ? "Reorder reminder" : "Standing order"}
                         </span>
                       )}
                       {chat ? (
