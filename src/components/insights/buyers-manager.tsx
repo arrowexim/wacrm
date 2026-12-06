@@ -5,7 +5,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Search } from "lucide-react";
+import { Copy, Loader2, Search } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 interface Buyer {
@@ -259,6 +260,7 @@ export function BuyerProfile({ id, chatHref = (c: string) => `/inbox?c=${c}`, in
           {p.resellers[0] && <span className="h-9 rounded-xl border px-3 text-sm leading-9">Reseller{p.resellers[0].reorder_days ? ` · reorders every ${p.resellers[0].reorder_days} days` : ""}</span>}
         </div>
       </div>
+      <PortalLink contactId={c.id} />
       {p.tasks.filter((t) => !t.done_at).length > 0 && (
         <div className="rounded-2xl border bg-card p-3">
           <div className="mb-1 text-xs font-semibold">Open tasks</div>
@@ -289,6 +291,72 @@ export function BuyerProfile({ id, chatHref = (c: string) => `/inbox?c=${c}`, in
           ))
         )}
       </div>
+    </div>
+  );
+}
+
+/** The buyer's private page: orders, payment links, tracking and invoices. */
+function PortalLink({ contactId }: { contactId: string }) {
+  const [link, setLink] = useState<{ token: string; enabled: boolean } | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setLink((await api<{ link: { token: string; enabled: boolean } | null }>(`/api/buyers/${contactId}/portal`)).link);
+    } catch {
+      setLink(null);
+    }
+  }, [contactId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const run = async (method: "POST" | "PATCH", body?: unknown, ok?: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/buyers/${contactId}/portal`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b?.error ?? "Could not update the link.");
+      if (ok) toast.success(ok);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (link === undefined) return null;
+  const url = link && typeof window !== "undefined" ? `${window.location.origin}/p/${link.token}` : "";
+  return (
+    <div className="rounded-2xl border bg-card p-3 text-sm">
+      <div className="mb-1 text-xs font-semibold">Buyer page</div>
+      <p className="text-xs text-muted-foreground">A private page for this buyer with their orders, payment links, tracking and invoices. Only people with the link can open it.</p>
+      {!link ? (
+        <button disabled={busy} onClick={() => run("POST", undefined, "Link made. Copy it to send to the buyer.")} className="mt-2 h-9 rounded-xl border px-3 text-xs font-semibold">
+          Make a buyer page link
+        </button>
+      ) : (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <div className="flex gap-2">
+            <input readOnly value={link.enabled ? url : "Turned off"} aria-label="Buyer page link" className="h-9 w-full rounded-xl border bg-background px-3 text-xs" />
+            {link.enabled && (
+              <button
+                aria-label="Copy link"
+                onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Copied"), () => toast.error("Could not copy"))}
+                className="flex size-9 flex-none items-center justify-center rounded-xl border"
+              >
+                <Copy className="size-4" />
+              </button>
+            )}
+          </div>
+          <div className="flex gap-1.5">
+            <button disabled={busy} onClick={() => run("PATCH", { enabled: !link.enabled }, link.enabled ? "Turned off" : "Turned on")} className="h-8 flex-1 rounded-full border text-xs font-semibold">
+              {link.enabled ? "Turn off" : "Turn on"}
+            </button>
+            <button disabled={busy} onClick={() => run("POST", undefined, "New link made. The old one no longer works.")} className="h-8 flex-1 rounded-full border text-xs font-semibold">
+              Change address
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

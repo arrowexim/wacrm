@@ -13,7 +13,7 @@ import {
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
 import { parseReplyActions } from '@/lib/sales/reply-actions'
-import { PRODUCT_PHOTOS } from '@/lib/sales/product-photos'
+import { mergeBotPhotos, type BotPhotoRow } from '@/lib/share'
 import { QuoteError, formatQuote, quoteOrder } from '@/lib/sales/pricing'
 import { createPaymentLink } from '@/lib/sales/payment-link'
 import { createQuotation, readyStockSummary } from '@/lib/export/quotations'
@@ -272,8 +272,15 @@ export async function dispatchInboundToAiReply(
     if (actions.text) await send(actions.text)
 
     // Real product photos the bot asked for ([[PHOTO key]]).
+    // The account's own photos (Product photos screen) win over the built-in ones.
+    let photos = mergeBotPhotos(null)
+    if (actions.photos.length) {
+      const { data: own } = await db.from('bot_photos').select('key, image_url, caption, page_url').eq('account_id', accountId)
+      photos = mergeBotPhotos(own as BotPhotoRow[] | null)
+    }
     for (const key of actions.photos) {
-      const photo = PRODUCT_PHOTOS[key]
+      const photo = photos[key]
+      if (!photo) continue
       try {
         await engineSendMedia({
           accountId,

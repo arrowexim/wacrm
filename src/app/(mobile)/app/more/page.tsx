@@ -53,13 +53,13 @@ const GROUPS: Group[] = [
     { label: "Products & stock", icon: Boxes, href: "/app/stock" },
     { label: "Raw lots", icon: Layers, href: "/export" },
     { label: "Payment links", icon: CreditCard, href: "/app/orders" },
-    { label: "Product photos", icon: ImageIcon, plan: "Manage the photos the bot sends (today they come from your website)." },
+    { label: "Product photos", icon: ImageIcon, href: "/app/share?tab=photos" },
   ] },
   { title: "Buyer experience", sub: "What buyers see", items: [
-    { label: "Buyer portal", icon: User, plan: "Private page per buyer: quotes, invoices, payments, tracking." },
-    { label: "Catalogue link", icon: Globe, plan: "Live price list and photos in one shareable link." },
+    { label: "Buyer portal", icon: User, href: "/app/buyers" },
+    { label: "Catalogue link", icon: Globe, href: "/app/share" },
     { label: "Reviews", icon: Star, plan: "Ask for reviews after delivery." },
-    { label: "Website chat", icon: MessageCircle, plan: "WhatsApp chat button for your website that lands in the CRM." },
+    { label: "Website chat", icon: MessageCircle, href: "/app/share?tab=chat" },
   ] },
   { title: "Revenue", sub: "Money in, profit", items: [
     { label: "Profit report", icon: BarChart3, href: "/app/orders" },

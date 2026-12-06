@@ -37,6 +37,7 @@ import {
   Sun,
   MessagesSquare,
   MessageSquareWarning,
+  Share2,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -121,6 +122,7 @@ const navItems: NavItem[] = [
   { href: "/team", labelKey: "team", icon: MessagesSquare },
   { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/channels", labelKey: "channels", icon: Store },
+  { href: "/share", labelKey: "share", icon: Share2 },
   { href: "/invoices", labelKey: "invoices", icon: Receipt },
   { href: "/production", labelKey: "production", icon: Factory },
   { href: "/finance", labelKey: "finance", icon: Wallet },
