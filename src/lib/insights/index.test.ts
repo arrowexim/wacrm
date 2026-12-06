@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buyerSegments,
   buyerSummaries,
   countryBreakdown,
   forecastNextMonth,
@@ -77,5 +78,23 @@ describe('insights', () => {
     ])
     const plan = stockPlan([{ variant_id: 'v1', name: 'Wavy 18"', qty: 10 }, { variant_id: 'v2', name: 'Slow', qty: 5 }], new Map([['v1', 30]]))
     expect(plan).toEqual([{ variant_id: 'v1', name: 'Wavy 18"', qty: 10, sold_30d: 30, days_left: 10, suggest: 50 }])
+  })
+})
+
+describe('buyerSegments', () => {
+  it('groups buyers by score, recency, order count and country', () => {
+    const mk = (id: string, orders: number, last: string | null, score: 'A' | 'B' | 'C' | 'lead', country: string | null = null) =>
+      ({ contact_id: id, name: id, phone: null, country, orders, value_usd: 0, last_order_at: last, score })
+    const segs = buyerSegments(
+      [mk('a', 4, '2026-11-20', 'A', 'US'), mk('b', 1, '2026-03-01', 'B', 'US'), mk('c', 0, null, 'lead'), mk('d', 1, '2026-11-01', 'B', 'UK')],
+      '2026-12-06',
+    )
+    const get = (k: string) => segs.find((s) => s.key === k)?.contact_ids
+    expect(get('top')).toEqual(['a'])
+    expect(get('lapsed')).toEqual(['b'])
+    expect(get('once')).toEqual(['b', 'd'])
+    expect(get('repeat')).toEqual(['a'])
+    expect(get('never')).toEqual(['c'])
+    expect(get('country:US')).toEqual(['a', 'b'])
   })
 })

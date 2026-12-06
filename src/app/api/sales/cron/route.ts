@@ -4,6 +4,7 @@ import { cronAuthorized } from '@/lib/cron-auth'
 import { runFollowups } from '@/lib/leads/followups'
 import { syncOpenQuotations } from '@/lib/export/quotations'
 import { runResellerReminders } from '@/lib/resellers'
+import { runStockAgent } from '@/lib/agents/stock'
 
 // Scheduled sales jobs (every ~30 min): detect paid payment links for
 // every account, then run the follow-up agent.
@@ -27,5 +28,9 @@ export async function GET(request: Request) {
     console.warn('[sales cron] reseller reminders failed', e)
     return null
   })
-  return NextResponse.json({ paid, followups, resellers })
+  const stock = await runStockAgent(db).catch((e) => {
+    console.warn('[sales cron] stock agent failed', e)
+    return null
+  })
+  return NextResponse.json({ paid, followups, resellers, stock })
 }

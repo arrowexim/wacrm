@@ -329,3 +329,29 @@ export function stockPlan(
     .filter((r) => r.sold_30d > 0)
     .sort((a, b) => (a.days_left ?? 1e9) - (b.days_left ?? 1e9))
 }
+
+export interface Segment {
+  key: string
+  label: string
+  hint: string
+  contact_ids: string[]
+}
+
+/** Ready-made groups of buyers for follow-ups and campaigns. */
+export function buyerSegments(buyers: BuyerSummary[], today: string): Segment[] {
+  const days = (d: string | null) => (d ? (Date.parse(today) - Date.parse(d.slice(0, 10))) / 86_400_000 : Infinity)
+  const ids = (f: (b: BuyerSummary) => boolean) => buyers.filter(f).map((b) => b.contact_id)
+  const segs: Segment[] = [
+    { key: 'top', label: 'Top buyers', hint: 'Score A: high value or repeat, bought in the last 4 months', contact_ids: ids((b) => b.score === 'A') },
+    { key: 'lapsed', label: 'Gone quiet', hint: 'Bought before, nothing in 120+ days', contact_ids: ids((b) => b.orders > 0 && days(b.last_order_at) > 120) },
+    { key: 'once', label: 'Bought once', hint: 'One order so far: good for a second-order offer', contact_ids: ids((b) => b.orders === 1) },
+    { key: 'repeat', label: 'Repeat buyers', hint: '3 or more orders', contact_ids: ids((b) => b.orders >= 3) },
+    { key: 'never', label: 'Never bought', hint: 'Chatted or enquired, no paid order yet', contact_ids: ids((b) => b.orders === 0) },
+  ]
+  const byCountry = new Map<string, string[]>()
+  for (const b of buyers) if (b.country && b.orders > 0) byCountry.set(b.country, [...(byCountry.get(b.country) ?? []), b.contact_id])
+  for (const [country, list] of [...byCountry.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 8)) {
+    segs.push({ key: `country:${country}`, label: `Buyers in ${country}`, hint: 'Paid at least once', contact_ids: list })
+  }
+  return segs
+}

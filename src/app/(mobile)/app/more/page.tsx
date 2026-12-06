@@ -21,9 +21,9 @@ const GROUPS: Group[] = [
     { label: "Sales agent", icon: Bot, href: "/agents" },
     { label: "Follow-up agent", icon: Repeat, href: "/app/tasks" },
     { label: "Service agent", icon: MessageCircle, plan: "Answers “where is my order?” with live tracking and opens a case when something is wrong." },
-    { label: "Stock agent", icon: Boxes, plan: "Warns when a popular product runs low and suggests what to produce." },
+    { label: "Stock agent", icon: Boxes, href: "/app/tasks" },
     { label: "Marketing agent", icon: Megaphone, plan: "Drafts broadcast offers and picks buyers, for you to approve." },
-    { label: "Daily brief", icon: Sparkles, plan: "Morning summary: leads, payments, unpaid quotes, low stock, rate." },
+    { label: "Daily brief", icon: Sparkles, href: "/app/brief" },
   ] },
   { title: "Sales", sub: "Win buyers: leads, deals, quotes", items: [
     { label: "Leads", icon: UserPlus, href: "/app/leads" },
@@ -35,7 +35,7 @@ const GROUPS: Group[] = [
   ] },
   { title: "Service", sub: "Look after buyers", items: [
     { label: "Shared inbox", icon: MessageSquare, href: "/inbox" },
-    { label: "Complaints", icon: ShieldCheck, plan: "Track order problems from report to solved." },
+    { label: "Complaints", icon: ShieldCheck, href: "/app/complaints" },
     { label: "Shipment tracking", icon: Truck, href: "/app/orders" },
     { label: "Quick replies", icon: Zap, href: "/settings?tab=quick-replies" },
     { label: "Knowledge base", icon: FileText, href: "/agents" },
@@ -43,7 +43,7 @@ const GROUPS: Group[] = [
   { title: "Marketing", sub: "Bring buyers back, find new ones", items: [
     { label: "Broadcasts", icon: Radio, href: "/broadcasts" },
     { label: "Templates", icon: FileText, href: "/settings?tab=templates" },
-    { label: "Segments", icon: Filter, plan: "Buyer groups by country, type, last order and product." },
+    { label: "Segments", icon: Filter, href: "/app/buyers?tab=segments" },
     { label: "Automations", icon: Zap, href: "/automations" },
     { label: "Flows", icon: Workflow, href: "/flows" },
     { label: "Lead sources", icon: Search, href: "/app/analytics?tab=sources" },
@@ -109,7 +109,7 @@ const GROUPS: Group[] = [
   ] },
   { title: "Team", sub: "Work with staff", items: [
     { label: "Team members", icon: UsersRound, href: "/settings?tab=members" },
-    { label: "Team chat", icon: MessageSquare, plan: "Private staff chat inside the CRM." },
+    { label: "Team chat", icon: MessageSquare, href: "/app/team" },
     { label: "Slack", icon: Cable, plan: "Optional: alerts to Slack." },
   ] },
   { title: "Settings", sub: "", items: [

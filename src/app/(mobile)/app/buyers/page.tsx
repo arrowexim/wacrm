@@ -6,7 +6,7 @@ import { BuyersManager } from "@/components/insights/buyers-manager";
 
 function Inner() {
   const t = useSearchParams().get("tab");
-  return <BuyersManager base="/app/buyers" initialTab={t === "duplicates" ? "duplicates" : "buyers"} />;
+  return <BuyersManager base="/app/buyers" initialTab={t === "duplicates" || t === "segments" ? t : "buyers"} />;
 }
 
 export default function MobileBuyers() {

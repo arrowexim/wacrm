@@ -18,6 +18,13 @@ interface Buyer {
   last_order_at: string | null;
   score: "A" | "B" | "C" | "lead";
 }
+interface Segment {
+  key: string;
+  label: string;
+  hint: string;
+  contact_ids: string[];
+}
+type BuyersTab = "buyers" | "segments" | "duplicates";
 interface Dup {
   reason: string;
   contacts: { id: string; name: string | null; phone: string | null; email: string | null }[];
@@ -36,10 +43,11 @@ const chip = (on: boolean) =>
 const SCORE_CLS = { A: "bg-primary text-primary-foreground", B: "bg-primary/15 text-primary", C: "bg-muted text-muted-foreground", lead: "border text-muted-foreground" };
 const usd = (n: number) => `$${Number(n).toLocaleString("en", { maximumFractionDigits: 0 })}`;
 
-export function BuyersManager({ base = "/buyers", initialTab = "buyers" }: { base?: string; initialTab?: "buyers" | "duplicates" }) {
-  const [data, setData] = useState<{ buyers: Buyer[]; duplicates: Dup[] } | null>(null);
+export function BuyersManager({ base = "/buyers", initialTab = "buyers" }: { base?: string; initialTab?: BuyersTab }) {
+  const [data, setData] = useState<{ buyers: Buyer[]; duplicates: Dup[]; segments?: Segment[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"buyers" | "duplicates">(initialTab);
+  const [tab, setTab] = useState<BuyersTab>(initialTab);
+  const [openSeg, setOpenSeg] = useState<string | null>(null);
   const [score, setScore] = useState<"all" | "A" | "B" | "C" | "lead">("all");
   const [q, setQ] = useState("");
   const load = useCallback(async () => {
@@ -74,6 +82,7 @@ export function BuyersManager({ base = "/buyers", initialTab = "buyers" }: { bas
       <p className="text-[11px] text-muted-foreground">A: $1,000+ or 3+ orders, bought in the last 4 months. B: bought this year. C: bought before that.</p>
       <div className="flex gap-1.5">
         <button onClick={() => setTab("buyers")} className={chip(tab === "buyers")}>Buyers</button>
+        <button onClick={() => setTab("segments")} className={chip(tab === "segments")}>Segments</button>
         <button onClick={() => setTab("duplicates")} className={chip(tab === "duplicates")}>
           Possible duplicates{data?.duplicates.length ? ` (${data.duplicates.length})` : ""}
         </button>
@@ -105,6 +114,8 @@ export function BuyersManager({ base = "/buyers", initialTab = "buyers" }: { bas
             ))}
           </ul>
         </>
+      ) : tab === "segments" ? (
+        <Segments buyers={data.buyers} segments={data.segments ?? []} base={base} open={openSeg} setOpen={setOpenSeg} />
       ) : data.duplicates.length === 0 ? (
         <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">No likely duplicates found.</p>
       ) : (
@@ -122,6 +133,62 @@ export function BuyersManager({ base = "/buyers", initialTab = "buyers" }: { bas
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function csvCell(v: unknown) {
+  const t = v == null ? "" : String(v);
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+
+function Segments({ buyers, segments, base, open, setOpen }: { buyers: Buyer[]; segments: Segment[]; base: string; open: string | null; setOpen: (k: string | null) => void }) {
+  const byId = useMemo(() => new Map(buyers.map((b) => [b.contact_id, b])), [buyers]);
+  const download = (s: Segment) => {
+    const rows = [["Name", "Phone", "Country", "Orders", "Value USD", "Last order"]];
+    for (const id of s.contact_ids) {
+      const b = byId.get(id);
+      if (b) rows.push([b.name ?? "", b.phone ?? "", b.country ?? "", String(b.orders), String(b.value_usd), b.last_order_at?.slice(0, 10) ?? ""]);
+    }
+    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `segment-${s.key.replace(/[^a-z0-9]+/gi, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  if (!segments.length) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">No segments yet.</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">Ready-made groups of buyers. Open one to see who is in it, or download it as a list. Nothing is sent to anyone from here.</p>
+      {segments.map((s) => (
+        <div key={s.key} className="rounded-2xl border bg-card p-3 text-sm">
+          <div className="flex items-center gap-2">
+            <button onClick={() => setOpen(open === s.key ? null : s.key)} className="min-w-0 flex-1 text-left">
+              <div className="font-semibold">{s.label} <span className="text-muted-foreground">({s.contact_ids.length})</span></div>
+              <div className="truncate text-xs text-muted-foreground">{s.hint}</div>
+            </button>
+            {s.contact_ids.length > 0 && (
+              <button onClick={() => download(s)} className="h-8 rounded-full border px-3 text-xs font-semibold">CSV</button>
+            )}
+          </div>
+          {open === s.key && (
+            <ul className="mt-2 flex flex-col">
+              {s.contact_ids.slice(0, 100).map((id) => {
+                const b = byId.get(id);
+                return (
+                  <li key={id}>
+                    <Link href={`${base}/${id}`} className="block truncate border-t py-1 text-xs text-primary">
+                      {[b?.name, b?.phone, b?.country].filter(Boolean).join(" · ") || "Buyer"}
+                    </Link>
+                  </li>
+                );
+              })}
+              {s.contact_ids.length > 100 && <li className="border-t py-1 text-xs text-muted-foreground">and {s.contact_ids.length - 100} more in the CSV</li>}
+            </ul>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

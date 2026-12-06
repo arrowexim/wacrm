@@ -34,6 +34,9 @@ import {
   Factory,
   Wallet,
   BarChart3,
+  Sun,
+  MessagesSquare,
+  MessageSquareWarning,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -100,6 +103,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+  { href: "/brief", labelKey: "brief", icon: Sun },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
@@ -113,6 +117,8 @@ const navItems: NavItem[] = [
   { href: "/buyers", labelKey: "buyers", icon: UsersRound },
   { href: "/analytics", labelKey: "analytics", icon: BarChart3 },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
+  { href: "/complaints", labelKey: "complaints", icon: MessageSquareWarning },
+  { href: "/team", labelKey: "team", icon: MessagesSquare },
   { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/channels", labelKey: "channels", icon: Store },
   { href: "/invoices", labelKey: "invoices", icon: Receipt },
