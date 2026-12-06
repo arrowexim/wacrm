@@ -502,10 +502,16 @@ async function stockShortfall(
   order: import('@/lib/sales/pricing').OrderInput,
 ): Promise<string | null> {
   try {
-    const { data } = await db.from('stock_items').select('product, length, qty').eq('account_id', accountId)
+    const { data } = await db
+      .from('product_variants')
+      .select('external_key, qty')
+      .eq('account_id', accountId)
+      .like('external_key', 'hair:%:%')
     if (!data || data.length === 0) return null // stock not tracked yet
+    const qtyOf = (product: string, length: number) =>
+      Number(data.find((v) => v.external_key === `hair:${product}:${length}`)?.qty ?? 0)
     const missing = stockNeeds(order)
-      .map((n) => ({ n, have: data.find((s) => s.product === n.product && s.length === n.length)?.qty ?? 0 }))
+      .map((n) => ({ n, have: qtyOf(n.product, n.length) }))
       .filter(({ n, have }) => have < n.qty)
       .map(({ n, have }) => `${n.product} ${n.length}" need ${n.qty}, have ${have}`)
     return missing.length ? missing.join('; ') : null

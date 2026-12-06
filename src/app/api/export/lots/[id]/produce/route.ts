@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { applyMove, hairVariantId } from '@/lib/inventory'
 import { LOT_GRADES, STOCK_LENGTHS, STOCK_PRODUCTS, costBatch, lengthFitsGrade, type LotGrade } from '@/lib/export/costing'
 
 // Record one production batch: raw kg used from the lot + finished pieces
@@ -71,17 +72,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
     .eq('id', lot.id)
   for (const i of batch.lines) {
-    const { error } = await db.rpc('apply_stock_move', {
-      p_account_id: ctx.accountId,
-      p_product: i.product,
-      p_length: i.length,
-      p_qty_change: i.qty,
-      p_unit_cost_inr: i.unit_cost_inr,
-      p_reason: 'produce',
-      p_lot_id: lot.id,
-      p_note: `Lot ${lot.code}, batch ${saved.id.slice(0, 8)}`,
-    })
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    try {
+      const variantId = await hairVariantId(db, ctx.accountId, i.product, i.length)
+      await applyMove(db, {
+        accountId: ctx.accountId,
+        variantId,
+        qtyChange: i.qty,
+        unitCost: i.unit_cost_inr,
+        reason: 'produce',
+        lotId: lot.id,
+        userId: ctx.userId,
+        note: `Lot ${lot.code}, batch ${saved.id.slice(0, 8)}`,
+      })
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+    }
   }
   return NextResponse.json({ ok: true, batch })
 }

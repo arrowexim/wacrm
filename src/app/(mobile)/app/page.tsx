@@ -37,11 +37,11 @@ export default function MobileHome() {
   const todo = [
     { label: "Chats handed to you", count: s.needs_you, href: "/app/chats?filter=needs" },
     { label: "Quotes waiting for payment", count: s.unpaid_quotes, href: "/app/orders" },
-    { label: "Lengths out of stock", count: s.out_of_stock, href: "/app/stock" },
+    { label: "Items low or out of stock", count: s.out_of_stock, href: "/app/stock" },
   ];
   const quick = [
     { label: "+ New quote", href: "/export" },
-    { label: "Record batch", href: "/export" },
+    { label: "Stock in / out", href: "/app/stock" },
     { label: "Broadcast", href: "/broadcasts" },
     { label: "AI Agent", href: "/agents" },
   ];

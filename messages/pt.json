@@ -29,6 +29,7 @@
     "flows": "Fluxos",
     "aiAgents": "Agentes de IA",
     "exportStock": "Exportação e estoque",
+    "productsStock": "Produtos e estoque",
     "settings": "Configurações",
     "beta": "Beta",
     "unreadConversations": "{count} {count, plural, =1 {conversa não lida} other {conversas não lidas}}",

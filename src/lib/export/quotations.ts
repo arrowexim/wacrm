@@ -11,6 +11,7 @@ import { quoteOrder, type OrderInput, type Quote } from '@/lib/sales/pricing'
 import { createPaymentLink, isPaymentLinkPaid, type PaymentLinkResult } from '@/lib/sales/payment-link'
 import { alertOwner, inboxLink } from '@/lib/sales/owner-alert'
 import { orderProfit, stockNeeds } from './costing'
+import { applyMove, hairVariantId, readyStockText } from '@/lib/inventory'
 import { getInrPerUsd } from './fx'
 
 // The service-role client; typed loosely so this module works with the
@@ -85,26 +86,22 @@ export async function markQuotationPaid(db: Db, accountId: string, quotationId: 
   let costInr = 0
   const short: { product: string; length: number; qty: number }[] = []
   for (const n of needs) {
-    const { data: before } = await db
-      .from('stock_items')
-      .select('qty')
-      .eq('account_id', accountId)
-      .eq('product', n.product)
-      .eq('length', n.length)
-      .maybeSingle()
-    const onHand = Number(before?.qty ?? 0)
-    if (onHand < n.qty) short.push({ ...n, qty: n.qty - Math.max(0, onHand) })
-    const { data: unitCost, error } = await db.rpc('apply_stock_move', {
-      p_account_id: accountId,
-      p_product: n.product,
-      p_length: n.length,
-      p_qty_change: -n.qty,
-      p_unit_cost_inr: 0,
-      p_reason: 'sale',
-      p_quotation_id: quotationId,
-    })
-    if (error) console.error('[export] stock deduction failed:', error)
-    costInr += Number(unitCost ?? 0) * n.qty
+    try {
+      const variantId = await hairVariantId(db, accountId, n.product, n.length)
+      const { data: before } = await db.from('product_variants').select('qty').eq('id', variantId).maybeSingle()
+      const onHand = Number(before?.qty ?? 0)
+      if (onHand < n.qty) short.push({ ...n, qty: n.qty - Math.max(0, onHand) })
+      const unitCost = await applyMove(db, {
+        accountId,
+        variantId,
+        qtyChange: -n.qty,
+        reason: 'sale',
+        quotationId,
+      })
+      costInr += unitCost * n.qty
+    } catch (err) {
+      console.error('[export] stock deduction failed:', err)
+    }
   }
 
   const fx = await getInrPerUsd(db)
@@ -155,19 +152,5 @@ export async function syncOpenQuotations(db: Db, accountId: string): Promise<num
 
 /** Short list of ready stock for the bot, e.g. "wavy_1b: 18" x12, 20" x4". */
 export async function readyStockSummary(db: Db, accountId: string): Promise<string | null> {
-  const { data } = await db
-    .from('stock_items')
-    .select('product, length, qty')
-    .eq('account_id', accountId)
-    .gt('qty', 0)
-    .order('product')
-    .order('length')
-  if (!data || data.length === 0) return null
-  const by = new Map<string, string[]>()
-  for (const r of data) {
-    const arr = by.get(r.product) ?? []
-    arr.push(`${r.length}" x${r.qty}`)
-    by.set(r.product, arr)
-  }
-  return [...by.entries()].map(([p, l]) => `${p}: ${l.join(', ')}`).join('\n')
+  return readyStockText(db, accountId)
 }

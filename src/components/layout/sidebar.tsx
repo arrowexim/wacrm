@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  Boxes,
   MessageSquare,
   Radio,
   Settings,
@@ -100,6 +101,7 @@ const navItems: NavItem[] = [
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
+  { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/export", labelKey: "exportStock", icon: Package },
 ];
 

@@ -36,7 +36,12 @@ export async function GET() {
           .gte('created_at', dayStart),
       ),
       count(supabase.from('quotations').select('id', { count: 'exact', head: true }).eq('status', 'sent')),
-      count(supabase.from('stock_items').select('id', { count: 'exact', head: true }).lte('qty', 0)),
+      supabase
+        .from('product_variants')
+        .select('qty, low_stock_at, product:products!inner(active)')
+        .eq('product.active', true)
+        .limit(5000)
+        .then((r) => (r.data ?? []).filter((v) => Number(v.qty) <= 0 || Number(v.qty) <= Number(v.low_stock_at)).length),
       supabase.from('quotations').select('total_usd, profit_inr').eq('status', 'paid').gte('paid_at', monthStart),
       getInrPerUsd(admin),
     ])

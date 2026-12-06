@@ -31,7 +31,7 @@ const TITLES: Record<string, string> = {
   "/app": "Home",
   "/app/chats": "Chats",
   "/app/orders": "Orders & profit",
-  "/app/stock": "Stock",
+  "/app/stock": "Products & stock",
   "/app/more": "All features",
 };
 

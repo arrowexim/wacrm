@@ -3,16 +3,27 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { STOCK_LENGTHS, STOCK_PRODUCTS, productLabel } from '@/lib/export/costing'
 import { getInrPerUsd } from '@/lib/export/fx'
+import { applyMove, hairVariantId } from '@/lib/inventory'
 
-// Finished stock by product + length, plus today's INR/USD rate.
+// Hair price-list stock (product code + length), read from the universal
+// products/variants it is stored in, plus today's INR/USD rate.
 
 export async function GET() {
   try {
     const { supabase } = await getCurrentAccount()
-    const { data, error } = await supabase.from('stock_items').select('*').order('product').order('length')
+    const { data, error } = await supabase
+      .from('product_variants')
+      .select('external_key, qty, avg_cost')
+      .like('external_key', 'hair:%:%')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const stock = (data ?? [])
+      .map((v) => {
+        const [, product, len] = String(v.external_key).split(':')
+        return { product, length: Number(len), qty: Number(v.qty), avg_cost_inr: Number(v.avg_cost), label: productLabel(product) }
+      })
+      .filter((s) => STOCK_PRODUCTS.includes(s.product) && STOCK_LENGTHS.includes(s.length))
+      .sort((a, b) => a.product.localeCompare(b.product) || a.length - b.length)
     const fx = await getInrPerUsd(supabaseAdmin())
-    const stock = (data ?? []).map((s) => ({ ...s, label: productLabel(s.product) }))
     return NextResponse.json({
       stock,
       fx,
@@ -40,15 +51,20 @@ export async function POST(request: Request) {
   if (!STOCK_PRODUCTS.includes(product) || !STOCK_LENGTHS.includes(length) || !Number.isInteger(change) || change === 0) {
     return NextResponse.json({ error: 'Choose product, length and a non-zero quantity.' }, { status: 400 })
   }
-  const { error } = await supabaseAdmin().rpc('apply_stock_move', {
-    p_account_id: ctx.accountId,
-    p_product: product,
-    p_length: length,
-    p_qty_change: change,
-    p_unit_cost_inr: unitCost >= 0 ? unitCost : 0,
-    p_reason: 'adjust',
-    p_note: typeof b?.note === 'string' ? b.note.slice(0, 200) : null,
-  })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  try {
+    const db = supabaseAdmin()
+    const variantId = await hairVariantId(db, ctx.accountId, product, length)
+    await applyMove(db, {
+      accountId: ctx.accountId,
+      variantId,
+      qtyChange: change,
+      unitCost: unitCost >= 0 ? unitCost : 0,
+      reason: 'adjust',
+      userId: ctx.userId,
+      note: typeof b?.note === 'string' ? b.note.slice(0, 200) : null,
+    })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 })
+  }
   return NextResponse.json({ ok: true })
 }

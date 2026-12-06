@@ -50,7 +50,7 @@ const GROUPS: Group[] = [
   ] },
   { title: "Commerce", sub: "Products, stock, getting paid", items: [
     { label: "Price list", icon: Tags, href: "/export" },
-    { label: "Stock", icon: Boxes, href: "/app/stock" },
+    { label: "Products & stock", icon: Boxes, href: "/app/stock" },
     { label: "Raw lots", icon: Layers, href: "/export" },
     { label: "Payment links", icon: CreditCard, href: "/app/orders" },
     { label: "Product photos", icon: ImageIcon, plan: "Manage the photos the bot sends (today they come from your website)." },
