@@ -61,14 +61,14 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-background">
+      <div className="sellora flex h-dvh items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
+    <div className="sellora flex h-dvh flex-col bg-background text-foreground">
       <header className="flex items-center justify-between px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex flex-col">
           <span className="truncate text-xs uppercase tracking-wide text-muted-foreground">{account?.name ?? ""}</span>
@@ -83,7 +83,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>
-      <nav className="grid grid-cols-5 border-t bg-card/80 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur">
+      <nav className="grid grid-cols-5 border-t bg-background px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur">
         {TABS.map((t) => {
           const active = t.href === "/app" ? pathname === "/app" : pathname.startsWith(t.href);
           return (

@@ -9,6 +9,6 @@
   },
   "android": {
     "appendUserAgent": "ArrowEximApp SelloraApp",
-    "backgroundColor": "#0b0b10"
+    "backgroundColor": "#000000"
   }
 }

@@ -54,7 +54,7 @@ export default function MobileStock() {
             <div key={len} className="flex items-center justify-between border-b py-2.5 text-sm last:border-0">
               <span>{len}&quot;</span>
               <span className="text-xs text-muted-foreground">{s ? `avg ${inr(s.avg_cost_inr)}` : ""}</span>
-              <span className={cn("font-bold", qty <= 0 ? "text-red-500" : qty < 5 ? "text-orange-500" : "")}>{qty} pcs</span>
+              <span className={cn("font-bold", qty <= 0 ? "text-destructive" : qty < 5 ? "text-destructive" : "")}>{qty} pcs</span>
             </div>
           );
         })}

@@ -84,7 +84,7 @@ function ChatList() {
               </span>
               <span className="truncate text-[13px] text-muted-foreground">{r.last_message_text ?? ""}</span>
               {r.ai_autoreply_disabled ? (
-                <span className="text-[11px] font-semibold text-orange-500">Needs you</span>
+                <span className="text-[11px] font-semibold text-destructive">Needs you</span>
               ) : r.unread_count > 0 ? (
                 <span className="text-[11px] font-semibold text-primary">{r.unread_count} new</span>
               ) : (

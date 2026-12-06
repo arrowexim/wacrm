@@ -31,8 +31,8 @@ export default function MobileHome() {
   const kpis = [
     { label: "Open chats", value: String(s.open_chats) },
     { label: "Bot replies today", value: String(s.bot_replies_today), cls: "text-primary" },
-    { label: `Paid this month (${s.paid_orders_month})`, value: usd(s.paid_usd_month), cls: "text-emerald-500" },
-    { label: "Profit this month", value: inr(s.profit_inr_month), cls: "text-emerald-500" },
+    { label: `Paid this month (${s.paid_orders_month})`, value: usd(s.paid_usd_month), cls: "text-primary" },
+    { label: "Profit this month", value: inr(s.profit_inr_month), cls: "text-primary" },
   ];
   const todo = [
     { label: "Chats handed to you", count: s.needs_you, href: "/app/chats?filter=needs" },
@@ -60,7 +60,7 @@ export default function MobileHome() {
       {todo.map((t) => (
         <Link key={t.label} href={t.href} className="flex min-h-12 items-center justify-between rounded-2xl border bg-card px-4 text-sm">
           <span>{t.label}</span>
-          <span className={t.count > 0 ? "font-bold text-orange-500" : "text-muted-foreground"}>{t.count}</span>
+          <span className={t.count > 0 ? "font-bold text-destructive" : "text-muted-foreground"}>{t.count}</span>
         </Link>
       ))}
       <h2 className="mt-1 text-xs font-semibold tracking-wide text-muted-foreground">QUICK ACTIONS</h2>

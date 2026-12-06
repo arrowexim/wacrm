@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { ShipBox } from "@/components/mobile/ship-form";
 import { cn } from "@/lib/utils";
 
 type Grade = "10-18" | "18-28" | "28-30";
@@ -61,6 +62,8 @@ interface Quotation {
   revenue_inr: number | null;
   cost_inr: number | null;
   stock_short: boolean | null;
+  carrier: string | null;
+  tracking_number: string | null;
   created_at: string;
   paid_at: string | null;
   items: { product: string; length?: number; qty: number }[];
@@ -469,6 +472,11 @@ function QuoteList({ quotes, onDone }: { quotes: Quotation[]; onDone: () => void
                   <td className="py-2 pr-3">
                     <span className={cn("rounded px-2 py-0.5 text-xs", STATUS_CLS[q.status])}>{q.status}</span>
                     {q.stock_short && <div className="text-xs text-amber-500">stock short</div>}
+                    {q.status === "paid" && (
+                      <div className="mt-1 min-w-56">
+                        <ShipBox id={q.id} carrier={q.carrier} trackingNumber={q.tracking_number} onDone={onDone} />
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 pr-3 whitespace-nowrap">
                     {q.status === "paid" ? (

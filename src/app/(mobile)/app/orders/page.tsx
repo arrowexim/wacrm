@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { fetchJson, inr, usd } from "@/components/mobile/fetch-json";
+import { ShipBox } from "@/components/mobile/ship-form";
 import { cn } from "@/lib/utils";
 
 interface Q {
@@ -12,6 +13,8 @@ interface Q {
   total_usd: number;
   profit_inr: number | null;
   payment_url: string | null;
+  carrier: string | null;
+  tracking_number: string | null;
   created_at: string;
   items: { product: string; length?: number; qty: number }[];
   contact: { name: string | null; phone: string } | null;
@@ -20,7 +23,7 @@ interface Q {
 const BADGE: Record<Q["status"], string> = {
   draft: "bg-muted text-muted-foreground",
   sent: "bg-primary/15 text-primary",
-  paid: "bg-emerald-500/15 text-emerald-500",
+  paid: "bg-primary/15 text-primary",
   cancelled: "bg-muted text-muted-foreground",
 };
 const LABEL: Record<Q["status"], string> = { draft: "Draft", sent: "Link sent", paid: "Paid", cancelled: "Cancelled" };
@@ -28,8 +31,10 @@ const LABEL: Record<Q["status"], string> = { draft: "Draft", sent: "Link sent", 
 export default function MobileOrders() {
   const [rows, setRows] = useState<Q[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const load = () =>
     fetchJson<{ quotations: Q[] }>("/api/export/quotations").then((r) => setRows(r.quotations), (e: Error) => setError(e.message));
+  useEffect(() => {
+    void load();
   }, []);
 
   const month = new Date().toISOString().slice(0, 7);
@@ -39,7 +44,7 @@ export default function MobileOrders() {
     <div className="flex flex-col gap-3">
       <div className="rounded-2xl border bg-card p-3.5">
         <div className="text-xs text-muted-foreground">Profit, orders quoted this month</div>
-        <div className="mt-1 text-xl font-bold text-emerald-500">{inr(profit)}</div>
+        <div className="mt-1 text-xl font-bold text-primary">{inr(profit)}</div>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!rows && !error && <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />}
@@ -58,11 +63,14 @@ export default function MobileOrders() {
             <div className="flex justify-between text-sm">
               <span className="font-bold">{usd(q.total_usd)}</span>
               {q.status === "paid" ? (
-                <span className="text-emerald-500">+{inr(q.profit_inr)}</span>
+                <span className="text-primary">+{inr(q.profit_inr)}</span>
               ) : q.payment_url ? (
                 <a href={q.payment_url} target="_blank" rel="noreferrer" className="text-primary">Payment link</a>
               ) : null}
             </div>
+            {q.status === "paid" && (
+              <ShipBox id={q.id} carrier={q.carrier} trackingNumber={q.tracking_number} onDone={() => void load()} />
+            )}
           </div>
         );
       })}

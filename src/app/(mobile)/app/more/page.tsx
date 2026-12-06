@@ -36,7 +36,7 @@ const GROUPS: Group[] = [
   { title: "Service", sub: "Look after buyers", items: [
     { label: "Shared inbox", icon: MessageSquare, href: "/inbox" },
     { label: "Complaints", icon: ShieldCheck, plan: "Track order problems from report to solved." },
-    { label: "Shipment tracking", icon: Truck, plan: "DHL / FedEx / Delhivery tracking per order, sent to the buyer on WhatsApp." },
+    { label: "Shipment tracking", icon: Truck, href: "/app/orders" },
     { label: "Quick replies", icon: Zap, href: "/settings?tab=quick-replies" },
     { label: "Knowledge base", icon: FileText, href: "/agents" },
   ] },
@@ -136,7 +136,7 @@ export default function MobileMore() {
                 <>
                   <it.icon className="size-5 text-primary" aria-hidden="true" />
                   <span className="text-center text-[11.5px] leading-tight">{it.label}</span>
-                  {!it.href && <span className="text-[9.5px] font-bold text-orange-500">SOON</span>}
+                  {!it.href && <span className="text-[9.5px] font-bold text-destructive">SOON</span>}
                 </>
               );
               const cls = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1.5 py-3";
@@ -155,7 +155,7 @@ export default function MobileMore() {
             <div className="flex items-center gap-2">
               <open.icon className="size-5 text-primary" aria-hidden="true" />
               <h3 className="text-lg font-bold">{open.label}</h3>
-              <span className="ml-auto rounded-full bg-orange-500/15 px-2.5 py-1 text-[11px] font-semibold text-orange-500">Coming soon</span>
+              <span className="ml-auto rounded-full bg-destructive/15 px-2.5 py-1 text-[11px] font-semibold text-destructive">Coming soon</span>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{open.plan}</p>
             <button onClick={() => setOpen(null)} className="mt-5 h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">OK</button>

@@ -12,7 +12,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0b0b10",
+  themeColor: "#000000",
 };
 
 export default function MobileLayout({ children }: { children: React.ReactNode }) {
