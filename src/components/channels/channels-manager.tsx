@@ -1,6 +1,6 @@
 "use client";
 
-// Website stores & marketplaces (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay): connect a store, see its orders, keep
+// Website stores & marketplaces (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay, Etsy): connect a store, see its orders, keep
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -59,11 +59,11 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { da
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-const SOON = ["GoDaddy", "Zoho Commerce", "Etsy", "Alibaba"];
+const SOON = ["GoDaddy", "Zoho Commerce", "Alibaba"];
 
-type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay";
+type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay" | "etsy";
 
-const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart", amazon: "Amazon", ebay: "eBay" };
+const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart", amazon: "Amazon", ebay: "eBay", etsy: "Etsy" };
 
 interface Field {
   key: string;
@@ -145,6 +145,16 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
       { key: "refresh_token", placeholder: "Refresh token (v^1.1#…)", secret: true },
     ],
   },
+  etsy: {
+    steps: [
+      <>At etsy.com/developers → <b>Create a New App</b> named “Sellora”. Set its callback URL to <span className="break-all font-mono text-xs">{typeof window !== "undefined" ? window.location.origin : ""}/api/channels/etsy/callback</span>.</>,
+      <>Copy the app’s <b>Keystring</b> and <b>Shared secret</b>, paste them below and press Connect. Etsy then asks you to allow access to your shop.</>,
+    ],
+    fields: [
+      { key: "keystring", placeholder: "Keystring" },
+      { key: "secret", placeholder: "Shared secret", secret: true },
+    ],
+  },
 };
 
 function ConnectStore({ onDone }: { onDone: () => void }) {
@@ -158,6 +168,16 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
     (kind !== "shopify" || !!values.access_token?.trim() || (!!values.client_id?.trim() && !!values.client_secret?.trim()));
   const submit = async () => {
     setBusy(true);
+    if (kind === "etsy") {
+      try {
+        const r = await api<{ url: string }>("/api/channels/etsy/start", { method: "POST", body: JSON.stringify({ name, ...values }) });
+        window.location.href = r.url;
+      } catch (e) {
+        toast.error((e as Error).message);
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const r = await api<{
         products?: { products_created: number; variants_created: number; linked_by_sku: number };
@@ -186,7 +206,7 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
         <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
         <h2 className="font-semibold">Connect a website store</h2>
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
         {(Object.keys(FORMS) as Kind[]).map((k) => (
           <button
             key={k}
@@ -246,7 +266,7 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
         className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
       >
         {busy && <Loader2 className="size-4 animate-spin" />}
-        {busy ? "Connecting and importing…" : `Connect ${KIND_LABEL[kind]}`}
+        {busy ? (kind === "etsy" ? "Opening Etsy…" : "Connecting and importing…") : `Connect ${KIND_LABEL[kind]}`}
       </button>
     </div>
   );
@@ -420,6 +440,18 @@ export function ChannelsManager() {
   useEffect(() => {
     void load();
   }, [load]);
+  // Back from the Etsy sign-in.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const ok = q.get("connected");
+    const err = q.get("error");
+    if (!ok && !err) return;
+    if (ok) toast.success(`${ok} connected. Products and recent orders were imported.`);
+    if (err) toast.error(err);
+    q.delete("connected");
+    q.delete("error");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}`);
+  }, []);
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;
   if (!data) return <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />;
@@ -434,7 +466,7 @@ export function ChannelsManager() {
         <ConnectStore onDone={() => void load()} />
       ) : (
         <details className="rounded-2xl border bg-card p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay)</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay, Etsy)</summary>
           <div className="mt-3">
             <ConnectStore onDone={() => void load()} />
           </div>
@@ -453,7 +485,7 @@ export function ChannelsManager() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold">More stores and marketplaces</h2>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
           {SOON.map((s) => (
             <div key={s} className="flex items-center justify-between rounded-xl border bg-card px-3 py-2.5 text-sm">
               <span>{s}</span>

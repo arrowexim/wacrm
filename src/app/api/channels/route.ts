@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { encrypt } from '@/lib/whatsapp/encryption'
 import { wixAdapter } from '@/lib/channels/wix'
 import { normalizeShop, shopifyAdapter } from '@/lib/channels/shopify'
 import { normalizeWooUrl, wooAdapter } from '@/lib/channels/woocommerce'
@@ -9,7 +8,8 @@ import { walmartAdapter } from '@/lib/channels/walmart'
 import { AMAZON_MARKETPLACES, amazonAdapter } from '@/lib/channels/amazon'
 import { ebayAdapter } from '@/lib/channels/ebay'
 import type { ChannelAdapter } from '@/lib/channels/types'
-import { CHANNEL_PUBLIC_COLUMNS, importCatalog, pullOrders, type ChannelRow } from '@/lib/channels/sync'
+import { CHANNEL_PUBLIC_COLUMNS } from '@/lib/channels/sync'
+import { saveChannelAndSync } from '@/lib/channels/connect'
 
 // Website stores & marketplaces. The access key is stored encrypted and
 // never returned.
@@ -120,48 +120,8 @@ export async function POST(request: Request) {
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : `Could not connect to ${adapter.label}.` }, { status: 400 })
   }
-  const name = (typeof b?.name === 'string' && b.name.trim() ? b.name.trim() : info.name || `${adapter.label} store`).slice(0, 120)
-
-  const db = supabaseAdmin()
-  const { data: ch, error } = await db
-    .from('sales_channels')
-    .upsert(
-      {
-        account_id: ctx.accountId,
-        kind: adapter.kind,
-        name,
-        external_id: info.externalId,
-        credentials_enc: encrypt(JSON.stringify(creds)),
-        catalog_version: info.catalogVersion ?? null,
-        currency: info.currency ?? null,
-        settings: info.settings ?? {},
-        status: 'ok',
-        last_error: null,
-        created_by: ctx.userId,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'account_id,kind,external_id' },
-    )
-    .select('*')
-    .single()
-  if (error || !ch) return NextResponse.json({ error: error?.message ?? 'Could not save.' }, { status: 500 })
-
-  // First sync now, so the owner sees products and orders straight away.
-  const row = ch as ChannelRow
-  const result: Record<string, unknown> = { id: row.id, catalog_version: info.catalogVersion ?? null }
-  try {
-    result.orders = await pullOrders(db, row, adapter)
-  } catch (err) {
-    result.orders_error = err instanceof Error ? err.message : 'Order sync failed'
-  }
-  if (adapter.canImportProducts()) {
-    try {
-      result.products = await importCatalog(db, row, adapter)
-    } catch (err) {
-      result.products_error = err instanceof Error ? err.message : 'Product import failed'
-    }
-  } else {
-    result.products_error = info.productsUnsupported ?? 'Product import is not available for this store yet.'
-  }
-  return NextResponse.json(result, { status: 201 })
+  const name = typeof b?.name === 'string' ? b.name : null
+  const saved = await saveChannelAndSync({ accountId: ctx.accountId, userId: ctx.userId }, adapter, () => creds, info, name)
+  if ('error' in saved) return NextResponse.json({ error: saved.error }, { status: 500 })
+  return NextResponse.json(saved.result, { status: 201 })
 }

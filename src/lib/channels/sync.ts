@@ -5,7 +5,7 @@
 // ============================================================
 
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { applyMove } from '@/lib/inventory'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { wixAdapter } from './wix'
@@ -14,6 +14,7 @@ import { wooAdapter } from './woocommerce'
 import { walmartAdapter } from './walmart'
 import { amazonAdapter } from './amazon'
 import { ebayAdapter } from './ebay'
+import { etsyAdapter } from './etsy'
 import { isSale, storeQty, type ChannelAdapter, type MappedOrder } from './types'
 
 type Db = ReturnType<typeof supabaseAdmin>
@@ -52,7 +53,8 @@ export function readCredentials(enc: string): Record<string, string> {
 }
 
 export function adapterFor(
-  ch: Pick<ChannelRow, 'kind' | 'credentials_enc' | 'external_id' | 'catalog_version' | 'settings'>,
+  ch: Pick<ChannelRow, 'kind' | 'credentials_enc' | 'external_id' | 'catalog_version' | 'settings'> & { id?: string },
+  db?: Db,
 ): ChannelAdapter {
   const c = readCredentials(ch.credentials_enc)
   if (ch.kind === 'wix') return wixAdapter({ apiKey: c.apiKey, siteId: ch.external_id }, ch.catalog_version)
@@ -66,6 +68,12 @@ export function adapterFor(
   if (ch.kind === 'amazon')
     return amazonAdapter({ clientId: c.clientId, clientSecret: c.clientSecret, refreshToken: c.refreshToken, sellerId: c.sellerId, marketplaceId: c.marketplaceId })
   if (ch.kind === 'ebay') return ebayAdapter({ clientId: c.clientId, clientSecret: c.clientSecret, refreshToken: c.refreshToken })
+  if (ch.kind === 'etsy')
+    // Etsy gives a new refresh token on every renewal: save it at once.
+    return etsyAdapter({ keystring: c.keystring, secret: c.secret, refreshToken: c.refreshToken, shopId: c.shopId }, async (next) => {
+      if (!db || !ch.id) return
+      await db.from('sales_channels').update({ credentials_enc: encrypt(JSON.stringify(next)) }).eq('id', ch.id)
+    })
   throw new Error(`${ch.kind} is not supported yet.`)
 }
 
@@ -417,7 +425,7 @@ export async function pushStock(db: Db, ch: ChannelRow, adapter: ChannelAdapter)
 export async function runChannel(db: Db, ch: ChannelRow, what: 'all' | 'products' | 'orders' | 'stock' = 'all') {
   const result: Record<string, unknown> = {}
   try {
-    const adapter = adapterFor(ch)
+    const adapter = adapterFor(ch, db)
     if (what === 'products') result.products = await importCatalog(db, ch, adapter)
     if ((what === 'all' || what === 'orders') && ch.import_orders) result.orders = await pullOrders(db, ch, adapter)
     if (what === 'all' || what === 'stock') result.stock = await pushStock(db, ch, adapter)
