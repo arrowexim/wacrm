@@ -20,9 +20,9 @@ const GROUPS: Group[] = [
   { title: "AI agents", sub: "Digital staff that work 24/7", items: [
     { label: "Sales agent", icon: Bot, href: "/agents" },
     { label: "Follow-up agent", icon: Repeat, href: "/app/tasks" },
-    { label: "Service agent", icon: MessageCircle, plan: "Answers “where is my order?” with live tracking and opens a case when something is wrong." },
+    { label: "Service agent", icon: MessageCircle, href: "/app/outbox?tab=settings" },
     { label: "Stock agent", icon: Boxes, href: "/app/tasks" },
-    { label: "Marketing agent", icon: Megaphone, plan: "Drafts broadcast offers and picks buyers, for you to approve." },
+    { label: "Marketing agent", icon: Megaphone, href: "/app/outbox?tab=offer" },
     { label: "Daily brief", icon: Sparkles, href: "/app/brief" },
   ] },
   { title: "Sales", sub: "Win buyers: leads, deals, quotes", items: [
@@ -58,7 +58,7 @@ const GROUPS: Group[] = [
   { title: "Buyer experience", sub: "What buyers see", items: [
     { label: "Buyer portal", icon: User, href: "/app/buyers" },
     { label: "Catalogue link", icon: Globe, href: "/app/share" },
-    { label: "Reviews", icon: Star, plan: "Ask for reviews after delivery." },
+    { label: "Reviews", icon: Star, href: "/app/outbox?tab=settings" },
     { label: "Website chat", icon: MessageCircle, href: "/app/share?tab=chat" },
   ] },
   { title: "Revenue", sub: "Money in, profit", items: [

@@ -38,6 +38,7 @@ import {
   MessagesSquare,
   MessageSquareWarning,
   Share2,
+  Send,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -114,6 +115,7 @@ const navItems: NavItem[] = [
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
   { href: "/leads", labelKey: "leads", icon: Target },
+  { href: "/outbox", labelKey: "outbox", icon: Send },
   { href: "/resellers", labelKey: "resellers", icon: Store },
   { href: "/buyers", labelKey: "buyers", icon: UsersRound },
   { href: "/analytics", labelKey: "analytics", icon: BarChart3 },
