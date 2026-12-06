@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (auth === 'denied') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const db = supabaseAdmin()
-  const { data: channels } = await db.from('sales_channels').select('*').eq('kind', 'wix').limit(500)
+  const { data: channels } = await db.from('sales_channels').select('*').in('kind', ['wix', 'shopify', 'woocommerce']).limit(500)
   let ok = 0
   let failed = 0
   let orders = 0

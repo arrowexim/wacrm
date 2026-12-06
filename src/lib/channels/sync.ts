@@ -1,25 +1,17 @@
 // ============================================================
-// Store sync: Wix → Sellora products, Wix orders → Sellora orders and
-// stock, Sellora stock → Wix (opt-in). Used by the API and the cron.
+// Store sync for every connector (Wix, Shopify, WooCommerce): store
+// products → Sellora, store orders → Sellora orders and stock, Sellora
+// stock → store (opt-in). Used by the API and the cron.
 // ============================================================
 
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { applyMove } from '@/lib/inventory'
 import { alertOwner } from '@/lib/sales/owner-alert'
-import {
-  bulkSetStock,
-  getCatalogVersion,
-  groupV3,
-  isSale,
-  listInventoryV3,
-  listVariantsV3,
-  mapOrder,
-  searchOrdersPage,
-  wixQty,
-  type MappedOrder,
-  type WixCreds,
-} from './wix'
+import { wixAdapter } from './wix'
+import { shopifyAdapter } from './shopify'
+import { wooAdapter } from './woocommerce'
+import { isSale, storeQty, type ChannelAdapter, type MappedOrder } from './types'
 
 type Db = ReturnType<typeof supabaseAdmin>
 
@@ -37,13 +29,37 @@ export interface ChannelRow {
   orders_synced_until: string | null
   created_at: string
   created_by: string | null
+  settings?: Record<string, unknown> | null
 }
 
 export const CHANNEL_PUBLIC_COLUMNS =
-  'id, kind, name, external_id, catalog_version, currency, import_orders, push_stock, status, last_error, products_synced_at, orders_synced_until, stock_pushed_at, created_at'
+  'id, kind, name, external_id, catalog_version, currency, import_orders, push_stock, status, last_error, products_synced_at, orders_synced_until, stock_pushed_at, created_at, settings'
 
-export function credsFor(ch: Pick<ChannelRow, 'credentials_enc' | 'external_id'>): WixCreds {
-  return { apiKey: decrypt(ch.credentials_enc), siteId: ch.external_id }
+/** Stored credentials: JSON, or (older Wix rows) the bare API key. */
+export function readCredentials(enc: string): Record<string, string> {
+  const raw = decrypt(enc)
+  if (raw.trim().startsWith('{')) {
+    try {
+      return JSON.parse(raw) as Record<string, string>
+    } catch {
+      /* fall through */
+    }
+  }
+  return { apiKey: raw }
+}
+
+export function adapterFor(
+  ch: Pick<ChannelRow, 'kind' | 'credentials_enc' | 'external_id' | 'catalog_version' | 'settings'>,
+): ChannelAdapter {
+  const c = readCredentials(ch.credentials_enc)
+  if (ch.kind === 'wix') return wixAdapter({ apiKey: c.apiKey, siteId: ch.external_id }, ch.catalog_version)
+  if (ch.kind === 'shopify')
+    return shopifyAdapter(
+      { shop: ch.external_id, clientId: c.clientId, clientSecret: c.clientSecret, accessToken: c.accessToken },
+      ch.settings ?? {},
+    )
+  if (ch.kind === 'woocommerce') return wooAdapter({ url: ch.external_id, key: c.key, secret: c.secret })
+  throw new Error(`${ch.kind} is not supported yet.`)
 }
 
 const chunk = <T,>(arr: T[], n: number) => {
@@ -51,8 +67,6 @@ const chunk = <T,>(arr: T[], n: number) => {
   for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n))
   return out
 }
-
-export const isV3 = (v: string | null) => v === 'V3_CATALOG'
 
 // ---------------- Products ----------------
 
@@ -63,14 +77,13 @@ export interface ImportSummary {
   listings: number
 }
 
-export async function importCatalog(db: Db, ch: ChannelRow, creds: WixCreds): Promise<ImportSummary> {
-  if (!isV3(ch.catalog_version)) {
-    throw new Error('This Wix store uses the older Wix catalog (V1). Orders sync works; product import for V1 stores is coming next.')
+export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<ImportSummary> {
+  if (!adapter.canImportProducts()) {
+    throw new Error(`Product import is not available for this ${adapter.label} store yet. Orders still sync.`)
   }
-  const [variants, inventory] = await Promise.all([listVariantsV3(creds), listInventoryV3(creds)])
-  const groups = groupV3(variants, inventory)
+  const groups = await adapter.listCatalog()
   const acc = ch.account_id
-  const productKey = (pid: string) => `wix:${ch.external_id}:${pid}`
+  const productKey = (pid: string) => `${ch.kind}:${ch.external_id}:${pid}`
 
   // What Sellora already has.
   const [{ data: listings }, { data: products }, { data: allVariants }] = await Promise.all([
@@ -131,7 +144,7 @@ export async function importCatalog(db: Db, ch: ChannelRow, creds: WixCreds): Pr
           price: g.variants.length === 1 ? g.variants[0].price : null,
           price_currency: currency,
           unit: 'piece',
-          category: 'Wix store',
+          category: `${adapter.label} store`,
           external_key: productKey(g.externalProductId),
         })),
       )
@@ -217,16 +230,15 @@ export interface OrdersSummary {
   stock_moves: number
 }
 
-export async function pullOrders(db: Db, ch: ChannelRow, creds: WixCreds, opts: { maxPages?: number } = {}): Promise<OrdersSummary> {
+export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter, opts: { maxPages?: number } = {}): Promise<OrdersSummary> {
   const since = ch.orders_synced_until ?? new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
   const summary: OrdersSummary = { fetched: 0, new_sales: 0, stock_moves: 0 }
   let cursor: string | null = null
   let until = since
   const all: MappedOrder[] = []
   for (let page = 0; page < (opts.maxPages ?? 5); page++) {
-    const r = await searchOrdersPage(creds, since, cursor)
-    for (const o of r.orders) {
-      const m = mapOrder(o)
+    const r = await adapter.ordersPage(since, cursor)
+    for (const m of r.orders) {
       all.push(m)
       if (m.external_updated_at && m.external_updated_at > until) until = m.external_updated_at
     }
@@ -340,9 +352,9 @@ export interface PushSummary {
  * managed in Sellora (at least one stock move). Off unless the owner
  * turns on "Send stock to Wix".
  */
-export async function pushStock(db: Db, ch: ChannelRow, creds: WixCreds): Promise<PushSummary> {
+export async function pushStock(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<PushSummary> {
   const summary: PushSummary = { checked: 0, updated: 0, failed: 0 }
-  if (!ch.push_stock || !isV3(ch.catalog_version)) return summary
+  if (!ch.push_stock || !adapter.canPushStock()) return summary
   const { data: listings } = await db
     .from('channel_listings')
     .select('id, variant_id, external_product_id, external_variant_id, inventory_item_id, pushed_qty, variant:product_variants(qty)')
@@ -358,21 +370,24 @@ export async function pushStock(db: Db, ch: ChannelRow, creds: WixCreds): Promis
   }
   const qtyOf = (r: (typeof rows)[number]) => {
     const v = r.variant as unknown as { qty: number } | { qty: number }[] | null
-    return wixQty(Array.isArray(v) ? (v[0]?.qty ?? 0) : (v?.qty ?? 0))
+    return storeQty(Array.isArray(v) ? (v[0]?.qty ?? 0) : (v?.qty ?? 0))
   }
   const due = rows.filter((r) => managed.has(r.variant_id as string) && Number(r.pushed_qty ?? -1) !== qtyOf(r))
   summary.checked = rows.length
   if (!due.length) return summary
 
-  // Fresh revisions (they change whenever Wix stock changes).
-  const live = new Map((await listInventoryV3(creds)).map((i) => [i.id, i]))
+  // Fresh revisions where the store needs them (Wix changes them on every stock change).
+  const live = adapter.freshRevisions ? await adapter.freshRevisions() : null
   const now = new Date().toISOString()
   for (const part of chunk(due, 1000)) {
-    const send = part.filter((r) => live.has(r.inventory_item_id as string))
+    const send = live ? part.filter((r) => live.has(r.inventory_item_id as string)) : part
     if (!send.length) continue
-    const results = await bulkSetStock(
-      creds,
-      send.map((r) => ({ id: r.inventory_item_id as string, revision: live.get(r.inventory_item_id as string)?.revision, quantity: qtyOf(r) })),
+    const results = await adapter.setStock(
+      send.map((r) => ({
+        inventoryItemId: r.inventory_item_id as string,
+        revision: live?.get(r.inventory_item_id as string) ?? null,
+        quantity: qtyOf(r),
+      })),
     )
     const byId = new Map(results.map((x) => [x.id, x]))
     for (const r of send) {
@@ -393,16 +408,12 @@ export async function pushStock(db: Db, ch: ChannelRow, creds: WixCreds): Promis
 // ---------------- One full run (cron and "Sync now") ----------------
 
 export async function runChannel(db: Db, ch: ChannelRow, what: 'all' | 'products' | 'orders' | 'stock' = 'all') {
-  const creds = credsFor(ch)
   const result: Record<string, unknown> = {}
   try {
-    if (!ch.catalog_version) {
-      ch.catalog_version = await getCatalogVersion(creds)
-      await db.from('sales_channels').update({ catalog_version: ch.catalog_version }).eq('id', ch.id)
-    }
-    if (what === 'products') result.products = await importCatalog(db, ch, creds)
-    if ((what === 'all' || what === 'orders') && ch.import_orders) result.orders = await pullOrders(db, ch, creds)
-    if (what === 'all' || what === 'stock') result.stock = await pushStock(db, ch, creds)
+    const adapter = adapterFor(ch)
+    if (what === 'products') result.products = await importCatalog(db, ch, adapter)
+    if ((what === 'all' || what === 'orders') && ch.import_orders) result.orders = await pullOrders(db, ch, adapter)
+    if (what === 'all' || what === 'stock') result.stock = await pushStock(db, ch, adapter)
     await db.from('sales_channels').update({ status: 'ok', last_error: null }).eq('id', ch.id)
     return { ok: true as const, ...result }
   } catch (err) {

@@ -8,6 +8,18 @@
 // on Catalog V1 get orders only; product import says so plainly.
 // ============================================================
 
+import {
+  isSale,
+  storeQty,
+  toMoney,
+  type ChannelAdapter,
+  type ImportProduct,
+  type MappedOrder,
+  type StockResult,
+} from './types'
+
+export { isSale }
+
 const BASE = 'https://www.wixapis.com'
 
 export interface WixCreds {
@@ -198,13 +210,6 @@ export interface StockUpdate {
   quantity: number
 }
 
-export interface StockResult {
-  id: string
-  ok: boolean
-  revision?: string
-  error?: string
-}
-
 /** Set quantities (max 1000 per call). Starts tracking on untracked items. */
 export async function bulkSetStock(creds: WixCreds, items: StockUpdate[], f?: FetchLike): Promise<StockResult[]> {
   const r = await wixCall<{
@@ -235,25 +240,6 @@ export async function bulkSetStock(creds: WixCreds, items: StockUpdate[], f?: Fe
 
 // ---------------- Pure mapping ----------------
 
-export interface ImportVariant {
-  externalVariantId: string
-  name: string
-  sku: string | null
-  price: number | null
-  inventoryItemId: string | null
-  revision: string | null
-  tracked: boolean | null
-  qty: number | null
-}
-
-export interface ImportProduct {
-  externalProductId: string
-  name: string
-  imageUrl: string | null
-  optionName: string | null
-  variants: ImportVariant[]
-}
-
 export function variantLabel(v: WixV3Variant): string {
   const parts = (v.optionChoices ?? [])
     .map((c) => c.optionChoiceNames?.choiceName?.trim())
@@ -268,10 +254,6 @@ function optionLabel(v: WixV3Variant): string | null {
   return parts.length ? parts.join(' / ').slice(0, 60) : null
 }
 
-const toMoney = (s: string | undefined) => {
-  const n = Number(s)
-  return s !== undefined && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
-}
 
 /** Group V3 variants by product and join their inventory items. */
 export function groupV3(variants: WixV3Variant[], inventory: WixInventoryItem[]): ImportProduct[] {
@@ -316,33 +298,6 @@ export function groupV3(variants: WixV3Variant[], inventory: WixInventoryItem[])
   return [...byProduct.values()]
 }
 
-export interface OrderItem {
-  external_product_id: string | null
-  external_variant_id: string | null
-  name: string
-  option: string | null
-  sku: string | null
-  qty: number
-  price: number | null
-}
-
-export interface MappedOrder {
-  external_id: string
-  number: string | null
-  status: string | null
-  payment_status: string | null
-  fulfillment_status: string | null
-  currency: string | null
-  total: number | null
-  buyer_name: string | null
-  buyer_email: string | null
-  buyer_phone: string | null
-  country: string | null
-  items: OrderItem[]
-  ordered_at: string | null
-  external_updated_at: string | null
-}
-
 export function mapOrder(o: WixOrder): MappedOrder {
   const contact = o.billingInfo?.contactDetails ?? o.recipientInfo?.contactDetails
   const name = [contact?.firstName, contact?.lastName].map((s) => s?.trim()).filter(Boolean).join(' ')
@@ -376,10 +331,43 @@ export function mapOrder(o: WixOrder): MappedOrder {
   }
 }
 
-/** A paid, approved order is a sale that takes stock. */
-export function isSale(o: Pick<MappedOrder, 'status' | 'payment_status'>): boolean {
-  return o.status === 'APPROVED' && (o.payment_status === 'PAID' || o.payment_status === 'PARTIALLY_PAID')
-}
+export const wixQty = storeQty
 
-/** Whole units for Wix (no negatives, no fractions). */
-export const wixQty = (qty: number) => Math.max(0, Math.floor(Number(qty) || 0))
+// ---------------- Adapter ----------------
+
+export function wixAdapter(creds: WixCreds, catalogVersion: string | null): ChannelAdapter {
+  let version = catalogVersion
+  const v3 = () => version === 'V3_CATALOG'
+  return {
+    kind: 'wix',
+    label: 'Wix',
+    async connect() {
+      version = await getCatalogVersion(creds)
+      await searchOrdersPage(creds, new Date().toISOString(), null)
+      return {
+        externalId: creds.siteId.toLowerCase(),
+        catalogVersion: version,
+        productsUnsupported: v3() ? null : 'This store uses the older Wix catalog. Orders sync now; product import for it is coming next.',
+      }
+    },
+    canImportProducts: v3,
+    async listCatalog() {
+      const [variants, inventory] = await Promise.all([listVariantsV3(creds), listInventoryV3(creds)])
+      return groupV3(variants, inventory)
+    },
+    async ordersPage(since, cursor) {
+      const r = await searchOrdersPage(creds, since, cursor)
+      return { orders: r.orders.map(mapOrder), next: r.next }
+    },
+    canPushStock: v3,
+    async freshRevisions() {
+      return new Map((await listInventoryV3(creds)).map((i) => [i.id, i.revision ?? null]))
+    },
+    setStock(items) {
+      return bulkSetStock(
+        creds,
+        items.map((i) => ({ id: i.inventoryItemId, revision: i.revision ?? undefined, quantity: i.quantity })),
+      )
+    },
+  }
+}

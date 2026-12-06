@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
-import { getCatalogVersion, searchOrdersPage, WixError } from '@/lib/channels/wix'
-import { CHANNEL_PUBLIC_COLUMNS, importCatalog, isV3, pullOrders, type ChannelRow } from '@/lib/channels/sync'
+import { wixAdapter } from '@/lib/channels/wix'
+import { normalizeShop, shopifyAdapter } from '@/lib/channels/shopify'
+import { normalizeWooUrl, wooAdapter } from '@/lib/channels/woocommerce'
+import type { ChannelAdapter } from '@/lib/channels/types'
+import { CHANNEL_PUBLIC_COLUMNS, importCatalog, pullOrders, type ChannelRow } from '@/lib/channels/sync'
 
 // Website stores & marketplaces. The access key is stored encrypted and
 // never returned.
@@ -36,6 +39,37 @@ export async function GET() {
   }
 }
 
+function buildAdapter(b: Record<string, unknown> | null): { adapter: ChannelAdapter; creds: Record<string, string> } | { error: string } {
+  const str = (k: string) => (typeof b?.[k] === 'string' ? (b[k] as string).trim() : '')
+  if (b?.kind === 'wix') {
+    const siteId = str('site_id')
+    const apiKey = str('api_key')
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(siteId))
+      return { error: 'The site ID looks like 1a2b3c4d-1234-5678-9abc-1234567890ab.' }
+    if (apiKey.length < 20) return { error: 'Paste the whole API key.' }
+    return { adapter: wixAdapter({ apiKey, siteId }, null), creds: { apiKey } }
+  }
+  if (b?.kind === 'shopify') {
+    const shop = normalizeShop(str('shop'))
+    if (!shop) return { error: 'Enter the store address, e.g. yourstore.myshopify.com.' }
+    const accessToken = str('access_token')
+    const clientId = str('client_id')
+    const clientSecret = str('client_secret')
+    if (accessToken) return { adapter: shopifyAdapter({ shop, accessToken }), creds: { accessToken } }
+    if (!clientId || !clientSecret) return { error: 'Paste the app’s Client ID and Client secret.' }
+    return { adapter: shopifyAdapter({ shop, clientId, clientSecret }), creds: { clientId, clientSecret } }
+  }
+  if (b?.kind === 'woocommerce') {
+    const url = normalizeWooUrl(str('url'))
+    if (!url) return { error: 'Enter the store address with https, e.g. https://shop.example.com.' }
+    const key = str('consumer_key')
+    const secret = str('consumer_secret')
+    if (!key.startsWith('ck_') || !secret.startsWith('cs_')) return { error: 'The Consumer key starts with ck_ and the secret with cs_.' }
+    return { adapter: wooAdapter({ url, key, secret }), creds: { key, secret } }
+  }
+  return { error: 'Choose Wix, Shopify or WooCommerce.' }
+}
+
 export async function POST(request: Request) {
   let ctx
   try {
@@ -43,26 +77,19 @@ export async function POST(request: Request) {
   } catch (err) {
     return toErrorResponse(err)
   }
-  const b = await request.json().catch(() => null)
-  if (b?.kind !== 'wix') return NextResponse.json({ error: 'Only Wix can be connected right now.' }, { status: 400 })
-  const siteId = typeof b?.site_id === 'string' ? b.site_id.trim() : ''
-  const apiKey = typeof b?.api_key === 'string' ? b.api_key.trim() : ''
-  const name = (typeof b?.name === 'string' && b.name.trim() ? b.name.trim() : 'Wix store').slice(0, 120)
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(siteId)) {
-    return NextResponse.json({ error: 'The site ID looks like 1a2b3c4d-1234-5678-9abc-1234567890ab.' }, { status: 400 })
-  }
-  if (apiKey.length < 20) return NextResponse.json({ error: 'Paste the whole API key.' }, { status: 400 })
+  const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
+  const built = buildAdapter(b)
+  if ('error' in built) return NextResponse.json({ error: built.error }, { status: 400 })
+  const { adapter, creds } = built
 
-  // Check the key works for this site before saving it.
-  const creds = { apiKey, siteId }
-  let catalogVersion: string
+  // Check the credentials work before saving them.
+  let info
   try {
-    catalogVersion = await getCatalogVersion(creds)
-    await searchOrdersPage(creds, new Date().toISOString(), null)
+    info = await adapter.connect()
   } catch (err) {
-    const msg = err instanceof WixError || err instanceof Error ? err.message : 'Could not connect to Wix.'
-    return NextResponse.json({ error: msg }, { status: 400 })
+    return NextResponse.json({ error: err instanceof Error ? err.message : `Could not connect to ${adapter.label}.` }, { status: 400 })
   }
+  const name = (typeof b?.name === 'string' && b.name.trim() ? b.name.trim() : info.name || `${adapter.label} store`).slice(0, 120)
 
   const db = supabaseAdmin()
   const { data: ch, error } = await db
@@ -70,11 +97,13 @@ export async function POST(request: Request) {
     .upsert(
       {
         account_id: ctx.accountId,
-        kind: 'wix',
+        kind: adapter.kind,
         name,
-        external_id: siteId.toLowerCase(),
-        credentials_enc: encrypt(apiKey),
-        catalog_version: catalogVersion,
+        external_id: info.externalId,
+        credentials_enc: encrypt(JSON.stringify(creds)),
+        catalog_version: info.catalogVersion ?? null,
+        currency: info.currency ?? null,
+        settings: info.settings ?? {},
         status: 'ok',
         last_error: null,
         created_by: ctx.userId,
@@ -88,20 +117,20 @@ export async function POST(request: Request) {
 
   // First sync now, so the owner sees products and orders straight away.
   const row = ch as ChannelRow
-  const result: Record<string, unknown> = { id: row.id, catalog_version: catalogVersion }
+  const result: Record<string, unknown> = { id: row.id, catalog_version: info.catalogVersion ?? null }
   try {
-    result.orders = await pullOrders(db, row, creds)
+    result.orders = await pullOrders(db, row, adapter)
   } catch (err) {
     result.orders_error = err instanceof Error ? err.message : 'Order sync failed'
   }
-  if (isV3(catalogVersion)) {
+  if (adapter.canImportProducts()) {
     try {
-      result.products = await importCatalog(db, row, creds)
+      result.products = await importCatalog(db, row, adapter)
     } catch (err) {
       result.products_error = err instanceof Error ? err.message : 'Product import failed'
     }
   } else {
-    result.products_error = 'This store uses the older Wix catalog. Orders sync now; product import for it is coming next.'
+    result.products_error = info.productsUnsupported ?? 'Product import is not available for this store yet.'
   }
   return NextResponse.json(result, { status: 201 })
 }

@@ -1,6 +1,6 @@
 "use client";
 
-// Website stores & marketplaces: connect a store, see its orders, keep
+// Website stores & marketplaces (Wix, Shopify, WooCommerce): connect a store, see its orders, keep
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -56,16 +56,65 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { da
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-const SOON = [
-  "Shopify", "WooCommerce", "GoDaddy", "Zoho Commerce",
-  "Amazon", "Walmart", "Etsy", "eBay", "Alibaba", "IndiaMART", "TradeIndia",
-];
+const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Walmart", "Etsy", "eBay", "Alibaba", "IndiaMART", "TradeIndia"];
 
-function ConnectWix({ onDone }: { onDone: () => void }) {
-  const [siteId, setSiteId] = useState("");
-  const [apiKey, setApiKey] = useState("");
+type Kind = "wix" | "shopify" | "woocommerce";
+
+const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce" };
+
+interface Field {
+  key: string;
+  placeholder: string;
+  secret?: boolean;
+  optional?: boolean;
+}
+
+const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
+  wix: {
+    steps: [
+      <>Open your Wix dashboard. Its address looks like <span className="font-mono text-xs">manage.wix.com/dashboard/<b>site-ID</b>/home</span>: copy that site ID.</>,
+      <>In Wix account settings → <b>API Keys</b>, generate a key named “Sellora” with Wix Stores (products, inventory) and eCommerce (orders) permissions.</>,
+    ],
+    fields: [
+      { key: "site_id", placeholder: "Site ID" },
+      { key: "api_key", placeholder: "API key", secret: true },
+    ],
+  },
+  shopify: {
+    steps: [
+      <>In Shopify admin → <b>Settings → Apps → Develop apps</b>, build an app in the Dev Dashboard named “Sellora”.</>,
+      <>Give it Admin API access: <span className="font-mono text-xs">read_products, read_inventory, write_inventory, read_orders, read_customers</span>. Release it and install it on your store.</>,
+      <>Copy the app’s <b>Client ID</b> and <b>Client secret</b>. (An older app’s access token starting <span className="font-mono text-xs">shpat_</span> also works.)</>,
+    ],
+    fields: [
+      { key: "shop", placeholder: "Store address, e.g. yourstore.myshopify.com" },
+      { key: "client_id", placeholder: "Client ID", optional: true },
+      { key: "client_secret", placeholder: "Client secret", secret: true, optional: true },
+      { key: "access_token", placeholder: "or older access token (shpat_…)", secret: true, optional: true },
+    ],
+  },
+  woocommerce: {
+    steps: [
+      <>In WordPress → <b>WooCommerce → Settings → Advanced → REST API</b>, click Add key, name it “Sellora”, permission <b>Read/Write</b>.</>,
+      <>Copy the <b>Consumer key</b> (ck_…) and <b>Consumer secret</b> (cs_…).</>,
+    ],
+    fields: [
+      { key: "url", placeholder: "Store address, e.g. https://shop.example.com" },
+      { key: "consumer_key", placeholder: "Consumer key (ck_…)", secret: true },
+      { key: "consumer_secret", placeholder: "Consumer secret (cs_…)", secret: true },
+    ],
+  },
+};
+
+function ConnectStore({ onDone }: { onDone: () => void }) {
+  const [kind, setKind] = useState<Kind>("shopify");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const form = FORMS[kind];
+  const ready =
+    form.fields.filter((f) => !f.optional).every((f) => values[f.key]?.trim()) &&
+    (kind !== "shopify" || !!values.access_token?.trim() || (!!values.client_id?.trim() && !!values.client_secret?.trim()));
   const submit = async () => {
     setBusy(true);
     try {
@@ -74,16 +123,13 @@ function ConnectWix({ onDone }: { onDone: () => void }) {
         products_error?: string;
         orders?: { fetched: number };
         orders_error?: string;
-      }>("/api/channels", {
-        method: "POST",
-        body: JSON.stringify({ kind: "wix", site_id: siteId, api_key: apiKey, name }),
-      });
-      setApiKey("");
+      }>("/api/channels", { method: "POST", body: JSON.stringify({ kind, name, ...values }) });
+      setValues({});
       const parts = [
         r.products ? `${r.products.products_created} products, ${r.products.variants_created} options added` : null,
         r.orders ? `${r.orders.fetched} recent orders` : null,
       ].filter(Boolean);
-      toast.success(`Wix connected${parts.length ? `: ${parts.join(", ")}` : ""}`);
+      toast.success(`${KIND_LABEL[kind]} connected${parts.length ? `: ${parts.join(", ")}` : ""}`);
       if (r.products_error) toast.warning(r.products_error);
       if (r.orders_error) toast.warning(r.orders_error);
       onDone();
@@ -97,47 +143,54 @@ function ConnectWix({ onDone }: { onDone: () => void }) {
     <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div className="flex items-center gap-2">
         <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
-        <h2 className="font-semibold">Connect your Wix store</h2>
+        <h2 className="font-semibold">Connect a website store</h2>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {(Object.keys(FORMS) as Kind[]).map((k) => (
+          <button
+            key={k}
+            onClick={() => {
+              setKind(k);
+              setValues({});
+            }}
+            className={cn("h-10 rounded-xl border text-sm font-medium", kind === k && "border-primary bg-primary/15 text-primary")}
+          >
+            {KIND_LABEL[k]}
+          </button>
+        ))}
       </div>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Open your Wix dashboard. Its address looks like <span className="font-mono text-xs">manage.wix.com/dashboard/<b>site-ID</b>/home</span>: copy that site ID.</li>
-        <li>In your Wix account settings, open <b>API Keys</b> and generate a key named “Sellora” with Wix Stores (products, inventory) and eCommerce (orders) permissions.</li>
-        <li>Paste both below. The key is stored encrypted and never shown again.</li>
+        {form.steps.map((st, i) => (
+          <li key={i}>{st}</li>
+        ))}
+        <li>Paste below. Keys are stored encrypted and never shown again.</li>
       </ol>
-      <input className={fieldCls} placeholder="Store name, e.g. arrowexim.com" value={name} onChange={(e) => setName(e.target.value)} />
-      {/* Not a sign-in form: text inputs (key masked with CSS) so the
+      <input className={fieldCls} placeholder="Store name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+      {/* Not a sign-in form: text inputs (secrets masked with CSS) so the
           browser never autofills a saved email and password here. */}
-      <input
-        className={fieldCls}
-        placeholder="Site ID"
-        name="wix-site-id"
-        value={siteId}
-        onChange={(e) => setSiteId(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        data-1p-ignore
-        data-lpignore="true"
-      />
-      <input
-        className={fieldCls}
-        placeholder="API key"
-        name="wix-api-key"
-        type="text"
-        style={{ WebkitTextSecurity: "disc" } as CSSProperties}
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        data-1p-ignore
-        data-lpignore="true"
-      />
+      {form.fields.map((f) => (
+        <input
+          key={`${kind}-${f.key}`}
+          className={fieldCls}
+          placeholder={f.placeholder}
+          name={`store-${f.key}`}
+          type="text"
+          style={f.secret ? ({ WebkitTextSecurity: "disc" } as CSSProperties) : undefined}
+          value={values[f.key] ?? ""}
+          onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+          autoComplete="off"
+          spellCheck={false}
+          data-1p-ignore
+          data-lpignore="true"
+        />
+      ))}
       <button
         onClick={submit}
-        disabled={busy || !siteId.trim() || !apiKey.trim()}
+        disabled={busy || !ready}
         className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
       >
         {busy && <Loader2 className="size-4 animate-spin" />}
-        {busy ? "Connecting and importing…" : "Connect Wix"}
+        {busy ? "Connecting and importing…" : `Connect ${KIND_LABEL[kind]}`}
       </button>
     </div>
   );
@@ -181,14 +234,15 @@ function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
       toast.error((e as Error).message);
     }
   };
-  const v1 = ch.catalog_version && ch.catalog_version !== "V3_CATALOG";
+  const v1 = ch.kind === "wix" && !!ch.catalog_version && ch.catalog_version !== "V3_CATALOG";
+  const label = KIND_LABEL[ch.kind] ?? "the store";
   return (
     <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div className="flex items-center gap-2">
         <Store className="size-5 text-primary" aria-hidden="true" />
         <div className="min-w-0">
           <h2 className="truncate font-semibold">{ch.name}</h2>
-          <p className="text-xs text-muted-foreground">Wix · {ch.listings} options linked</p>
+          <p className="text-xs text-muted-foreground">{KIND_LABEL[ch.kind] ?? ch.kind} · {ch.listings} options linked</p>
         </div>
         {ch.status === "ok" ? (
           <span className="ml-auto flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-semibold text-primary">
@@ -237,7 +291,7 @@ function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
             if (
               e.target.checked &&
               !window.confirm(
-                "Send Sellora stock to Wix? Options whose stock you manage in Sellora will show that exact quantity on Wix; any at 0 show as out of stock.",
+                `Send Sellora stock to ${label}? Options whose stock you manage in Sellora will show that exact quantity there; any at 0 show as out of stock.`,
               )
             )
               return;
@@ -245,9 +299,9 @@ function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
           }}
         />
         <span>
-          <b>Send stock to Wix</b>
+          <b>Send stock to {label}</b>
           <span className="block text-xs text-muted-foreground">
-            Off by default. Only options you have counted or moved in Sellora are sent; the rest stay as they are on Wix.
+            Off by default. Only options you have counted or moved in Sellora are sent; the rest stay as they are on the store.
           </span>
         </span>
       </label>
@@ -314,18 +368,19 @@ export function ChannelsManager() {
   if (error) return <p className="text-sm text-destructive">{error}</p>;
   if (!data) return <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />;
   const byId = new Map(data.channels.map((c) => [c.id, c]));
-  const hasWix = data.channels.some((c) => c.kind === "wix");
+
   return (
     <div className="flex flex-col gap-4">
       {data.channels.map((c) => (
         <ChannelCard key={c.id} ch={c} onChange={() => void load()} />
       ))}
-      {!hasWix && <ConnectWix onDone={() => void load()} />}
-      {hasWix && (
+      {data.channels.length === 0 ? (
+        <ConnectStore onDone={() => void load()} />
+      ) : (
         <details className="rounded-2xl border bg-card p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Connect another Wix store</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce)</summary>
           <div className="mt-3">
-            <ConnectWix onDone={() => void load()} />
+            <ConnectStore onDone={() => void load()} />
           </div>
         </details>
       )}
