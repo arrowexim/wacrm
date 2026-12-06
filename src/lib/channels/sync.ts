@@ -1,5 +1,5 @@
 // ============================================================
-// Store sync for every connector (Wix, Shopify, WooCommerce): store
+// Store sync for every connector (Wix, Shopify, WooCommerce, Walmart): store
 // products → Sellora, store orders → Sellora orders and stock, Sellora
 // stock → store (opt-in). Used by the API and the cron.
 // ============================================================
@@ -11,6 +11,7 @@ import { alertOwner } from '@/lib/sales/owner-alert'
 import { wixAdapter } from './wix'
 import { shopifyAdapter } from './shopify'
 import { wooAdapter } from './woocommerce'
+import { walmartAdapter } from './walmart'
 import { isSale, storeQty, type ChannelAdapter, type MappedOrder } from './types'
 
 type Db = ReturnType<typeof supabaseAdmin>
@@ -59,6 +60,7 @@ export function adapterFor(
       ch.settings ?? {},
     )
   if (ch.kind === 'woocommerce') return wooAdapter({ url: ch.external_id, key: c.key, secret: c.secret })
+  if (ch.kind === 'walmart') return walmartAdapter({ clientId: c.clientId, clientSecret: c.clientSecret })
   throw new Error(`${ch.kind} is not supported yet.`)
 }
 

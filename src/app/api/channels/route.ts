@@ -5,6 +5,7 @@ import { encrypt } from '@/lib/whatsapp/encryption'
 import { wixAdapter } from '@/lib/channels/wix'
 import { normalizeShop, shopifyAdapter } from '@/lib/channels/shopify'
 import { normalizeWooUrl, wooAdapter } from '@/lib/channels/woocommerce'
+import { walmartAdapter } from '@/lib/channels/walmart'
 import type { ChannelAdapter } from '@/lib/channels/types'
 import { CHANNEL_PUBLIC_COLUMNS, importCatalog, pullOrders, type ChannelRow } from '@/lib/channels/sync'
 
@@ -67,7 +68,13 @@ function buildAdapter(b: Record<string, unknown> | null): { adapter: ChannelAdap
     if (!key.startsWith('ck_') || !secret.startsWith('cs_')) return { error: 'The Consumer key starts with ck_ and the secret with cs_.' }
     return { adapter: wooAdapter({ url, key, secret }), creds: { key, secret } }
   }
-  return { error: 'Choose Wix, Shopify or WooCommerce.' }
+  if (b?.kind === 'walmart') {
+    const clientId = str('client_id')
+    const clientSecret = str('client_secret')
+    if (clientId.length < 10 || clientSecret.length < 10) return { error: 'Paste the whole Client ID and Client Secret from Walmart.' }
+    return { adapter: walmartAdapter({ clientId, clientSecret }), creds: { clientId, clientSecret } }
+  }
+  return { error: 'Choose Wix, Shopify, WooCommerce or Walmart.' }
 }
 
 export async function POST(request: Request) {

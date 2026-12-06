@@ -1,6 +1,6 @@
 "use client";
 
-// Website stores & marketplaces (Wix, Shopify, WooCommerce): connect a store, see its orders, keep
+// Website stores & marketplaces (Wix, Shopify, WooCommerce, Walmart): connect a store, see its orders, keep
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -58,11 +58,11 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { da
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Walmart", "Etsy", "eBay", "Alibaba"];
+const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Etsy", "eBay", "Alibaba"];
 
-type Kind = "wix" | "shopify" | "woocommerce";
+type Kind = "wix" | "shopify" | "woocommerce" | "walmart";
 
-const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce" };
+const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart" };
 
 interface Field {
   key: string;
@@ -106,6 +106,16 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
       { key: "consumer_secret", placeholder: "Consumer secret (cs_…)", secret: true },
     ],
   },
+  walmart: {
+    steps: [
+      <>In Walmart Seller Center → <b>Settings → API Key Management</b>, open the Developer Portal and create a key named “Sellora”.</>,
+      <>Give it access to <b>Orders</b>, <b>Items</b> and <b>Inventory</b>. Copy the <b>Client ID</b> and <b>Client Secret</b>.</>,
+    ],
+    fields: [
+      { key: "client_id", placeholder: "Client ID" },
+      { key: "client_secret", placeholder: "Client Secret", secret: true },
+    ],
+  },
 };
 
 function ConnectStore({ onDone }: { onDone: () => void }) {
@@ -147,7 +157,7 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
         <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
         <h2 className="font-semibold">Connect a website store</h2>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(Object.keys(FORMS) as Kind[]).map((k) => (
           <button
             key={k}
@@ -380,7 +390,7 @@ export function ChannelsManager() {
         <ConnectStore onDone={() => void load()} />
       ) : (
         <details className="rounded-2xl border bg-card p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce)</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart)</summary>
           <div className="mt-3">
             <ConnectStore onDone={() => void load()} />
           </div>

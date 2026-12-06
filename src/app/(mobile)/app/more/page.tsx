@@ -102,7 +102,7 @@ const GROUPS: Group[] = [
   ] },
   { title: "Integrations", sub: "Stores, marketplaces, apps", items: [
     { label: "Website stores", icon: ShoppingBag, href: "/app/stores" },
-    { label: "Marketplaces", icon: Building2, plan: "Amazon, Walmart, Etsy, eBay, Alibaba, IndiaMART, TradeIndia: orders, messages and leads." },
+    { label: "Marketplaces", icon: Building2, href: "/app/stores" },
     { label: "Email & Sheets", icon: Mail, plan: "Quotes by email, reports to Google Sheets." },
     { label: "Webhooks", icon: Plug, href: "/settings?tab=api" },
     { label: "API keys", icon: KeyRound, href: "/settings?tab=api" },
