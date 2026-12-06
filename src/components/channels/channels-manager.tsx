@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Un
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { LeadFeeds } from "@/components/sales/lead-feeds";
+import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
 interface Channel {
   id: string;
@@ -343,8 +344,8 @@ function OrderRow({ o, channel }: { o: Order; channel?: Channel }) {
       {o.stock_note && <p className="text-xs text-muted-foreground">{o.stock_note}</p>}
       {o.buyer_phone && (
         <a
-          href={`https://wa.me/${o.buyer_phone.replace(/\D/g, "")}`}
-          target="_blank"
+          href={whatsappHref(o.buyer_phone)}
+          target={isSelloraApp() ? undefined : "_blank"}
           rel="noreferrer"
           className="self-start text-xs font-medium text-primary"
         >

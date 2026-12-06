@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Loader2, MessageCircle, Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
 type Status = "new" | "contacted" | "qualified" | "quoted" | "won" | "lost";
 type Score = "hot" | "warm" | "cold";
@@ -225,6 +226,16 @@ function LeadCard({ l, open, onToggle, onChange, chatHref }: { l: Lead; open: bo
               <Link href={chatHref(l.conversation_id)} className="flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold">
                 <MessageCircle className="size-3.5" aria-hidden="true" /> Open chat
               </Link>
+            )}
+            {!l.conversation_id && l.phone && (
+              <a
+                href={whatsappHref(l.phone)}
+                target={isSelloraApp() ? undefined : "_blank"}
+                rel="noreferrer"
+                className="flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+              >
+                <MessageCircle className="size-3.5" aria-hidden="true" /> WhatsApp
+              </a>
             )}
             <button
               onClick={async () => {
