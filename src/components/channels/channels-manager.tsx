@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { LeadFeeds } from "@/components/sales/lead-feeds";
 
 interface Channel {
   id: string;
@@ -56,7 +57,7 @@ const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { da
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Walmart", "Etsy", "eBay", "Alibaba", "IndiaMART", "TradeIndia"];
+const SOON = ["GoDaddy", "Zoho Commerce", "Amazon", "Walmart", "Etsy", "eBay", "Alibaba"];
 
 type Kind = "wix" | "shopify" | "woocommerce";
 
@@ -257,7 +258,7 @@ function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
       {ch.last_error && <p className="rounded-xl bg-destructive/10 p-2.5 text-sm text-destructive">{ch.last_error}</p>}
       {v1 && <p className="text-sm text-muted-foreground">This store uses the older Wix catalog: orders sync now, products and stock come next.</p>}
       <dl className="grid grid-cols-1 gap-1 text-xs text-muted-foreground sm:grid-cols-3">
-        <div>Orders checked: <span className="text-foreground">{when(ch.orders_synced_until)}</span></div>
+        <div>Latest order update: <span className="text-foreground">{when(ch.orders_synced_until)}</span></div>
         <div>Products imported: <span className="text-foreground">{when(ch.products_synced_at)}</span></div>
         <div>Stock sent: <span className="text-foreground">{when(ch.stock_pushed_at)}</span></div>
       </dl>
@@ -384,6 +385,8 @@ export function ChannelsManager() {
           </div>
         </details>
       )}
+
+      <LeadFeeds />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold">Store orders</h2>
