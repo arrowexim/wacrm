@@ -11,9 +11,10 @@ import {
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
-import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
+import { sendReactionMessage, sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { isPhoneSkipped, parseSkipPrefixes } from './skip-prefixes'
+import { ACK_REACTION_EMOJI, isSimpleAcknowledgement } from './acknowledgement'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -108,6 +109,13 @@ export async function dispatchInboundToAiReply(
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
+
+    // A bare "thanks" / "ok" / 👍 gets a free emoji reaction instead of a
+    // paid reply (Meta bills replies in the service window, not reactions).
+    if (inboundMessageId && isSimpleAcknowledgement(latestUserMessage(messages))) {
+      await reactToAcknowledgement(db, accountId, contactId, inboundMessageId)
+      return
+    }
 
     // Account-wide throttle on the shared BYO key. The per-conversation
     // cap bounds one thread; this bounds a burst across many threads (a
@@ -277,5 +285,39 @@ async function showTypingIndicator(
     })
   } catch (err) {
     console.warn('[ai auto-reply] typing indicator failed (continuing):', err)
+  }
+}
+
+
+/**
+ * Best-effort 👍 reaction on a customer's "thanks" / "ok". Failures are
+ * logged and swallowed — the message still sits in the inbox for a human.
+ */
+async function reactToAcknowledgement(
+  db: ReturnType<typeof supabaseAdmin>,
+  accountId: string,
+  contactId: string,
+  inboundMessageId: string,
+): Promise<void> {
+  try {
+    const { data: contact } = await db
+      .from('contacts')
+      .select('phone')
+      .eq('id', contactId)
+      .maybeSingle()
+    if (!contact?.phone) return
+    const { phoneNumberId, accessToken } = await loadAccountMetaCredentials(
+      db,
+      accountId,
+    )
+    await sendReactionMessage({
+      phoneNumberId,
+      accessToken,
+      to: contact.phone,
+      targetMessageId: inboundMessageId,
+      emoji: ACK_REACTION_EMOJI,
+    })
+  } catch (err) {
+    console.warn('[ai auto-reply] acknowledgement reaction failed:', err)
   }
 }
