@@ -192,22 +192,36 @@ export interface TradeindiaCreds {
   key: string
 }
 
-export async function fetchTradeindia(creds: TradeindiaCreds, from: Date, to: Date, f: FetchLike = fetch): Promise<FeedLead[]> {
+const TI_PAGE = 100
+
+/** One page of TradeIndia inquiries (the API pages with limit + page_no). */
+async function tradeindiaPage(creds: TradeindiaCreds, from: Date, to: Date, page: number, f: FetchLike): Promise<FeedLead[]> {
   const url =
     `https://www.tradeindia.com/utils/my_inquiry.html?userid=${encodeURIComponent(creds.userId)}` +
     `&profile_id=${encodeURIComponent(creds.profileId)}&key=${encodeURIComponent(creds.key)}` +
-    `&from_date=${ymd(from)}&to_date=${ymd(to)}`
+    `&from_date=${ymd(from)}&to_date=${ymd(to)}&limit=${TI_PAGE}&page_no=${page}`
   const { status, body, text } = await getJson(url, f)
   if (status === 429) throw new FeedError('TradeIndia asked to slow down. It will try again on the next run.', true)
   if (status >= 500) throw new FeedError(`TradeIndia error ${status}.`, true)
   if (status === 401 || status === 403) throw new FeedError('TradeIndia did not accept the User ID, Profile ID and key.')
-  if (Array.isArray(body)) return body.map((r) => mapTradeindia(r as Record<string, unknown>)).filter((x): x is FeedLead => !!x)
+  const read = (list: unknown[]) => list.map((r) => mapTradeindia(r as Record<string, unknown>)).filter((x): x is FeedLead => !!x)
+  if (Array.isArray(body)) return read(body)
   const obj = (body ?? {}) as Record<string, unknown>
   const list = (obj.data ?? obj.inquiries ?? obj.result) as unknown
-  if (Array.isArray(list)) return list.map((r) => mapTradeindia(r as Record<string, unknown>)).filter((x): x is FeedLead => !!x)
+  if (Array.isArray(list)) return read(list)
   if (/invalid|unauthori|wrong|incorrect/i.test(text)) throw new FeedError('TradeIndia did not accept the User ID, Profile ID and key.')
   if (!text.trim() || /no (inquir|record|data)/i.test(text)) return []
   throw new FeedError(`TradeIndia sent an answer Sellora could not read: ${text.slice(0, 120)}`)
+}
+
+export async function fetchTradeindia(creds: TradeindiaCreds, from: Date, to: Date, f: FetchLike = fetch): Promise<FeedLead[]> {
+  const out: FeedLead[] = []
+  for (let page = 1; page <= 20; page++) {
+    const rows = await tradeindiaPage(creds, from, to, page, f)
+    out.push(...rows)
+    if (rows.length < TI_PAGE) break
+  }
+  return out
 }
 
 // ---------------- Saving ----------------

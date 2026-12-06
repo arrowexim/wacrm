@@ -47,7 +47,7 @@ const FORMS = {
     label: "TradeIndia",
     steps: (
       <>
-        On <b>tradeindia.com</b> open <b>My Account → Leads and Inquiries → My Inquiry API</b> and copy your User ID, Profile ID and key.
+        On <b>tradeindia.com</b> open <b>My TradeIndia → Leads and Inquiries → My Inquiry / Buy Trade Leads API</b> and copy your userid, profile_id and key.
       </>
     ),
     fields: [

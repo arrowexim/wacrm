@@ -84,6 +84,15 @@ describe('TradeIndia', () => {
       received_at: '2026-12-05T04:30:00.000Z',
     })
   })
+  it('asks for 100 per page and follows pages', async () => {
+    const creds = { userId: 'u', profileId: 'p', key: 'k12345678' }
+    const full = Array.from({ length: 100 }, (_, i) => ({ ...row, rfi_id: String(i) }))
+    const f = vi.fn().mockResolvedValueOnce(res(full)).mockResolvedValueOnce(res([row]))
+    const out = await fetchTradeindia(creds, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-02T00:00:00Z'), f)
+    expect(out).toHaveLength(101)
+    expect(String(f.mock.calls[0][0])).toContain('from_date=2026-12-01&to_date=2026-12-02&limit=100&page_no=1')
+    expect(String(f.mock.calls[1][0])).toContain('page_no=2')
+  })
   it('reads arrays, wrapped lists and empty answers', async () => {
     const creds = { userId: 'u', profileId: 'p', key: 'k12345678' }
     const a = await fetchTradeindia(creds, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-02T00:00:00Z'), vi.fn().mockResolvedValue(res([row])))
