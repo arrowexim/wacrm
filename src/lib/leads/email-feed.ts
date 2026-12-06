@@ -85,6 +85,20 @@ export function explainMailError(err: unknown): MailError {
   return new MailError(`Mail error: ${(e?.message ?? 'unknown').slice(0, 200)}`, true)
 }
 
+/** Visible text of an HTML email (drops styles, scripts and tags). */
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|script|head)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+}
+
 /** Read new emails from the enquiry senders (oldest first, at most `max`). */
 export async function readEnquiryEmails(
   settings: MailSettings,
@@ -128,7 +142,8 @@ export async function readEnquiryEmails(
           if (!msg.source) continue
           const parsed = await simpleParser(msg.source)
           const fromAddr = parsed.from?.value?.[0]?.address ?? ''
-          const text = (parsed.text || (typeof parsed.html === 'string' ? parsed.html.replace(/<[^>]+>/g, ' ') : '') || '')
+          const html = typeof parsed.html === 'string' ? htmlToText(parsed.html) : ''
+          const text = (parsed.text || html || '')
             .replace(/ /g, ' ')
             .replace(/[ \t]+/g, ' ')
             .replace(/\n{3,}/g, '\n\n')

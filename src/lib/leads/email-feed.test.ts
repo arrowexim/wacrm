@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { explainMailError, parseExtraction, sourceForSender, toLead, type RawEnquiryEmail } from './email-feed'
+import { explainMailError, htmlToText, parseExtraction, sourceForSender, toLead, type RawEnquiryEmail } from './email-feed'
 
 const email: RawEnquiryEmail = {
   uid: 5,
@@ -60,5 +60,13 @@ describe('enquiry emails', () => {
     expect(explainMailError({ authenticationFailed: true }).message).toMatch(/did not accept/)
     expect(explainMailError({ code: 'ENOTFOUND' }).message).toMatch(/server name/)
     expect(explainMailError({ code: 'ETIMEDOUT' }).retryLater).toBe(true)
+  })
+})
+
+describe('htmlToText', () => {
+  it('drops styles and tags', () => {
+    const t = htmlToText('<html><head><style>.a{color:red}</style></head><body><p>Dear Paneer,</p><div>New RFQ &amp; quote</div></body></html>')
+    expect(t).not.toContain('color')
+    expect(t.replace(/\s+/g, ' ').trim()).toBe('Dear Paneer, New RFQ & quote')
   })
 })
