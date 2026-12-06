@@ -3,7 +3,7 @@
 // Website stores & marketplaces: connect a store, see its orders, keep
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -105,14 +105,31 @@ function ConnectWix({ onDone }: { onDone: () => void }) {
         <li>Paste both below. The key is stored encrypted and never shown again.</li>
       </ol>
       <input className={fieldCls} placeholder="Store name, e.g. arrowexim.com" value={name} onChange={(e) => setName(e.target.value)} />
-      <input className={fieldCls} placeholder="Site ID" value={siteId} onChange={(e) => setSiteId(e.target.value)} autoComplete="off" />
+      {/* Not a sign-in form: text inputs (key masked with CSS) so the
+          browser never autofills a saved email and password here. */}
+      <input
+        className={fieldCls}
+        placeholder="Site ID"
+        name="wix-site-id"
+        value={siteId}
+        onChange={(e) => setSiteId(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        data-1p-ignore
+        data-lpignore="true"
+      />
       <input
         className={fieldCls}
         placeholder="API key"
-        type="password"
+        name="wix-api-key"
+        type="text"
+        style={{ WebkitTextSecurity: "disc" } as CSSProperties}
         value={apiKey}
         onChange={(e) => setApiKey(e.target.value)}
         autoComplete="off"
+        spellCheck={false}
+        data-1p-ignore
+        data-lpignore="true"
       />
       <button
         onClick={submit}
