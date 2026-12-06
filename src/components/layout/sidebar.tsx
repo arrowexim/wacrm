@@ -31,6 +31,7 @@ import {
   X,
   Zap,
   Receipt,
+  Factory,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -110,6 +111,7 @@ const navItems: NavItem[] = [
   { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/channels", labelKey: "channels", icon: Store },
   { href: "/invoices", labelKey: "invoices", icon: Receipt },
+  { href: "/production", labelKey: "production", icon: Factory },
   { href: "/export", labelKey: "exportStock", icon: Package },
 ];
 

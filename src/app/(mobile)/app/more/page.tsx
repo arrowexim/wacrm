@@ -68,10 +68,10 @@ const GROUPS: Group[] = [
     { label: "Discount rules", icon: Tags, href: "/export" },
   ] },
   { title: "Manufacturing", sub: "Your factory: plan, make, check", items: [
-    { label: "Production orders", icon: Factory, plan: "Plan what to make from which lot, for which order." },
-    { label: "Work stages", icon: Workflow, plan: "Track each batch through your production stages, from raw material to packing." },
-    { label: "Worker output", icon: UsersRound, plan: "Pieces per worker per day." },
-    { label: "Quality checks", icon: ClipboardCheck, plan: "Quality checks per batch, with photos." },
+    { label: "Production orders", icon: Factory, href: "/app/production" },
+    { label: "Work stages", icon: Workflow, href: "/app/production" },
+    { label: "Worker output", icon: UsersRound, href: "/app/production?tab=workers" },
+    { label: "Quality checks", icon: ClipboardCheck, href: "/app/production?tab=quality" },
     { label: "Raw material plan", icon: Package, plan: "How much raw material to buy next." },
   ] },
   { title: "Resellers", sub: "Buyers who resell", items: [
