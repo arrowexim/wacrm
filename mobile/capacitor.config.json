@@ -1,0 +1,14 @@
+{
+  "appId": "com.arrowexim.sellora",
+  "appName": "Sellora",
+  "webDir": "www",
+  "server": {
+    "url": "https://crm.arrowexim.com/app",
+    "androidScheme": "https",
+    "allowNavigation": ["crm.arrowexim.com"]
+  },
+  "android": {
+    "appendUserAgent": "ArrowEximApp SelloraApp",
+    "backgroundColor": "#0b0b10"
+  }
+}

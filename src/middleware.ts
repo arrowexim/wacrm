@@ -63,7 +63,7 @@ export async function middleware(request: NextRequest) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
     } else {
-      // The Android app (user agent tag set in mobile/capacitor.config.ts)
+      // The Android app (user agent tag set in mobile/capacitor.config.json)
       // has its own home screen.
       url.pathname = (request.headers.get('user-agent') ?? '').includes('ArrowEximApp') ? '/app' : '/dashboard'
       url.search = ''
