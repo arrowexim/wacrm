@@ -1,6 +1,7 @@
 "use client";
 
-// IndiaMART and TradeIndia enquiries → Leads, every 30 minutes.
+// TradeIndia enquiries → Leads, every 30 minutes. (IndiaMART is
+// supported by the API but hidden: its Leads API is a paid add-on.)
 // Shown on Leads and on Stores & marketplaces.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -33,16 +34,6 @@ const noFill = { autoComplete: "off", spellCheck: false, "data-1p-ignore": true,
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "not yet");
 
 const FORMS = {
-  indiamart: {
-    label: "IndiaMART",
-    steps: (
-      <>
-        On <b>seller.indiamart.com</b> open <b>Lead Manager → ⋮ → Import/Export Leads → Pull API</b> and click <b>Generate Key</b>. Paste the key here.
-        Making a new key later stops the old one.
-      </>
-    ),
-    fields: [{ key: "key", placeholder: "IndiaMART Pull API key", secret: true }],
-  },
   tradeindia: {
     label: "TradeIndia",
     steps: (
