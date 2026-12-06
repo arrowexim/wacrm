@@ -19,7 +19,8 @@ export async function GET() {
 
     const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0)
 
-    const [openChats, needsYou, botToday, unpaid, outOfStock, paidRows, fx] = await Promise.all([
+    const endOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59)).toISOString()
+    const [openChats, needsYou, botToday, unpaid, outOfStock, paidRows, fx, tasksDue, hotLeads] = await Promise.all([
       count(supabase.from('conversations').select('id', { count: 'exact', head: true }).eq('status', 'open')),
       count(
         supabase
@@ -44,6 +45,14 @@ export async function GET() {
         .then((r) => (r.data ?? []).filter((v) => Number(v.qty) <= 0 || Number(v.qty) <= Number(v.low_stock_at)).length),
       supabase.from('quotations').select('total_usd, profit_inr').eq('status', 'paid').gte('paid_at', monthStart),
       getInrPerUsd(admin),
+      count(supabase.from('tasks').select('id', { count: 'exact', head: true }).is('done_at', null).lte('due_at', endOfDay)),
+      count(
+        supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .eq('score', 'hot')
+          .in('status', ['new', 'contacted', 'qualified']),
+      ),
     ])
     const paid = paidRows.data ?? []
     return NextResponse.json({
@@ -52,6 +61,8 @@ export async function GET() {
       bot_replies_today: botToday,
       unpaid_quotes: unpaid,
       out_of_stock: outOfStock,
+      tasks_due: tasksDue,
+      hot_leads: hotLeads,
       paid_orders_month: paid.length,
       paid_usd_month: Math.round(paid.reduce((s, q) => s + Number(q.total_usd ?? 0), 0) * 100) / 100,
       profit_inr_month: Math.round(paid.reduce((s, q) => s + Number(q.profit_inr ?? 0), 0)),

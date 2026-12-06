@@ -1,0 +1,35 @@
+name: Scheduler (every 30 min)
+
+# Calls the CRM's scheduled jobs: sales (paid-link check + follow-up
+# agent), automations (delayed steps) and flows (stale runs).
+# Needs repo secret CRON_SECRET = the AUTOMATION_CRON_SECRET env var
+# set on the server. Skips quietly until it is set.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CRM_URL: https://crm.arrowexim.com
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Run scheduled jobs
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not set yet - nothing to do."
+            exit 0
+          fi
+          fail=0
+          for path in /api/sales/cron /api/automations/cron /api/flows/cron; do
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 240 \
+              -H "x-cron-secret: $CRON_SECRET" "$CRM_URL$path" || echo 000)
+            echo "$path -> $code $(head -c 300 /tmp/out.json 2>/dev/null)"
+            case "$code" in 2*) ;; *) fail=1 ;; esac
+          done
+          exit $fail

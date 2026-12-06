@@ -33,6 +33,8 @@ const TITLES: Record<string, string> = {
   "/app/orders": "Orders & profit",
   "/app/stock": "Products & stock",
   "/app/more": "All features",
+  "/app/leads": "Leads",
+  "/app/tasks": "Tasks",
 };
 
 function Shell({ children }: { children: React.ReactNode }) {

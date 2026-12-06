@@ -52,6 +52,7 @@ export async function createQuotation(args: CreateQuotationArgs): Promise<Create
       conversation_id: args.conversationId ?? null,
       source: args.source,
       status: 'sent',
+      sent_at: new Date().toISOString(),
       items: args.order.items,
       shipping: args.order.shipping,
       quote,

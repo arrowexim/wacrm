@@ -11,6 +11,8 @@ interface Summary {
   bot_replies_today: number;
   unpaid_quotes: number;
   out_of_stock: number;
+  tasks_due: number;
+  hot_leads: number;
   paid_orders_month: number;
   paid_usd_month: number;
   profit_inr_month: number;
@@ -35,6 +37,8 @@ export default function MobileHome() {
     { label: "Profit this month", value: inr(s.profit_inr_month), cls: "text-primary" },
   ];
   const todo = [
+    { label: "Tasks due today", count: s.tasks_due, href: "/app/tasks" },
+    { label: "Hot leads to win", count: s.hot_leads, href: "/app/leads" },
     { label: "Chats handed to you", count: s.needs_you, href: "/app/chats?filter=needs" },
     { label: "Quotes waiting for payment", count: s.unpaid_quotes, href: "/app/orders" },
     { label: "Items low or out of stock", count: s.out_of_stock, href: "/app/stock" },
@@ -42,7 +46,7 @@ export default function MobileHome() {
   const quick = [
     { label: "+ New quote", href: "/export" },
     { label: "Stock in / out", href: "/app/stock" },
-    { label: "Broadcast", href: "/broadcasts" },
+    { label: "+ Lead", href: "/app/leads" },
     { label: "AI Agent", href: "/agents" },
   ];
 

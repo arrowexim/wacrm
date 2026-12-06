@@ -19,18 +19,18 @@ interface Group { title: string; sub: string; items: Item[] }
 const GROUPS: Group[] = [
   { title: "AI agents", sub: "Digital staff that work 24/7", items: [
     { label: "Sales agent", icon: Bot, href: "/agents" },
-    { label: "Follow-up agent", icon: Repeat, plan: "Chases unpaid quotes and quiet buyers with a template message after 24 h and 3 days." },
+    { label: "Follow-up agent", icon: Repeat, href: "/app/tasks" },
     { label: "Service agent", icon: MessageCircle, plan: "Answers “where is my order?” with live tracking and opens a case when something is wrong." },
     { label: "Stock agent", icon: Boxes, plan: "Warns when a popular product runs low and suggests what to produce." },
     { label: "Marketing agent", icon: Megaphone, plan: "Drafts broadcast offers and picks buyers, for you to approve." },
     { label: "Daily brief", icon: Sparkles, plan: "Morning summary: leads, payments, unpaid quotes, low stock, rate." },
   ] },
   { title: "Sales", sub: "Win buyers: leads, deals, quotes", items: [
-    { label: "Leads", icon: UserPlus, plan: "All enquiries from WhatsApp, Alibaba, IndiaMART, TradeIndia, website and ads, scored hot / warm / cold." },
+    { label: "Leads", icon: UserPlus, href: "/app/leads" },
     { label: "Contacts", icon: Users, href: "/contacts" },
     { label: "Pipelines", icon: GitBranch, href: "/pipelines" },
     { label: "Quotes", icon: Receipt, href: "/export" },
-    { label: "Tasks", icon: ListChecks, plan: "Reminders for you and staff: call back, send samples, chase payment." },
+    { label: "Tasks", icon: ListChecks, href: "/app/tasks" },
     { label: "Forecast", icon: LineChart, plan: "Expected sales this month from open deals and quotes." },
   ] },
   { title: "Service", sub: "Look after buyers", items: [

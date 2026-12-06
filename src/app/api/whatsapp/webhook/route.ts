@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server'
+import { captureWhatsAppLead } from '@/lib/leads'
 import { createClient } from '@supabase/supabase-js'
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
@@ -904,6 +905,17 @@ async function processMessage(
   // listens to only one trigger runs only when that trigger matches.
   if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
   if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
+  // First message from a buyer -> a scored lead (Sellora Leads). Awaited
+  // for the same after() reason as below; never throws.
+  if (isFirstInboundMessage) {
+    await captureWhatsAppLead(supabaseAdmin(), {
+      accountId,
+      contactId: contactRecord.id,
+      name: (contactRecord as { name?: string | null }).name ?? null,
+      phone: (contactRecord as { phone?: string | null }).phone ?? null,
+      text: inboundText,
+    })
+  }
   // Awaited — not fire-and-forget. We're inside the route's `after()`
   // block, which only keeps the function alive for promises it can see, so
   // a detached dispatch can be frozen part-way through: the log row is
