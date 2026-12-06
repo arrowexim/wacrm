@@ -31,7 +31,7 @@ const GROUPS: Group[] = [
     { label: "Pipelines", icon: GitBranch, href: "/pipelines" },
     { label: "Quotes", icon: Receipt, href: "/export" },
     { label: "Tasks", icon: ListChecks, href: "/app/tasks" },
-    { label: "Forecast", icon: LineChart, plan: "Expected sales this month from open deals and quotes." },
+    { label: "Forecast", icon: LineChart, href: "/app/analytics" },
   ] },
   { title: "Service", sub: "Look after buyers", items: [
     { label: "Shared inbox", icon: MessageSquare, href: "/inbox" },
@@ -46,7 +46,7 @@ const GROUPS: Group[] = [
     { label: "Segments", icon: Filter, plan: "Buyer groups by country, type, last order and product." },
     { label: "Automations", icon: Zap, href: "/automations" },
     { label: "Flows", icon: Workflow, href: "/flows" },
-    { label: "Lead sources", icon: Search, plan: "Which channel brings buyers and sales." },
+    { label: "Lead sources", icon: Search, href: "/app/analytics?tab=sources" },
   ] },
   { title: "Commerce", sub: "Products, stock, getting paid", items: [
     { label: "Price list", icon: Tags, href: "/export" },
@@ -72,7 +72,7 @@ const GROUPS: Group[] = [
     { label: "Work stages", icon: Workflow, href: "/app/production" },
     { label: "Worker output", icon: UsersRound, href: "/app/production?tab=workers" },
     { label: "Quality checks", icon: ClipboardCheck, href: "/app/production?tab=quality" },
-    { label: "Raw material plan", icon: Package, plan: "How much raw material to buy next." },
+    { label: "Raw material plan", icon: Package, href: "/app/analytics?tab=plan" },
   ] },
   { title: "Resellers", sub: "Buyers who resell", items: [
     { label: "Resellers", icon: Store, href: "/app/resellers" },
@@ -88,17 +88,17 @@ const GROUPS: Group[] = [
     { label: "Cash flow", icon: LineChart, href: "/app/finance?tab=cashflow" },
   ] },
   { title: "Buyer data 360", sub: "Everything about each buyer", items: [
-    { label: "Buyer 360", icon: User, plan: "One profile joining chats, quotes, orders and marketplace orders." },
-    { label: "Data imports", icon: RefreshCw, plan: "Import buyers and orders from stores and spreadsheets." },
-    { label: "Merge duplicates", icon: Users, plan: "Find and merge the same buyer saved twice." },
-    { label: "Buyer scores", icon: Gauge, plan: "Rank buyers by value and reorder chance." },
+    { label: "Buyer 360", icon: User, href: "/app/buyers" },
+    { label: "Data imports", icon: RefreshCw, href: "/contacts" },
+    { label: "Merge duplicates", icon: Users, href: "/app/buyers?tab=duplicates" },
+    { label: "Buyer scores", icon: Gauge, href: "/app/buyers" },
   ] },
   { title: "Analytics", sub: "Charts to decide faster", items: [
     { label: "Sales dashboard", icon: BarChart3, href: "/dashboard" },
-    { label: "Countries map", icon: Map, plan: "Sales and leads by country." },
-    { label: "Product & length", icon: Layers, plan: "Best-selling and most profitable lengths." },
-    { label: "Bot performance", icon: Bot, plan: "Chats handled and orders closed by the bot." },
-    { label: "Yield & wastage", icon: Factory, plan: "Yield per lot and grade." },
+    { label: "Countries map", icon: Map, href: "/app/analytics?tab=countries" },
+    { label: "Product & length", icon: Layers, href: "/app/analytics?tab=products" },
+    { label: "Bot performance", icon: Bot, href: "/app/analytics?tab=bot" },
+    { label: "Yield & wastage", icon: Factory, href: "/app/analytics?tab=yield" },
   ] },
   { title: "Integrations", sub: "Stores, marketplaces, apps", items: [
     { label: "Website stores", icon: ShoppingBag, href: "/app/stores" },

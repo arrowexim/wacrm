@@ -32,6 +32,8 @@
     "production": "생산",
     "finance": "재무",
     "resellers": "리셀러",
+    "buyers": "구매자",
+    "analytics": "분석",
     "exportStock": "수출 및 재고",
     "productsStock": "제품 및 재고",
     "channels": "스토어 및 마켓플레이스",

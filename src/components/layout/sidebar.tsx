@@ -33,6 +33,7 @@ import {
   Receipt,
   Factory,
   Wallet,
+  BarChart3,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -109,6 +110,8 @@ const navItems: NavItem[] = [
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
   { href: "/leads", labelKey: "leads", icon: Target },
   { href: "/resellers", labelKey: "resellers", icon: Store },
+  { href: "/buyers", labelKey: "buyers", icon: UsersRound },
+  { href: "/analytics", labelKey: "analytics", icon: BarChart3 },
   { href: "/tasks", labelKey: "tasks", icon: ListChecks },
   { href: "/products", labelKey: "productsStock", icon: Boxes },
   { href: "/channels", labelKey: "channels", icon: Store },

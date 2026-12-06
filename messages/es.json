@@ -32,6 +32,8 @@
     "production": "Producción",
     "finance": "Finanzas",
     "resellers": "Revendedores",
+    "buyers": "Compradores",
+    "analytics": "Analítica",
     "exportStock": "Exportación y stock",
     "productsStock": "Productos y stock",
     "channels": "Tiendas y marketplaces",
