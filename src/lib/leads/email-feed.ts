@@ -234,7 +234,11 @@ export function toLead(email: RawEnquiryEmail, x: Extracted | null): FeedLead | 
   if (x && x.is_enquiry === false) return null
   // Without AI there is no phone or email to read: skip.
   if (!x) return null
-  const phone = normalizePhone(x?.phone, '')
+  // A 10-digit number from a US / Canadian buyer is missing its +1.
+  const country0 = str(x?.country, 60)
+  const rawPhone = str(x?.phone, 40)
+  const nanp = !!country0 && /united states|^usa?$|canada/i.test(country0) && !!rawPhone && !rawPhone.trim().startsWith('+')
+  const phone = normalizePhone(x?.phone, nanp ? '1' : '')
   // Owner's rule: a lead needs a way to reach the buyer.
   const mail = usableEmail(x?.email)
   if (!phone && !mail) return null

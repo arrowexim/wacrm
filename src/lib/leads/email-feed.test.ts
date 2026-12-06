@@ -46,6 +46,10 @@ describe('enquiry emails', () => {
     })
   })
 
+  it('adds +1 to a 10-digit US number', () => {
+    expect(toLead(email, { is_enquiry: true, name: 'Milan', country: 'United States', phone: '2672066944' })?.phone).toBe('+12672066944')
+  })
+
   it('skips emails the AI says are not enquiries', () => {
     expect(toLead(email, { is_enquiry: false })).toBeNull()
   })
