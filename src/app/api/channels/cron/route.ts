@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cronAuthorized } from '@/lib/cron-auth'
 import { runChannel, type ChannelRow } from '@/lib/channels/sync'
-import { runFeed, type FeedRow } from '@/lib/leads/feeds'
+import { runAnyFeed } from '@/lib/leads/run-feed'
 
 // Scheduled store sync (every ~30 min): new orders in, stock out, and
 // new IndiaMART / TradeIndia enquiries into Leads.
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const { data: feeds } = await db.from('lead_feeds').select('*').eq('enabled', true).limit(500)
   let leads = 0
   for (const feed of feeds ?? []) {
-    const r = await runFeed(db, feed as FeedRow)
+    const r = await runAnyFeed(db, feed)
     if (r.ok) leads += r.saved
     else failed++
   }

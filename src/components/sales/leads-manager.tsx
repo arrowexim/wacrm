@@ -35,6 +35,8 @@ const SOURCES: { id: string; label: string }[] = [
   { id: "alibaba", label: "Alibaba" },
   { id: "indiamart", label: "IndiaMART" },
   { id: "tradeindia", label: "TradeIndia" },
+  { id: "globalsources", label: "Global Sources" },
+  { id: "exportersindia", label: "ExportersIndia" },
   { id: "website", label: "Website" },
   { id: "instagram", label: "Instagram" },
   { id: "facebook", label: "Facebook" },

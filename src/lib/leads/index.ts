@@ -8,7 +8,7 @@ import type { supabaseAdmin } from '@/lib/automations/admin-client'
 type Db = ReturnType<typeof supabaseAdmin>
 
 export const LEAD_SOURCES = [
-  'whatsapp', 'alibaba', 'indiamart', 'tradeindia', 'website', 'instagram',
+  'whatsapp', 'alibaba', 'indiamart', 'tradeindia', 'globalsources', 'exportersindia', 'website', 'instagram',
   'facebook', 'ads', 'referral', 'marketplace', 'email', 'other',
 ] as const
 export type LeadSource = (typeof LEAD_SOURCES)[number]

@@ -1,7 +1,8 @@
 "use client";
 
-// TradeIndia enquiries → Leads, every 30 minutes. (IndiaMART is
-// supported by the API but hidden: its Leads API is a paid add-on.)
+// Enquiries → Leads every 30 minutes: from your mailbox (Alibaba,
+// Global Sources, ExportersIndia, IndiaMART emails) and TradeIndia's
+// API. (IndiaMART's own API is supported but hidden: it is a paid add-on.)
 // Shown on Leads and on Stores & marketplaces.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 interface Feed {
   id: string;
-  kind: "indiamart" | "tradeindia";
+  kind: "indiamart" | "tradeindia" | "email";
   name: string;
   enabled: boolean;
   status: "ok" | "error";
@@ -33,7 +34,30 @@ const masked = { WebkitTextSecurity: "disc" } as CSSProperties;
 const noFill = { autoComplete: "off", spellCheck: false, "data-1p-ignore": true, "data-lpignore": "true" } as const;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "not yet");
 
+const PRESETS = [
+  { id: "gmail", label: "Gmail / Google Workspace" },
+  { id: "outlook", label: "Outlook / Microsoft 365" },
+  { id: "hostinger", label: "Hostinger email" },
+  { id: "zoho", label: "Zoho Mail (India)" },
+  { id: "yahoo", label: "Yahoo Mail" },
+  { id: "other", label: "Other (enter IMAP server)" },
+];
+
 const FORMS = {
+  email: {
+    label: "Enquiry emails",
+    steps: (
+      <>
+        Brings in enquiry emails from <b>Alibaba, Global Sources, ExportersIndia and IndiaMART</b>. Sellora only reads those emails; it never sends,
+        deletes or marks anything. Use an <b>app password</b>, not your normal password (Gmail: turn on 2-Step Verification, then create one at{" "}
+        <b>myaccount.google.com/apppasswords</b>). Your AI assistant reads each email to pick out the buyer.
+      </>
+    ),
+    fields: [
+      { key: "user", placeholder: "Email address, e.g. sales@yourcompany.com", secret: false },
+      { key: "password", placeholder: "App password", secret: true },
+    ],
+  },
   tradeindia: {
     label: "TradeIndia",
     steps: (
@@ -52,10 +76,10 @@ const FORMS = {
 type Kind = keyof typeof FORMS;
 
 function Connect({ kind, onDone }: { kind: Kind; onDone: () => void }) {
-  const [v, setV] = useState<Record<string, string>>({});
+  const [v, setV] = useState<Record<string, string>>(kind === "email" ? { preset: "gmail" } : {});
   const [busy, setBusy] = useState(false);
   const form = FORMS[kind];
-  const ready = form.fields.every((f) => v[f.key]?.trim());
+  const ready = form.fields.every((f) => v[f.key]?.trim()) && (kind !== "email" || v.preset !== "other" || !!v.host?.trim());
   const submit = async () => {
     setBusy(true);
     try {
@@ -64,7 +88,7 @@ function Connect({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         body: JSON.stringify({ kind, ...v }),
       });
       setV({});
-      if (r.ok) toast.success(`${form.label} connected: ${r.saved ?? 0} leads from the last 7 days added`);
+      if (r.ok) toast.success(`${form.label} connected: ${r.saved ?? 0} leads from the last 7 days added${kind === "email" ? " (more arrive every 30 minutes)" : ""}`);
       else toast.warning(`${form.label} saved. ${r.error ?? ""}`);
       onDone();
     } catch (e) {
@@ -76,6 +100,26 @@ function Connect({ kind, onDone }: { kind: Kind; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-2.5">
       <p className="text-sm text-muted-foreground">{form.steps}</p>
+      {kind === "email" && (
+        <>
+          <select className={fieldCls} value={v.preset ?? "gmail"} onChange={(e) => setV((x) => ({ ...x, preset: e.target.value }))}>
+            {PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          {v.preset === "other" && (
+            <input
+              className={fieldCls}
+              placeholder="IMAP server, e.g. imap.yourhost.com"
+              value={v.host ?? ""}
+              onChange={(e) => setV((x) => ({ ...x, host: e.target.value }))}
+              {...noFill}
+            />
+          )}
+        </>
+      )}
       {form.fields.map((f) => (
         <input
           key={f.key}
@@ -95,7 +139,7 @@ function Connect({ kind, onDone }: { kind: Kind; onDone: () => void }) {
         className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
       >
         {busy && <Loader2 className="size-4 animate-spin" />}
-        {busy ? "Checking and importing…" : `Connect ${form.label}`}
+        {busy ? "Checking and importing… (up to 2 minutes)" : `Connect ${form.label}`}
       </button>
     </div>
   );
@@ -107,7 +151,7 @@ function FeedCard({ feed, onChange }: { feed: Feed; onChange: () => void }) {
     setBusy(true);
     try {
       const r = await api<{ ok: boolean; saved: number; fetched: number }>(`/api/lead-feeds/${feed.id}/sync`, { method: "POST" });
-      toast.success(`${r.fetched} enquiries checked, ${r.saved} new leads`);
+      toast.success(`${r.fetched} ${feed.kind === "email" ? "emails" : "enquiries"} checked, ${r.saved} new leads`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

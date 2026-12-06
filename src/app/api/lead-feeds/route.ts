@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
-import { FEED_PUBLIC_COLUMNS, runFeed, type FeedRow } from '@/lib/leads/feeds'
+import { FEED_PUBLIC_COLUMNS } from '@/lib/leads/feeds'
+import { MAIL_PRESETS, testMailLogin } from '@/lib/leads/email-feed'
+import { runAnyFeed } from '@/lib/leads/run-feed'
 
 // IndiaMART / TradeIndia enquiries → Leads. Keys are stored encrypted
 // and never returned.
@@ -29,7 +31,26 @@ export async function POST(request: Request) {
   let creds: Record<string, string>
   let externalId: string
   let name: string
-  if (b?.kind === 'indiamart') {
+  let settings: Record<string, unknown> = {}
+  if (b?.kind === 'email') {
+    const user = str('user').toLowerCase()
+    const password = str('password').replace(/\s+/g, '')
+    const preset = MAIL_PRESETS[str('preset')]
+    const host = preset?.host ?? str('host').toLowerCase()
+    const port = preset?.port ?? (Number(b?.port) || 993)
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user)) return NextResponse.json({ error: 'Enter the email address.' }, { status: 400 })
+    if (password.length < 6) return NextResponse.json({ error: 'Paste the app password.' }, { status: 400 })
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return NextResponse.json({ error: 'Choose your email provider or enter the IMAP server.' }, { status: 400 })
+    settings = { host, port, user }
+    try {
+      await testMailLogin({ host, port, user }, password)
+    } catch (err) {
+      return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not sign in to the mailbox.' }, { status: 400 })
+    }
+    creds = { password }
+    externalId = user
+    name = `Enquiry emails (${user})`
+  } else if (b?.kind === 'indiamart') {
     const key = str('key')
     if (key.length < 16) return NextResponse.json({ error: 'Paste the whole IndiaMART Pull API key.' }, { status: 400 })
     creds = { key }
@@ -44,7 +65,7 @@ export async function POST(request: Request) {
     externalId = userId
     name = 'TradeIndia'
   } else {
-    return NextResponse.json({ error: 'Choose IndiaMART or TradeIndia.' }, { status: 400 })
+    return NextResponse.json({ error: 'Choose enquiry emails, IndiaMART or TradeIndia.' }, { status: 400 })
   }
 
   const db = supabaseAdmin()
@@ -61,6 +82,7 @@ export async function POST(request: Request) {
         status: 'ok',
         last_error: null,
         synced_until: null,
+        settings,
         created_by: ctx.userId,
         updated_at: new Date().toISOString(),
       },
@@ -71,7 +93,7 @@ export async function POST(request: Request) {
   if (error || !feed) return NextResponse.json({ error: error?.message ?? 'Could not save.' }, { status: 500 })
 
   // First check now: brings the last 7 days and proves the key works.
-  const r = await runFeed(db, feed as FeedRow)
+  const r = await runAnyFeed(db, feed)
   if (!r.ok && !r.retryLater) {
     await db.from('lead_feeds').delete().eq('id', feed.id)
     return NextResponse.json({ error: r.error }, { status: 400 })
