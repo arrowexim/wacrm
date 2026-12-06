@@ -13,6 +13,7 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { isPhoneSkipped, parseSkipPrefixes } from './skip-prefixes'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -89,6 +90,18 @@ export async function dispatchInboundToAiReply(
     if (convErr || !conv) return
     if (conv.assigned_agent_id) return // a human owns this thread
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
+
+    // Country-code opt-out (AI_AUTOREPLY_SKIP_PREFIXES, e.g. "91"):
+    // leave those contacts for a human.
+    const skipPrefixes = parseSkipPrefixes(process.env.AI_AUTOREPLY_SKIP_PREFIXES)
+    if (skipPrefixes.length > 0) {
+      const { data: contact } = await db
+        .from('contacts')
+        .select('phone')
+        .eq('id', contactId)
+        .maybeSingle()
+      if (isPhoneSkipped(contact?.phone, skipPrefixes)) return
+    }
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
