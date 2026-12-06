@@ -16,6 +16,8 @@ import { parseReplyActions } from '@/lib/sales/reply-actions'
 import { PRODUCT_PHOTOS } from '@/lib/sales/product-photos'
 import { QuoteError, formatQuote, quoteOrder } from '@/lib/sales/pricing'
 import { createPaymentLink } from '@/lib/sales/payment-link'
+import { createQuotation, readyStockSummary } from '@/lib/export/quotations'
+import { stockNeeds } from '@/lib/export/costing'
 import { alertOwner, inboxLink } from '@/lib/sales/owner-alert'
 import { sendReactionMessage, sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
@@ -161,10 +163,16 @@ export async function dispatchInboundToAiReply(
       latestUserMessage(messages),
     )
 
+    const stockSummary = await readyStockSummary(db, accountId).catch((err) => {
+      console.warn('[ai auto-reply] stock summary failed (continuing):', err)
+      return null
+    })
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
+      stockSummary,
     })
 
     const { text, handoff, usage } = await generateReply({
@@ -438,10 +446,31 @@ async function handleOrder(args: {
     return
   }
 
-  const { result, errors } = await createPaymentLink(quote, {
-    title: `ARROW EXIM order - ${quote.pieces} pcs`,
-    note: `WhatsApp order from ${who}.\n${breakdown}`,
-  })
+  // Save it as a quotation (export desk) so payment reduces stock and
+  // books profit. If saving fails, still send a plain payment link.
+  let result: Awaited<ReturnType<typeof createPaymentLink>>['result']
+  let errors: string[]
+  try {
+    const created = await createQuotation({
+      db,
+      accountId: args.accountId,
+      userId: null,
+      contactId,
+      conversationId,
+      order: order!,
+      source: 'bot',
+      buyerLabel: who,
+    })
+    result = created.link
+    errors = created.linkErrors
+  } catch (err) {
+    console.error('[ai auto-reply] quotation save failed, sending plain link:', err)
+    ;({ result, errors } = await createPaymentLink(quote, {
+      title: `ARROW EXIM order - ${quote.pieces} pcs`,
+      note: `WhatsApp order from ${who}.\n${breakdown}`,
+    }))
+  }
+  const short = await stockShortfall(db, args.accountId, order!)
 
   if (!result) {
     await send(fallbackText)
@@ -460,8 +489,27 @@ async function handleOrder(args: {
   )
   await alertOwner({
     title: `Payment link sent - $${quote.total.toFixed(0)}`,
-    message: `${who}\n${breakdown}\n${result.provider.toUpperCase()} ref ${result.reference}\n${result.url}`,
+    message: `${who}\n${breakdown}\n${result.provider.toUpperCase()} ref ${result.reference}\n${result.url}${short ? `\n\n⚠ Not in stock: ${short}` : ''}`,
     priority: 'high',
     click,
   })
+}
+
+/** Lines of an order not covered by ready stock, for the owner alert. */
+async function stockShortfall(
+  db: ReturnType<typeof supabaseAdmin>,
+  accountId: string,
+  order: import('@/lib/sales/pricing').OrderInput,
+): Promise<string | null> {
+  try {
+    const { data } = await db.from('stock_items').select('product, length, qty').eq('account_id', accountId)
+    if (!data || data.length === 0) return null // stock not tracked yet
+    const missing = stockNeeds(order)
+      .map((n) => ({ n, have: data.find((s) => s.product === n.product && s.length === n.length)?.qty ?? 0 }))
+      .filter(({ n, have }) => have < n.qty)
+      .map(({ n, have }) => `${n.product} ${n.length}" need ${n.qty}, have ${have}`)
+    return missing.length ? missing.join('; ') : null
+  } catch {
+    return null
+  }
 }

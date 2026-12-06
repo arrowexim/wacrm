@@ -55,8 +55,10 @@ export function buildSystemPrompt(args: {
   mode: 'draft' | 'auto_reply'
   /** Knowledge-base excerpts retrieved for the current question. */
   knowledge?: string[]
+  /** Finished pieces on hand ("product: 18\" x4, ..."), from the export desk. */
+  stockSummary?: string | null
 }): string {
-  const { userPrompt, mode, knowledge } = args
+  const { userPrompt, mode, knowledge, stockSummary } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -75,6 +77,14 @@ export function buildSystemPrompt(args: {
 
   if (userPrompt && userPrompt.trim()) {
     parts.push(`Business context and instructions:\n${userPrompt.trim()}`)
+  }
+
+  if (stockSummary && stockSummary.trim()) {
+    parts.push(
+      `Ready stock right now (product code: length x pieces):\n${stockSummary.trim()}\n` +
+        'Never tell a customer the exact stock count. Items listed here can ship within 48-72 working hours after payment. ' +
+        'If a customer wants an item or quantity that is not listed here, still quote it, but do not promise 48-72 hour dispatch for it; say you will confirm the dispatch time.',
+    )
   }
 
   if (knowledge && knowledge.length > 0) {

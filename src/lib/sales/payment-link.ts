@@ -197,3 +197,36 @@ export async function createPaymentLink(
   }
   return { result: null, errors }
 }
+
+// ---------------- Payment status ----------------
+
+/** Has this payment link been paid? null when it can't be checked. */
+export async function isPaymentLinkPaid(
+  provider: 'paypal' | 'wix',
+  reference: string,
+): Promise<boolean | null> {
+  try {
+    if (provider === 'paypal') {
+      if (!paypalConfigured()) return null
+      const token = await paypalToken()
+      const { status, data } = await fetchJson(`${paypalBase()}/v2/invoicing/invoices/${encodeURIComponent(reference)}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (status !== 200) return null
+      const s = (data as { status?: string } | null)?.status
+      return s === 'PAID' || s === 'MARKED_AS_PAID'
+    }
+    if (!wixConfigured()) return null
+    const { status, data } = await fetchJson(`https://www.wixapis.com/payment-links/v1/payment-links/${encodeURIComponent(reference)}`, {
+      method: 'GET',
+      headers: { Authorization: process.env.WIX_API_KEY as string, 'wix-site-id': process.env.WIX_SITE_ID as string },
+    })
+    if (status !== 200) return null
+    const pl = (data as { paymentLink?: { status?: string; totalReceived?: { paymentCount?: number } } } | null)?.paymentLink
+    return pl?.status === 'PAID' || (pl?.totalReceived?.paymentCount ?? 0) > 0
+  } catch (err) {
+    console.warn('[payment status] check failed:', err)
+    return null
+  }
+}
