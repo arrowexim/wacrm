@@ -298,6 +298,7 @@ const SETTING_FIELDS: [string, string, boolean?][] = [
   ["tax_id", "Tax ID (GSTIN / VAT)"],
   ["iec", "IEC (importer-exporter code)"],
   ["lut_arn", "LUT ARN (export without tax)"],
+  ["lut_valid_until", "LUT valid until (YYYY-MM-DD, usually 31 March)"],
   ["default_hs_code", "Default HS code, e.g. 6703"],
   ["bank_details", "Bank details for payment", true],
   ["default_terms", "Payment terms", true],

@@ -229,6 +229,12 @@ export function cleanSettings(raw: unknown): Record<string, string | null> | str
     if (t.length > max) return `${k} is too long (at most ${max} characters).`
     out[k] = t || null
   }
+  if ('lut_valid_until' in o) {
+    const d = o.lut_valid_until
+    if (d === null || d === '' || d === undefined) out.lut_valid_until = null
+    else if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) out.lut_valid_until = d
+    else return 'LUT valid-until must be a date.'
+  }
   if (out.default_currency && !/^[A-Z]{3}$/.test(out.default_currency.toUpperCase())) return 'Currency is a 3-letter code, e.g. USD.'
   if (out.default_currency) out.default_currency = out.default_currency.toUpperCase()
   return out

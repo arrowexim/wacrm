@@ -81,11 +81,11 @@ const GROUPS: Group[] = [
     { label: "Reorder reminders", icon: Bell, plan: "Message a reseller when their usual reorder time comes." },
   ] },
   { title: "Export finance", sub: "Costs, receipts, GST", items: [
-    { label: "Expenses", icon: Wallet, plan: "Factory costs for true profit." },
-    { label: "Supplier payments", icon: Landmark, plan: "What you owe per lot." },
-    { label: "Export receipts", icon: FileText, plan: "Match foreign payments to orders with e-BRC / FIRC." },
-    { label: "GST & LUT", icon: ShieldCheck, plan: "Monthly summary for your accountant." },
-    { label: "Cash flow", icon: LineChart, plan: "Money in vs out by month." },
+    { label: "Expenses", icon: Wallet, href: "/app/finance" },
+    { label: "Supplier payments", icon: Landmark, href: "/app/finance?tab=suppliers" },
+    { label: "Export receipts", icon: FileText, href: "/app/finance?tab=receipts" },
+    { label: "GST & LUT", icon: ShieldCheck, href: "/app/finance?tab=gst" },
+    { label: "Cash flow", icon: LineChart, href: "/app/finance?tab=cashflow" },
   ] },
   { title: "Buyer data 360", sub: "Everything about each buyer", items: [
     { label: "Buyer 360", icon: User, plan: "One profile joining chats, quotes, orders and marketplace orders." },
