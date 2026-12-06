@@ -93,6 +93,11 @@ describe('TradeIndia', () => {
     expect(String(f.mock.calls[0][0])).toContain('from_date=2026-12-01&to_date=2026-12-02&limit=100&page_no=1')
     expect(String(f.mock.calls[1][0])).toContain('page_no=2')
   })
+  it('treats TradeIndia maintenance as try-again-later', async () => {
+    const creds = { userId: 'u', profileId: 'p', key: 'k12345678' }
+    const body = { success: false, message: 'Sorry! Our service is currently undergoing maintenance.' }
+    await expect(fetchTradeindia(creds, new Date(), new Date(), vi.fn().mockResolvedValue(res(body, 403)))).rejects.toMatchObject({ retryLater: true })
+  })
   it('reads arrays, wrapped lists and empty answers', async () => {
     const creds = { userId: 'u', profileId: 'p', key: 'k12345678' }
     const a = await fetchTradeindia(creds, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-02T00:00:00Z'), vi.fn().mockResolvedValue(res([row])))

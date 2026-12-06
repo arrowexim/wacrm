@@ -209,6 +209,8 @@ async function tradeindiaPage(creds: TradeindiaCreds, from: Date, to: Date, page
   if (status >= 500) throw new FeedError(`TradeIndia error ${status}.`, true)
   const snippet = () => (creds.key ? text.split(creds.key).join('***') : text).replace(/\s+/g, ' ').slice(0, 160)
   if (status === 401 || status === 403) {
+    if (/maintenance|temporarily|try again later/i.test(text))
+      throw new FeedError('TradeIndia says its service is under maintenance. Sellora will keep trying every 30 minutes.', true)
     if (/<html|cloudflare|access denied|captcha/i.test(text))
       throw new FeedError(`TradeIndia's website refused the request from the CRM server (${status}). It will try again on the next run.`, true)
     throw new FeedError(`TradeIndia did not accept the userid, profile_id and key (${status}: ${snippet()}).`)
