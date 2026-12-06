@@ -8,9 +8,15 @@ import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
+  engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
+import { parseReplyActions } from '@/lib/sales/reply-actions'
+import { PRODUCT_PHOTOS } from '@/lib/sales/product-photos'
+import { QuoteError, formatQuote, quoteOrder } from '@/lib/sales/pricing'
+import { createPaymentLink } from '@/lib/sales/payment-link'
+import { alertOwner, inboxLink } from '@/lib/sales/owner-alert'
 import { sendReactionMessage, sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { isPhoneSkipped, parseSkipPrefixes } from './skip-prefixes'
@@ -193,6 +199,12 @@ export async function dispatchInboundToAiReply(
         .from('conversations')
         .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
         .eq('id', conversationId)
+      void alertOwner({
+        title: 'WhatsApp buyer needs you',
+        message: `${await contactLabel(db, contactId)}\n${latestUserMessage(messages).slice(0, 400)}`,
+        priority: 'high',
+        click: inboxLink(conversationId),
+      })
       // Only set the assignee when a target is configured AND the thread
       // isn't already owned — never stomp an existing human assignment.
       if (config.handoffAgentId) {
@@ -234,14 +246,48 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text,
-      aiGenerated: true,
-    })
+    const actions = parseReplyActions(text)
+    const send = (body: string) =>
+      engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: body,
+        aiGenerated: true,
+      })
+
+    if (actions.text) await send(actions.text)
+
+    // Real product photos the bot asked for ([[PHOTO key]]).
+    for (const key of actions.photos) {
+      const photo = PRODUCT_PHOTOS[key]
+      try {
+        await engineSendMedia({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          kind: 'image',
+          link: photo.image,
+          caption: `${photo.caption}\n${photo.url}`,
+        })
+      } catch (err) {
+        console.warn('[ai auto-reply] product photo send failed:', err)
+      }
+    }
+
+    // Confirmed order ([[ORDER {...}]]): price it, create a payment link.
+    if (actions.order || actions.orderInvalid) {
+      await handleOrder({
+        db,
+        accountId,
+        conversationId,
+        contactId,
+        order: actions.order,
+        send,
+      })
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
@@ -320,4 +366,98 @@ async function reactToAcknowledgement(
   } catch (err) {
     console.warn('[ai auto-reply] acknowledgement reaction failed:', err)
   }
+}
+
+
+/** Largest order total the bot may invoice on its own (USD). */
+function autoInvoiceMaxUsd(): number {
+  const raw = Number(process.env.AUTO_INVOICE_MAX_USD)
+  return Number.isFinite(raw) && raw > 0 ? raw : 3000
+}
+
+async function contactLabel(
+  db: ReturnType<typeof supabaseAdmin>,
+  contactId: string,
+): Promise<string> {
+  const { data } = await db
+    .from('contacts')
+    .select('name, phone')
+    .eq('id', contactId)
+    .maybeSingle()
+  const phone = data?.phone ? `+${String(data.phone).replace(/^\+/, '')}` : 'unknown number'
+  return data?.name ? `${data.name} (${phone})` : phone
+}
+
+/** Stop the bot on this chat so a human finishes it. */
+async function pauseForHuman(
+  db: ReturnType<typeof supabaseAdmin>,
+  conversationId: string,
+  summary: string,
+): Promise<void> {
+  await db
+    .from('conversations')
+    .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
+    .eq('id', conversationId)
+}
+
+async function handleOrder(args: {
+  db: ReturnType<typeof supabaseAdmin>
+  accountId: string
+  conversationId: string
+  contactId: string
+  order: import('@/lib/sales/pricing').OrderInput | null
+  send: (body: string) => Promise<unknown>
+}): Promise<void> {
+  const { db, conversationId, contactId, order, send } = args
+  const who = await contactLabel(db, contactId)
+  const click = inboxLink(conversationId)
+  const fallbackText =
+    "Thank you! I'll confirm your exact total and send your secure payment link here shortly."
+
+  let quote
+  try {
+    if (!order) throw new QuoteError('Order details could not be read')
+    quote = quoteOrder(order)
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    await send(fallbackText)
+    await pauseForHuman(db, conversationId, `Order needs a manual invoice: ${why}`)
+    await alertOwner({ title: 'Order needs your invoice', message: `${who}\nCould not auto-price: ${why}`, priority: 'high', click })
+    return
+  }
+
+  const breakdown = formatQuote(quote)
+  if (quote.total > autoInvoiceMaxUsd()) {
+    await send(fallbackText)
+    await pauseForHuman(db, conversationId, `Large order $${quote.total.toFixed(2)} - send invoice manually.\n${breakdown}`)
+    await alertOwner({ title: `Big order $${quote.total.toFixed(0)} - send invoice`, message: `${who}\n${breakdown}`, priority: 'high', click })
+    return
+  }
+
+  const { result, errors } = await createPaymentLink(quote, {
+    title: `ARROW EXIM order - ${quote.pieces} pcs`,
+    note: `WhatsApp order from ${who}.\n${breakdown}`,
+  })
+
+  if (!result) {
+    await send(fallbackText)
+    await pauseForHuman(db, conversationId, `Payment link failed (${errors.join('; ')}). Send manually.\n${breakdown}`)
+    await alertOwner({
+      title: `Order $${quote.total.toFixed(0)} - payment link failed`,
+      message: `${who}\n${breakdown}\n\nErrors: ${errors.join('; ')}`,
+      priority: 'high',
+      click,
+    })
+    return
+  }
+
+  await send(
+    `Here's your secure payment link (${result.provider === 'paypal' ? 'PayPal - card or PayPal' : 'card'}):\n${result.url}\n\n${breakdown}\n\nWe ship within 48-72 working hours after payment.`,
+  )
+  await alertOwner({
+    title: `Payment link sent - $${quote.total.toFixed(0)}`,
+    message: `${who}\n${breakdown}\n${result.provider.toUpperCase()} ref ${result.reference}\n${result.url}`,
+    priority: 'high',
+    click,
+  })
 }
