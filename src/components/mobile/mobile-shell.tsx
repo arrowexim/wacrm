@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Bell, Boxes, Home, LayoutGrid, MessageSquare, Receipt } from "lucide-react";
+import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { cn } from "@/lib/utils";
+
+interface CapacitorBridge {
+  Plugins?: {
+    App?: {
+      addListener: (
+        event: "backButton",
+        cb: (e: { canGoBack: boolean }) => void,
+      ) => { remove?: () => void } | Promise<{ remove?: () => void }>;
+      exitApp: () => void;
+    };
+  };
+}
+
+const TABS = [
+  { href: "/app", label: "Home", icon: Home },
+  { href: "/app/chats", label: "Chats", icon: MessageSquare },
+  { href: "/app/orders", label: "Orders", icon: Receipt },
+  { href: "/app/stock", label: "Stock", icon: Boxes },
+  { href: "/app/more", label: "More", icon: LayoutGrid },
+];
+
+const TITLES: Record<string, string> = {
+  "/app": "Home",
+  "/app/chats": "Chats",
+  "/app/orders": "Orders & profit",
+  "/app/stock": "Stock",
+  "/app/more": "All features",
+};
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const { user, loading, account } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!loading && !user) router.push("/login");
+  }, [user, loading, router]);
+
+  // Inside the Sellora Android app, the phone's back button goes back a
+  // screen instead of closing the app (exits only from the first screen).
+  useEffect(() => {
+    const cap = (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor;
+    const app = cap?.Plugins?.App;
+    if (!app) return;
+    const handle = app.addListener("backButton", ({ canGoBack }) => {
+      if (canGoBack) window.history.back();
+      else app.exitApp();
+    });
+    return () => {
+      void Promise.resolve(handle).then((h) => h?.remove?.());
+    };
+  }, []);
+
+  if (loading || !user) {
+    return (
+      <div className="flex h-dvh items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="flex items-center justify-between px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="flex flex-col">
+          <span className="truncate text-xs uppercase tracking-wide text-muted-foreground">{account?.name ?? ""}</span>
+          <h1 className="text-2xl font-bold">{TITLES[pathname] ?? ""}</h1>
+        </div>
+        <Link
+          href="/notifications"
+          aria-label="Notifications"
+          className="flex size-11 items-center justify-center rounded-2xl border bg-card"
+        >
+          <Bell className="size-5" />
+        </Link>
+      </header>
+      <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>
+      <nav className="grid grid-cols-5 border-t bg-card/80 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur">
+        {TABS.map((t) => {
+          const active = t.href === "/app" ? pathname === "/app" : pathname.startsWith(t.href);
+          return (
+            <Link
+              key={t.href}
+              href={t.href}
+              className={cn(
+                "flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs font-semibold",
+                active ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              <t.icon className="size-5" />
+              {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+export function MobileShell({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthProvider>
+      <Shell>{children}</Shell>
+    </AuthProvider>
+  );
+}

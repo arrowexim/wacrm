@@ -79,7 +79,9 @@ function LoginPageInner() {
     // reload the invite-accept flow already uses in join/[token].
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
-      : "/dashboard";
+      : navigator.userAgent.includes("ArrowEximApp")
+        ? "/app" // the Android app's own home screen
+        : "/dashboard";
     window.location.href = destination;
   };
 
