@@ -246,7 +246,8 @@ export interface OrdersSummary {
 }
 
 export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter, opts: { maxPages?: number } = {}): Promise<OrdersSummary> {
-  const since = ch.orders_synced_until ?? new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
+  // Always "...Z": the database returns "+00:00", which Wix rejects as a date filter.
+  const since = new Date(ch.orders_synced_until ?? Date.now() - 30 * 24 * 3600 * 1000).toISOString()
   const summary: OrdersSummary = { fetched: 0, new_sales: 0, stock_moves: 0 }
   let cursor: string | null = null
   let until = since
