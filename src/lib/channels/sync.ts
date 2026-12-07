@@ -90,6 +90,7 @@ export interface ImportSummary {
   variants_created: number
   linked_by_sku: number
   listings: number
+  details_updated?: number
 }
 
 export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<ImportSummary> {
@@ -234,6 +235,34 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
   }
   summary.listings = listingRows.length
   await db.from('sales_channels').update({ products_synced_at: now, updated_at: now }).eq('id', ch.id)
+  // 5. Page link, description and photo per product (Google / Meta feeds).
+  if (adapter.productDetails) {
+    try {
+      const details = await adapter.productDetails()
+      const updates = [...details.entries()]
+        .map(([pid, d]) => ({ id: productByKey.get(productKey(pid)), d }))
+        .filter((u): u is { id: string; d: (typeof u)['d'] } => !!u.id)
+      for (const part of chunk(updates, 20)) {
+        await Promise.all(
+          part.map((u) =>
+            db
+              .from('products')
+              .update({
+                page_url: u.d.pageUrl,
+                ...(u.d.description ? { description: u.d.description } : {}),
+                ...(u.d.imageUrl ? { image_url: u.d.imageUrl } : {}),
+                feed_hidden: !u.d.visible,
+              })
+              .eq('id', u.id),
+          ),
+        )
+      }
+      summary.details_updated = updates.length
+    } catch (err) {
+      console.warn('[channels] product details failed', err)
+    }
+  }
+
   return summary
 }
 

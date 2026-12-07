@@ -21,6 +21,13 @@ export interface ImportProduct {
   variants: ImportVariant[]
 }
 
+export interface ProductDetails {
+  pageUrl: string | null
+  description: string | null
+  imageUrl: string | null
+  visible: boolean
+}
+
 export interface OrderItem {
   external_product_id: string | null
   external_variant_id: string | null
@@ -80,6 +87,8 @@ export interface ChannelAdapter {
   connect(): Promise<ConnectInfo>
   canImportProducts(): boolean
   listCatalog(): Promise<ImportProduct[]>
+  /** Product page, description and main photo per store product (for Google / Meta feeds). */
+  productDetails?(): Promise<Map<string, ProductDetails>>
   /** One page of orders updated after `since`, oldest first. */
   ordersPage(since: string, cursor: string | null): Promise<{ orders: MappedOrder[]; next: string | null }>
   canPushStock(): boolean

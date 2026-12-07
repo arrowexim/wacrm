@@ -8,6 +8,7 @@ import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Un
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AMAZON_MARKETPLACES } from "@/lib/channels/amazon";
+import { ProductFeedCard } from "./product-feed-card";
 import { LeadFeeds } from "@/components/sales/lead-feeds";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
@@ -58,8 +59,6 @@ const fieldCls = "h-11 w-full rounded-xl border bg-background px-3 text-sm focus
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "never");
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
-
-const SOON = ["GoDaddy", "Zoho Commerce", "Alibaba"];
 
 type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay" | "etsy";
 
@@ -473,6 +472,8 @@ export function ChannelsManager() {
         </details>
       )}
 
+      <ProductFeedCard />
+
       <LeadFeeds />
 
       <section className="flex flex-col gap-2">
@@ -483,17 +484,6 @@ export function ChannelsManager() {
         ))}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-bold">More stores and marketplaces</h2>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-          {SOON.map((s) => (
-            <div key={s} className="flex items-center justify-between rounded-xl border bg-card px-3 py-2.5 text-sm">
-              <span>{s}</span>
-              <span className="text-[9.5px] font-bold text-destructive">SOON</span>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

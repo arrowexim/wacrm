@@ -16,6 +16,7 @@ import {
   type ImportProduct,
   type MappedOrder,
   type StockResult,
+  type ProductDetails,
 } from './types'
 
 export { isSale }
@@ -156,6 +157,58 @@ export async function listVariantsV3(creds: WixCreds, f?: FetchLike): Promise<Wi
     const next = page.pagingMetadata?.cursors?.next
     if (!page.pagingMetadata?.hasNext || !next || out.length >= MAX_ROWS) break
     body = { fields: [], query: { cursorPaging: { limit: 1000, cursor: next } } }
+  }
+  return out
+}
+
+interface WixV3Product {
+  id?: string
+  visible?: boolean
+  url?: { url?: string }
+  plainDescription?: string
+  media?: { main?: { image?: { url?: string } } }
+}
+
+/** HTML from Wix descriptions → plain text with paragraph breaks. */
+export function wixPlainText(html: string | null | undefined): string | null {
+  if (!html) return null
+  const t = html
+    .replace(/<\/(p|div|h[1-6])>/gi, '\n\n')
+    .replace(/<\/li>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n\n')
+    .trim()
+  return t ? t.slice(0, 5000) : null
+}
+
+/** Page link, description and main photo of every product. */
+export async function listProductDetailsV3(creds: WixCreds, f?: FetchLike): Promise<Map<string, ProductDetails>> {
+  const out = new Map<string, ProductDetails>()
+  let body: unknown = { fields: ['URL', 'PLAIN_DESCRIPTION'], query: { cursorPaging: { limit: 100 } } }
+  for (;;) {
+    const page = await wixCall<{
+      products?: WixV3Product[]
+      pagingMetadata?: { hasNext?: boolean; cursors?: { next?: string } }
+    }>(creds, 'POST', '/stores/v3/products/query', body, f)
+    for (const p of page.products ?? []) {
+      if (!p.id) continue
+      out.set(p.id, {
+        pageUrl: p.url?.url ?? null,
+        description: wixPlainText(p.plainDescription),
+        imageUrl: p.media?.main?.image?.url ?? null,
+        visible: p.visible !== false,
+      })
+    }
+    const next = page.pagingMetadata?.cursors?.next
+    if (!page.pagingMetadata?.hasNext || !next || out.size >= MAX_ROWS) break
+    body = { fields: ['URL', 'PLAIN_DESCRIPTION'], query: { cursorPaging: { limit: 100, cursor: next } } }
   }
   return out
 }
@@ -354,6 +407,9 @@ export function wixAdapter(creds: WixCreds, catalogVersion: string | null): Chan
     async listCatalog() {
       const [variants, inventory] = await Promise.all([listVariantsV3(creds), listInventoryV3(creds)])
       return groupV3(variants, inventory)
+    },
+    async productDetails() {
+      return v3() ? listProductDetailsV3(creds) : new Map()
     },
     async ordersPage(since, cursor) {
       const r = await searchOrdersPage(creds, since, cursor)
