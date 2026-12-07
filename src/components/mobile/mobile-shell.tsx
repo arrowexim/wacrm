@@ -5,6 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Bell, Boxes, Home, LayoutGrid, MessageSquare, Receipt } from "lucide-react";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { useAlertPopups } from "@/hooks/use-alert-popups";
+import { startPhonePush } from "@/lib/notifications/native-push";
 import { cn } from "@/lib/utils";
 
 interface CapacitorBridge {
@@ -36,12 +39,30 @@ const TITLES: Record<string, string> = {
   "/app/leads": "Leads",
   "/app/tasks": "Tasks",
   "/app/stores": "Website stores",
+  "/app/alerts": "Alerts",
+  "/app/alerts/settings": "Alert settings",
 };
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, loading, account } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const unread = useUnreadNotifications();
+  useAlertPopups();
+
+  // Phone alerts: register this phone on every start. The first time,
+  // ask Android for permission; after that never nag (Settings has a button).
+  useEffect(() => {
+    if (!user) return;
+    let ask = false;
+    try {
+      ask = !window.localStorage.getItem("sellora.push.asked");
+      window.localStorage.setItem("sellora.push.asked", "1");
+    } catch {
+      /* storage unavailable */
+    }
+    void startPhonePush({ ask });
+  }, [user]);
 
   useEffect(() => {
     if (!loading && !user) router.push("/login");
@@ -78,11 +99,16 @@ function Shell({ children }: { children: React.ReactNode }) {
           <h1 className="text-2xl font-bold">{TITLES[pathname] ?? ""}</h1>
         </div>
         <Link
-          href="/notifications"
-          aria-label="Notifications"
-          className="flex size-11 items-center justify-center rounded-2xl border bg-card"
+          href="/app/alerts"
+          aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}
+          className="relative flex size-11 items-center justify-center rounded-2xl border bg-card"
         >
           <Bell className="size-5" />
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
         </Link>
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>

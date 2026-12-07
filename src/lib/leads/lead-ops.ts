@@ -140,8 +140,11 @@ export async function runLeadFollowups(db: Db, now: Date = new Date()) {
     created++
     byAccount.set(l.account_id as string, [...(byAccount.get(l.account_id as string) ?? []), who])
   }
-  for (const [, names] of byAccount) {
+  for (const [accountId, names] of byAccount) {
     await alertOwner({
+      accountId,
+      kind: 'followup',
+      click: '/leads',
       title: `${names.length} lead${names.length > 1 ? 's' : ''} to follow up today`,
       message: names.slice(0, 6).join(', ') + (names.length > 6 ? ` and ${names.length - 6} more` : ''),
     })

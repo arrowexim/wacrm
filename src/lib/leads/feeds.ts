@@ -12,7 +12,7 @@
 
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
-import { alertOwner } from '@/lib/sales/owner-alert'
+import { alertOwner, markBroken } from '@/lib/sales/owner-alert'
 import { countryFromPhone, scoreLeadText, type LeadScore } from './index'
 
 type Db = ReturnType<typeof supabaseAdmin>
@@ -331,6 +331,9 @@ export async function runFeed(db: Db, feed: FeedRow, opts: { now?: Date; f?: Fet
       .eq('id', feed.id)
     if (saved.length && feed.synced_until) {
       await alertOwner({
+        accountId: feed.account_id,
+        kind: 'lead',
+        click: '/leads',
         title: `${saved.length} new ${SOURCE_LABEL[feed.kind]} lead${saved.length > 1 ? 's' : ''}`,
         message: saved
           .slice(0, 5)
@@ -342,10 +345,8 @@ export async function runFeed(db: Db, feed: FeedRow, opts: { now?: Date; f?: Fet
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Lead check failed'
     const retry = err instanceof FeedError && err.retryLater
-    await db
-      .from('lead_feeds')
-      .update({ ...stamp, status: retry ? 'ok' : 'error', last_error: message.slice(0, 500) })
-      .eq('id', feed.id)
+    if (retry) await db.from('lead_feeds').update({ ...stamp, status: 'ok', last_error: message.slice(0, 500) }).eq('id', feed.id)
+    else await markBroken(db, { table: 'lead_feeds', id: feed.id, accountId: feed.account_id, name: `${SOURCE_LABEL[feed.kind]} leads`, message, link: '/leads', extra: stamp })
     return { ok: false as const, error: message, retryLater: retry }
   }
 }

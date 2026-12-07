@@ -36,6 +36,21 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # Phone alerts need Firebase. The google-services.json from the
+      # Firebase console goes in the GOOGLE_SERVICES_JSON repo secret.
+      # Without it the app still builds, just without phone alerts.
+      - name: Firebase (phone alerts)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.android.appendUserAgent+=' SelloraPush';fs.writeFileSync(f,JSON.stringify(c,null,2))"
+            echo "Phone alerts: on"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON secret is not set, so this APK has no phone alerts."
+          fi
+
       - name: Install and sync Capacitor
         run: |
           npm ci

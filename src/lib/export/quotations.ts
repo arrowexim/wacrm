@@ -120,6 +120,8 @@ export async function markQuotationPaid(db: Db, accountId: string, quotationId: 
     .eq('id', quotationId)
 
   await alertOwner({
+    accountId,
+    kind: 'payment',
     title: `PAID $${Number(claimed.total_usd).toFixed(0)} - profit Rs ${Math.round(p.profit_inr).toLocaleString('en-IN')}`,
     message:
       `Order paid. Goods $${Number(claimed.goods_usd).toFixed(2)} at Rs ${fx.inr_per_usd.toFixed(2)}/$ = Rs ${p.revenue_inr.toLocaleString('en-IN')}\n` +

@@ -12,7 +12,7 @@
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { loadAiConfig } from '@/lib/ai/config'
 import { generateReply } from '@/lib/ai/generate'
-import { alertOwner } from '@/lib/sales/owner-alert'
+import { alertOwner, markBroken } from '@/lib/sales/owner-alert'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { countryFromPhone, scoreLeadText, type LeadSource } from './index'
 import { normalizePhone, readFeedCredentials, type FeedLead } from './feeds'
@@ -342,6 +342,9 @@ export async function runEmailFeed(db: Db, feed: EmailFeedRow, opts: { sinceDays
       .eq('id', feed.id)
     if (alerts.length && feed.synced_until) {
       await alertOwner({
+        accountId: feed.account_id,
+        kind: 'lead',
+        click: '/leads',
         title: `${alerts.length} new enquir${alerts.length > 1 ? 'ies' : 'y'} by email`,
         message: alerts.slice(0, 5).join('\n') + (alerts.length > 5 ? `\n…and ${alerts.length - 5} more` : ''),
       })
@@ -349,10 +352,8 @@ export async function runEmailFeed(db: Db, feed: EmailFeedRow, opts: { sinceDays
     return { ok: true as const, fetched: emails.length, saved, ai: !!ai }
   } catch (err) {
     const e = err instanceof MailError ? err : explainMailError(err)
-    await db
-      .from('lead_feeds')
-      .update({ ...stamp, status: e.retryLater ? 'ok' : 'error', last_error: e.message.slice(0, 500) })
-      .eq('id', feed.id)
+    if (e.retryLater) await db.from('lead_feeds').update({ ...stamp, status: 'ok', last_error: e.message.slice(0, 500) }).eq('id', feed.id)
+    else await markBroken(db, { table: 'lead_feeds', id: feed.id, accountId: feed.account_id, name: 'Enquiry emails', message: e.message, link: '/leads', extra: stamp })
     return { ok: false as const, error: e.message, retryLater: e.retryLater }
   }
 }

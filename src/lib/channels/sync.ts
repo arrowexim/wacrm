@@ -7,7 +7,7 @@
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { applyMove } from '@/lib/inventory'
-import { alertOwner } from '@/lib/sales/owner-alert'
+import { alertOwner, markBroken } from '@/lib/sales/owner-alert'
 import { wixAdapter } from './wix'
 import { shopifyAdapter } from './shopify'
 import { wooAdapter } from './woocommerce'
@@ -343,6 +343,9 @@ export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter
           .map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ''}`)
           .join('\n')
         await alertOwner({
+          accountId: ch.account_id,
+          kind: 'order',
+          click: '/channels',
           title: `New ${ch.name} order #${row.number ?? ''}: ${row.currency ?? ''} ${row.total ?? ''}`,
           message: `${row.buyer_name ?? 'Buyer'}${row.country ? `, ${row.country}` : ''}\n${items}`,
           priority: 'high',
@@ -434,7 +437,7 @@ export async function runChannel(db: Db, ch: ChannelRow, what: 'all' | 'products
     return { ok: true as const, ...result }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Sync failed'
-    await db.from('sales_channels').update({ status: 'error', last_error: message.slice(0, 500) }).eq('id', ch.id)
+    await markBroken(db, { table: 'sales_channels', id: ch.id, accountId: ch.account_id, name: ch.name, message, link: '/channels' })
     return { ok: false as const, error: message, ...result }
   }
 }

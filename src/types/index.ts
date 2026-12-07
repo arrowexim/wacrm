@@ -201,7 +201,7 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType = 'conversation_assigned' | 'alert';
 
 export interface Notification {
   id: string;
@@ -217,6 +217,11 @@ export interface Notification {
   body?: string;
   read_at?: string;
   created_at: string;
+  /** Sellora alerts: buyer, order, payment, lead, followup, system. */
+  kind?: string | null;
+  /** Where tapping the alert goes (in-app path or full URL). */
+  link?: string | null;
+  priority?: 'high' | 'default';
 }
 
 export type SenderType = 'customer' | 'agent' | 'bot';
