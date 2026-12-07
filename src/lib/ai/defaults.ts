@@ -57,8 +57,10 @@ export function buildSystemPrompt(args: {
   knowledge?: string[]
   /** Finished pieces on hand ("product: 18\" x4, ..."), from the export desk. */
   stockSummary?: string | null
+  /** This chat's own order form link (the get-a-quote page). */
+  orderFormUrl?: string | null
 }): string {
-  const { userPrompt, mode, knowledge, stockSummary } = args
+  const { userPrompt, mode, knowledge, stockSummary, orderFormUrl } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -84,6 +86,13 @@ export function buildSystemPrompt(args: {
       `Ready stock right now (product code: length x pieces):\n${stockSummary.trim()}\n` +
         'Never tell a customer the exact stock count. Items listed here can ship within 48-72 working hours after payment. ' +
         'If a customer wants an item or quantity that is not listed here, still quote it, but do not promise 48-72 hour dispatch for it; say you will confirm the dispatch time.',
+    )
+  }
+
+  if (orderFormUrl) {
+    parts.push(
+      `Order form for this customer: ${orderFormUrl}\n` +
+        'When the customer wants to order, asks for prices of several items, or asks how to buy, send this link and say they can pick products and quantities there and see the price straight away. Send it as it is, without changing it.',
     )
   }
 

@@ -71,3 +71,24 @@ export async function quoteCatalogue(db: SupabaseClient, accountId: string): Pro
   }
   return out
 }
+
+/**
+ * The order form link for one WhatsApp chat: the get-a-quote page with
+ * the chat attached, so the order comes back into that chat. Null when
+ * the business hasn't turned its quote page on.
+ */
+export async function orderFormLink(db: SupabaseClient, accountId: string, conversationId: string): Promise<string | null> {
+  const { data } = await db.from('lead_capture').select('token, enabled, quote_enabled').eq('account_id', accountId).maybeSingle()
+  if (!data?.enabled || !data.quote_enabled) return null
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+  return `${site}/q/${data.token}?c=${conversationId}`
+}
+
+/** Name and WhatsApp number to prefill when the page was opened from a chat. */
+export async function chatPrefill(db: SupabaseClient, accountId: string, conversationId: string | null): Promise<{ name: string; phone: string } | null> {
+  if (!conversationId || !/^[0-9a-f-]{36}$/i.test(conversationId)) return null
+  const { data } = await db.from('conversations').select('contact:contacts(name, phone)').eq('id', conversationId).eq('account_id', accountId).maybeSingle()
+  const c = (data as { contact?: { name?: string | null; phone?: string | null } | null } | null)?.contact
+  if (!c?.phone) return null
+  return { name: c.name && c.name !== c.phone ? c.name : '', phone: c.phone.startsWith('+') ? c.phone : `+${c.phone}` }
+}

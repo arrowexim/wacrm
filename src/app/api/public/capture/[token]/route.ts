@@ -49,8 +49,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       if (by) referral = { leadId: by.id as string, name: (by.name || by.company || 'a buyer') as string }
     }
   }
+  // Opened from a WhatsApp chat (the order form link): tie it to that chat.
+  const convId = (body as { conversationId?: unknown } | null)?.conversationId
+  let chat: { conversationId: string; contactId: string } | null = null
+  if (typeof convId === 'string' && /^[0-9a-f-]{36}$/i.test(convId)) {
+    const { data: conv } = await db.from('conversations').select('id, contact_id').eq('id', convId).eq('account_id', cap.account_id).maybeSingle()
+    if (conv?.contact_id) chat = { conversationId: conv.id as string, contactId: conv.contact_id as string }
+  }
   try {
-    const r = await saveCaptureLead(db, cap, parsed.value, kind, priced, { referral })
+    const r = await saveCaptureLead(db, chat ? { ...cap, reply_enabled: false } : cap, parsed.value, kind, priced, { referral, chat })
     return NextResponse.json({ ok: true, replied: r.replied, total: priced?.total ?? null, currency: priced?.currency ?? null })
   } catch (err) {
     console.error('[capture] save failed', err)

@@ -16,6 +16,8 @@ interface Props {
   quoteHref: string | null;
   catalogue: CatalogueProduct[];
   currency: string;
+  prefill?: { name: string; phone: string } | null;
+  conversationId?: string | null;
 }
 
 interface Line {
@@ -34,7 +36,7 @@ const money = (n: number, c: string) => {
 };
 
 export function CaptureForm(p: Props) {
-  const [form, setForm] = useState({ name: "", phone: "", email: "", company: "", country: "", message: "", website: "" });
+  const [form, setForm] = useState({ name: p.prefill?.name ?? "", phone: p.prefill?.phone ?? "", email: "", company: "", country: "", message: "", website: "" });
   const [lines, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,6 +81,7 @@ export function CaptureForm(p: Props) {
         body: JSON.stringify({
           ...form,
           kind: p.mode,
+          conversationId: p.conversationId ?? null,
           page: typeof document !== "undefined" ? document.referrer || null : null,
           ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
           items: lines.map((l) => ({ variantId: l.optionId, qty: l.qty })),

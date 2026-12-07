@@ -21,6 +21,20 @@ export interface ImportProduct {
   variants: ImportVariant[]
 }
 
+export interface AbandonedCart {
+  id: string
+  createdAt: string
+  recovered: boolean
+  firstName: string | null
+  lastName: string | null
+  email: string | null
+  phone: string | null
+  currency: string
+  total: number
+  lines: { name: string; option: string | null; qty: number; price: number }[]
+  checkoutUrl: string | null
+}
+
 export interface ProductDetails {
   pageUrl: string | null
   description: string | null
@@ -94,6 +108,8 @@ export interface ChannelAdapter {
   canPushStock(): boolean
   /** Fresh revisions for stock items, when the store needs them. */
   freshRevisions?(): Promise<Map<string, string | null>>
+  /** Carts buyers left at checkout, changed since `since` (ISO). */
+  abandonedCarts?(since: string): Promise<AbandonedCart[]>
   setStock(items: StockPush[]): Promise<StockResult[]>
 }
 

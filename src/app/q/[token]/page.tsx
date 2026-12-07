@@ -2,17 +2,18 @@
 // sees the price straight away and sends the request.
 import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { captureByToken, quoteCatalogue } from '@/lib/leads/capture-data'
+import { captureByToken, chatPrefill, quoteCatalogue } from '@/lib/leads/capture-data'
 import { CaptureForm } from '@/components/capture/capture-form'
 
 export const dynamic = 'force-dynamic'
 
-export default async function QuotePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ c?: string }> }) {
   const { token } = await params
+  const { c } = await searchParams
   const db = supabaseAdmin()
   const cap = await captureByToken(db, token)
   if (!cap || !cap.quote_enabled) notFound()
-  const catalogue = await quoteCatalogue(db, cap.account_id)
+  const [catalogue, prefill] = await Promise.all([quoteCatalogue(db, cap.account_id), chatPrefill(db, cap.account_id, c ?? null)])
   return (
     <CaptureForm
       token={token}
@@ -26,6 +27,8 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
       quoteHref={null}
       catalogue={catalogue}
       currency={cap.quote_currency}
+      prefill={prefill}
+      conversationId={prefill ? (c ?? null) : null}
     />
   )
 }

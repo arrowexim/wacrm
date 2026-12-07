@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Check, Code2, Copy, ExternalLink, Gift, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { CalendarDays, Check, Code2, Copy, ExternalLink, Gift, Loader2, MessageCircle, RefreshCw, ShoppingCart } from "lucide-react";
 import { minutesToTime, timeToMinutes } from "@/lib/notifications/alert-rules";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { SocialPagesCard } from "./social-pages-card";
 
 interface Cap {
   enabled: boolean;
@@ -28,6 +29,10 @@ interface Cap {
   booking_ahead_days: number;
   booking_notice_hours: number;
   referral_reward: string | null;
+  cart_enabled: boolean;
+  cart_template: string | null;
+  cart_delay_hours: number;
+  cart_default_dial: string;
 }
 interface Data {
   capture: Cap | null;
@@ -192,6 +197,60 @@ export function CaptureSettings() {
           </>
         )}
       </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <ShoppingCart className="size-4 text-primary" />
+          <h2 className="font-semibold">Cart recovery</h2>
+          <Switch className="ml-auto" checked={c.cart_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ cart_enabled: v }, v ? "Cart recovery is on" : "Cart recovery is off")} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          When someone leaves a cart at checkout on your connected store (Wix), Sellora makes a hot lead with what they picked and sends one WhatsApp
+          reminder. In the template, {"{{1}}"} is their first name and {"{{2}}"} the link back to their checkout. If they pay later, the lead is marked won.
+        </p>
+        {c.cart_enabled && (
+          <div className="flex flex-col gap-2 text-sm">
+            {d.templates.length ? (
+              <label className="flex flex-col gap-1">
+                <span className="font-medium">Reminder template</span>
+                <select value={c.cart_template ?? ""} disabled={busy} onChange={(e) => void patch({ cart_template: e.target.value })} className="h-10 rounded-xl border bg-background px-3">
+                  <option value="">No reminder (only make the lead)</option>
+                  {d.templates.map((t) => (
+                    <option key={`c-${t.name}|${t.language}`} value={t.name}>
+                      {t.name} ({t.language})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="rounded-xl bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+                Leads are made for every cart. To also send a reminder, make a template in Settings → Templates, e.g. &quot;Hi {"{{1}}"}, you left something in your
+                cart. Finish your order here: {"{{2}}"}&quot;.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span>Wait</span>
+              <select value={c.cart_delay_hours} onChange={(e) => void patch({ cart_delay_hours: Number(e.target.value) })} className="h-9 rounded-lg border bg-background px-2">
+                {[0, 1, 2, 3, 6, 12, 24].map((h) => (
+                  <option key={h} value={h}>
+                    {h === 0 ? "no wait" : `${h} hour${h > 1 ? "s" : ""}`}
+                  </option>
+                ))}
+              </select>
+              <span>before reminding. Phones without a country code get +</span>
+              <input
+                defaultValue={c.cart_default_dial}
+                aria-label="Default country code"
+                inputMode="numeric"
+                onBlur={(e) => { const v = e.target.value.replace(/\D/g, ""); if (v && v !== c.cart_default_dial) void patch({ cart_default_dial: v }); }}
+                className="h-9 w-14 rounded-lg border bg-background px-2"
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      <SocialPagesCard />
 
       <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
         <div className="flex items-center gap-2">

@@ -142,11 +142,18 @@ export async function saveCaptureLead(
   sub: Submission,
   kind: 'form' | 'quote' | 'booking',
   priced?: ReturnType<typeof priceRequest>,
-  extra: { summary?: string; referral?: { leadId: string; name: string } | null; booking?: Record<string, unknown> } = {},
+  extra: {
+    summary?: string
+    referral?: { leadId: string; name: string } | null
+    booking?: Record<string, unknown>
+    chat?: { conversationId: string; contactId: string } | null
+  } = {},
 ): Promise<{ leadId: string; replied: boolean; replyError?: string }> {
   const accountId = cap.account_id
   const detail = extra.referral
     ? `Referral from ${extra.referral.name}`
+    : extra.chat
+      ? 'WhatsApp order form'
     : kind === 'quote'
       ? 'Get-a-quote page'
       : kind === 'booking'
@@ -198,7 +205,8 @@ export async function saveCaptureLead(
         email: sub.email,
         company: sub.company,
         country: sub.country || countryFromPhone(sub.phone),
-        source: extra.referral ? 'referral' : 'website',
+        contact_id: extra.chat?.contactId ?? null,
+        source: extra.referral ? 'referral' : extra.chat ? 'whatsapp' : 'website',
         source_detail: detail,
         referred_by: extra.referral?.leadId ?? null,
         status: 'new',
@@ -234,7 +242,8 @@ export async function saveCaptureLead(
     click: `/leads/${leadId}`,
   })
 
-  const reply = kind === 'booking' ? { replied: false } : await sendFirstReply(db, cap, { leadId, name: sub.name, phone: sub.phone })
+  if (extra.chat && summary) await confirmInChat(db, accountId, extra.chat.conversationId, sub.name, summary, priced)
+  const reply = kind === 'booking' || extra.chat ? { replied: false } : await sendFirstReply(db, cap, { leadId, name: sub.name, phone: sub.phone })
   return { leadId, ...reply }
 }
 
@@ -303,4 +312,26 @@ export async function rewardReferrer(db: Db, accountId: string, leadId: string):
     message: `${newBuyer} bought${lead.value ? ` (${lead.currency ?? ''} ${Number(lead.value).toFixed(2)})` : ''}. ${who} referred them: give ${reward}.`,
     click: ref?.id ? `/leads/${ref.id}` : `/leads/${leadId}`,
   })
+}
+
+/** The buyer used the order form from a chat: confirm their picks back in that chat. */
+async function confirmInChat(
+  db: Db,
+  accountId: string,
+  conversationId: string,
+  name: string,
+  summary: string,
+  priced?: ReturnType<typeof priceRequest>,
+): Promise<void> {
+  try {
+    const { sendMessageToConversation } = await import('@/lib/whatsapp/send-message')
+    const total = priced && priced.total > 0 ? `\nEstimate: ${priced.currency} ${priced.total.toFixed(2)} (shipping not included)` : ''
+    await sendMessageToConversation(db, accountId, {
+      conversationId,
+      messageType: 'text',
+      contentText: `Thank you ${name.split(/\s+/)[0]}! We got your order:\n${summary.split(', ').map((l) => `• ${l}`).join('\n')}${total}\nWe'll confirm it and send your payment link shortly.`,
+    })
+  } catch (err) {
+    console.warn('[capture] chat confirmation failed', err)
+  }
 }

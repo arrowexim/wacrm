@@ -20,6 +20,7 @@ import {
   Loader2,
   Sparkles,
   Languages,
+  ShoppingBag,
   Plus,
   MessageSquareDashed,
   Zap,
@@ -146,6 +147,19 @@ export function MessageComposer({
   const tGate = useTranslations("GatedButton");
 
   const [text, setText] = useState("");
+  const insertOrderForm = async () => {
+    try {
+      const r = await fetch(`/api/leads/order-link?conversationId=${encodeURIComponent(conversationId)}`);
+      const j = (await r.json()) as { url?: string | null };
+      if (!j.url) {
+        toast.error("Turn on the quote page in Leads → Get leads first");
+        return;
+      }
+      setText((prev) => `${prev ? `${prev}\n` : ""}Pick your items and quantities here, and we'll confirm your order: ${j.url}`);
+    } catch {
+      toast.error("Couldn't get the order form link");
+    }
+  };
   const [translating, setTranslating] = useState(false);
   const handleTranslate = async () => {
     if (!text.trim()) return;
@@ -735,6 +749,10 @@ export function MessageComposer({
               <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}>
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void insertOrderForm()}>
+                <ShoppingBag className="mr-2 h-4 w-4" />
+                Order form link
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

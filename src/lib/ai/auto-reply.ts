@@ -4,6 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
+import { orderFormLink } from '@/lib/leads/capture-data'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -168,11 +169,14 @@ export async function dispatchInboundToAiReply(
       return null
     })
 
+    const orderFormUrl = await orderFormLink(db, accountId, conversationId).catch(() => null)
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
       stockSummary,
+      orderFormUrl,
     })
 
     const { text, handoff, usage } = await generateReply({

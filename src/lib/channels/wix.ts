@@ -17,6 +17,7 @@ import {
   type MappedOrder,
   type StockResult,
   type ProductDetails,
+  type AbandonedCart,
 } from './types'
 
 export { isSale }
@@ -209,6 +210,61 @@ export async function listProductDetailsV3(creds: WixCreds, f?: FetchLike): Prom
     const next = page.pagingMetadata?.cursors?.next
     if (!page.pagingMetadata?.hasNext || !next || out.size >= MAX_ROWS) break
     body = { fields: ['URL', 'PLAIN_DESCRIPTION'], query: { cursorPaging: { limit: 100, cursor: next } } }
+  }
+  return out
+}
+
+interface WixCart {
+  id?: string
+  createdDate?: string
+  status?: string
+  buyerInfo?: { email?: string }
+  contactDetails?: { firstName?: string; lastName?: string; phone?: string }
+  currency?: string
+  totalPrice?: { amount?: string }
+  checkoutUrl?: string
+  lineItems?: { quantity?: number; productName?: { original?: string }; price?: { amount?: string }; descriptionLines?: { plainText?: { original?: string } }[] }[]
+}
+
+export function mapWixCart(c: WixCart): AbandonedCart | null {
+  if (!c.id) return null
+  return {
+    id: c.id,
+    createdAt: c.createdDate ?? new Date().toISOString(),
+    recovered: c.status === 'RECOVERED',
+    firstName: c.contactDetails?.firstName?.trim() || null,
+    lastName: c.contactDetails?.lastName?.trim() || null,
+    email: c.buyerInfo?.email?.trim().toLowerCase() || null,
+    phone: c.contactDetails?.phone?.trim() || null,
+    currency: c.currency || 'USD',
+    total: Number(c.totalPrice?.amount ?? 0),
+    lines: (c.lineItems ?? []).map((l) => ({
+      name: l.productName?.original ?? 'Item',
+      option: l.descriptionLines?.map((d) => d.plainText?.original).filter(Boolean).join(', ') || null,
+      qty: Number(l.quantity ?? 1),
+      price: Number(l.price?.amount ?? 0),
+    })),
+    // Wix gives an http link that redirects to the buyer's checkout.
+    checkoutUrl: c.checkoutUrl ? c.checkoutUrl.replace(/^http:\/\//, 'https://') : null,
+  }
+}
+
+/** Abandoned (and recovered) checkouts updated since `since`. */
+export async function listAbandonedCartsWix(creds: WixCreds, since: string, f?: FetchLike): Promise<AbandonedCart[]> {
+  const out: AbandonedCart[] = []
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = await wixCall<{ results?: WixCart[]; abandonedCheckouts?: WixCart[]; metadata?: { hasNext?: boolean } }>(
+      creds,
+      'POST',
+      '/ecom/v1/abandoned-checkout/query',
+      { query: { filter: { updatedDate: { $gte: since } }, sort: [{ fieldName: 'updatedDate', order: 'DESC' }], paging: { limit: 100, offset } } },
+      f,
+    )
+    for (const c of page.results ?? page.abandonedCheckouts ?? []) {
+      const m = mapWixCart(c)
+      if (m) out.push(m)
+    }
+    if (!page.metadata?.hasNext) break
   }
   return out
 }
@@ -407,6 +463,9 @@ export function wixAdapter(creds: WixCreds, catalogVersion: string | null): Chan
     async listCatalog() {
       const [variants, inventory] = await Promise.all([listVariantsV3(creds), listInventoryV3(creds)])
       return groupV3(variants, inventory)
+    },
+    async abandonedCarts(since: string) {
+      return listAbandonedCartsWix(creds, since)
     },
     async productDetails() {
       return v3() ? listProductDetailsV3(creds) : new Map()

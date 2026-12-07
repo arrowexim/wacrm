@@ -5,7 +5,7 @@ import { newShareToken } from '@/lib/share'
 
 const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
 const COLS =
-  'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language, booking_enabled, booking_kinds, booking_minutes, booking_days, booking_start, booking_end, booking_timezone, booking_ahead_days, booking_notice_hours, referral_reward'
+  'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language, booking_enabled, booking_kinds, booking_minutes, booking_days, booking_start, booking_end, booking_timezone, booking_ahead_days, booking_notice_hours, referral_reward, cart_enabled, cart_template, cart_language, cart_delay_hours, cart_default_dial'
 
 /** Lead capture settings, its public links and the approved WhatsApp templates to pick from. */
 export async function GET() {
@@ -43,14 +43,14 @@ export async function POST() {
   }
 }
 
-const TEXT = { title: 120, intro: 400, thank_you: 300, reply_template: 120, reply_language: 20, referral_reward: 200 } as const
+const TEXT = { title: 120, intro: 400, thank_you: 300, reply_template: 120, reply_language: 20, referral_reward: 200, cart_template: 120 } as const
 
 export async function PATCH(request: Request) {
   try {
     const ctx = await requireRole('admin')
     const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
-    for (const k of ['enabled', 'ask_company', 'ask_country', 'quote_enabled', 'reply_enabled', 'booking_enabled'] as const) if (typeof b?.[k] === 'boolean') patch[k] = b[k]
+    for (const k of ['enabled', 'ask_company', 'ask_country', 'quote_enabled', 'reply_enabled', 'booking_enabled', 'cart_enabled'] as const) if (typeof b?.[k] === 'boolean') patch[k] = b[k]
     for (const [k, max] of Object.entries(TEXT)) if (typeof b?.[k] === 'string') patch[k] = (b[k] as string).trim().slice(0, max) || null
     if (typeof b?.quote_currency === 'string' && /^[A-Z]{3}$/.test(b.quote_currency)) patch.quote_currency = b.quote_currency
     if (Array.isArray(b?.booking_kinds)) {
@@ -70,6 +70,18 @@ export async function PATCH(request: Request) {
     int('booking_end', 1, 1440)
     int('booking_ahead_days', 1, 90)
     int('booking_notice_hours', 0, 168)
+    int('cart_delay_hours', 0, 72)
+    if (typeof b?.cart_default_dial === 'string' && /^\d{1,4}$/.test(b.cart_default_dial)) patch.cart_default_dial = b.cart_default_dial
+    if (patch.cart_enabled === true || typeof patch.cart_template === 'string') {
+      const db = supabaseAdmin()
+      const { data: cur } = await db.from('lead_capture').select('cart_template').eq('account_id', ctx.accountId).maybeSingle()
+      const name = (patch.cart_template as string | undefined) ?? (cur?.cart_template as string | null)
+      if (name) {
+        const { data: t } = await db.from('message_templates').select('language').eq('account_id', ctx.accountId).eq('name', name).eq('status', 'Approved').maybeSingle()
+        if (!t) return NextResponse.json({ error: 'That template is not approved by WhatsApp yet.' }, { status: 400 })
+        patch.cart_language = t.language ?? 'en'
+      }
+    }
     if (typeof b?.booking_timezone === 'string') {
       try {
         new Intl.DateTimeFormat('en', { timeZone: b.booking_timezone })
