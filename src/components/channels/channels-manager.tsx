@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AMAZON_MARKETPLACES } from "@/lib/channels/amazon";
 import { ProductFeedCard } from "./product-feed-card";
-import { LeadFeeds } from "@/components/sales/lead-feeds";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
 interface Channel {
@@ -473,8 +472,6 @@ export function ChannelsManager() {
       )}
 
       <ProductFeedCard />
-
-      <LeadFeeds />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold">Store orders</h2>

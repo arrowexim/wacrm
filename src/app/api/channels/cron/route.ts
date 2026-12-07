@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cronAuthorized } from '@/lib/cron-auth'
 import { runChannel, type ChannelRow } from '@/lib/channels/sync'
-import { runAnyFeed } from '@/lib/leads/run-feed'
 
-// Scheduled store sync (every ~30 min): new orders in, stock out, and
-// new IndiaMART / TradeIndia enquiries into Leads.
+// Scheduled store sync (every ~30 min) for every connected store and
+// marketplace: new orders in, stock out.
 export async function GET(request: Request) {
   const auth = cronAuthorized(request)
   if (auth === 'unconfigured') return NextResponse.json({ error: 'cron not configured' }, { status: 503 })
   if (auth === 'denied') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const db = supabaseAdmin()
-  const { data: channels } = await db.from('sales_channels').select('*').in('kind', ['wix', 'shopify', 'woocommerce']).limit(500)
+  const { data: channels } = await db.from('sales_channels').select('*').limit(500)
   let ok = 0
   let failed = 0
   let orders = 0
@@ -22,13 +21,5 @@ export async function GET(request: Request) {
     else failed++
     orders += Number((r as { orders?: { fetched?: number } }).orders?.fetched ?? 0)
   }
-  // Lead feeds (IndiaMART, TradeIndia).
-  const { data: feeds } = await db.from('lead_feeds').select('*').eq('enabled', true).limit(500)
-  let leads = 0
-  for (const feed of feeds ?? []) {
-    const r = await runAnyFeed(db, feed)
-    if (r.ok) leads += r.saved
-    else failed++
-  }
-  return NextResponse.json({ channels: (channels ?? []).length, feeds: (feeds ?? []).length, ok, failed, orders, leads })
+  return NextResponse.json({ channels: (channels ?? []).length, ok, failed, orders })
 }

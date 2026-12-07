@@ -10,7 +10,7 @@ export const ALERT_KINDS: { id: AlertKind; label: string; hint: string }[] = [
   { id: 'buyer', label: 'Buyer needs you', hint: 'The AI handed a WhatsApp chat to you' },
   { id: 'order', label: 'New orders', hint: 'Orders from your stores and big WhatsApp orders' },
   { id: 'payment', label: 'Payments', hint: 'Paid orders and payment links' },
-  { id: 'lead', label: 'New leads', hint: 'Enquiries from TradeIndia, email and other feeds' },
+  { id: 'lead', label: 'New leads', hint: 'New buyer enquiries' },
   { id: 'followup', label: 'Follow-up reminders', hint: 'Leads to follow up today' },
   { id: 'system', label: 'Problems', hint: 'A store or lead feed stopped working' },
 ]

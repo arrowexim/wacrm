@@ -185,7 +185,7 @@ export function inboxLink(conversationId: string): string {
  */
 export async function markBroken(
   db: ReturnType<typeof supabaseAdmin>,
-  a: { table: 'sales_channels' | 'lead_feeds'; id: string; accountId: string; name: string; message: string; link: string; extra?: Record<string, unknown> },
+  a: { table: 'sales_channels'; id: string; accountId: string; name: string; message: string; link: string; extra?: Record<string, unknown> },
 ): Promise<void> {
   const patch = { ...(a.extra ?? {}), status: 'error', last_error: a.message.slice(0, 500) }
   const { data: flipped } = await db.from(a.table).update(patch).eq('id', a.id).neq('status', 'error').select('id')
