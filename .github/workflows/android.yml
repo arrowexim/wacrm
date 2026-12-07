@@ -45,6 +45,15 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            # Check it is the right file (prints only key names, never values).
+            node -e "
+              const fs=require('fs');let j;
+              try{j=JSON.parse(fs.readFileSync('android/app/google-services.json','utf8'))}catch(e){console.log('::error::GOOGLE_SERVICES_JSON is not valid JSON ('+fs.statSync('android/app/google-services.json').size+' bytes). Paste the whole google-services.json file.');process.exit(1)}
+              if(j.type==='service_account'){console.log('::error::GOOGLE_SERVICES_JSON holds the Firebase service-account key. That one goes to Hostinger. This secret needs google-services.json from Project settings > General > Your apps.');process.exit(1)}
+              if(!j.project_info||!Array.isArray(j.client)){console.log('::error::GOOGLE_SERVICES_JSON is not google-services.json. Top-level keys found: '+Object.keys(j).join(', '));process.exit(1)}
+              const ok=j.client.some(c=>c.client_info&&c.client_info.android_client_info&&c.client_info.android_client_info.package_name==='com.arrowexim.sellora');
+              if(!ok){console.log('::error::google-services.json has no Android app com.arrowexim.sellora. Packages: '+j.client.map(c=>c.client_info&&c.client_info.android_client_info&&c.client_info.android_client_info.package_name).join(', '));process.exit(1)}
+              console.log('google-services.json OK for project '+j.project_info.project_id)"
             node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.android.appendUserAgent+=' SelloraPush';fs.writeFileSync(f,JSON.stringify(c,null,2))"
             echo "Phone alerts: on"
           else
