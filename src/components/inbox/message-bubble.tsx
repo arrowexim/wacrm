@@ -20,8 +20,12 @@ import {
   ExternalLink,
   Phone,
   Copy,
+  Languages,
+  Loader2,
   type LucideIcon,
 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { ReplyQuote } from "./reply-quote";
 import { MessageReactions } from "./message-reactions";
@@ -384,6 +388,27 @@ export function MessageBubble({
 
   const isAgent = message.sender_type === "agent" || message.sender_type === "bot";
   const time = format(new Date(message.created_at), "HH:mm");
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const canTranslate = !isAgent && message.content_type === "text" && !!message.content_text?.trim();
+  const translate = async () => {
+    if (translated) return setTranslated(null);
+    setTranslating(true);
+    try {
+      const res = await fetch("/api/ai/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: message.content_text, to: "English" }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Could not translate");
+      setTranslated(j.from && j.from !== "English" ? `${j.text}\n— from ${j.from}` : j.text);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setTranslating(false);
+    }
+  };
   const failure = isAgent ? failureReason(message) : null;
 
   // Row alignment + width cap are owned by <MessageActions> so its hover
@@ -451,6 +476,22 @@ export function MessageBubble({
           {isAgent && <StatusIcon status={message.status} title={failure} />}
         </div>
       </div>
+      {translated && (
+        <p className="mt-1 max-w-full whitespace-pre-wrap break-words rounded-xl border border-dashed px-3 py-1.5 text-sm italic text-muted-foreground">
+          {translated}
+        </p>
+      )}
+      {canTranslate && (
+        <button
+          type="button"
+          onClick={() => void translate()}
+          disabled={translating}
+          className="mt-0.5 flex items-center gap-1 px-1 text-[10px] font-medium text-muted-foreground hover:text-primary"
+        >
+          {translating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Languages className="h-3 w-3" />}
+          {translated ? "Hide translation" : "Translate"}
+        </button>
+      )}
       {failure && (
         <p
           className="mt-0.5 px-1 text-[10px] leading-tight text-muted-foreground"

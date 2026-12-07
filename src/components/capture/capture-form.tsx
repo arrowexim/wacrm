@@ -80,6 +80,7 @@ export function CaptureForm(p: Props) {
           ...form,
           kind: p.mode,
           page: typeof document !== "undefined" ? document.referrer || null : null,
+          ref: typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null,
           items: lines.map((l) => ({ variantId: l.optionId, qty: l.qty })),
         }),
       });

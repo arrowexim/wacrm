@@ -15,6 +15,16 @@ export interface PublicCapture {
   reply_enabled: boolean
   reply_template: string | null
   reply_language: string | null
+  booking_enabled: boolean
+  booking_kinds: string[]
+  booking_minutes: number
+  booking_days: number[]
+  booking_start: number
+  booking_end: number
+  booking_timezone: string
+  booking_ahead_days: number
+  booking_notice_hours: number
+  referral_reward: string | null
   business: string
 }
 
@@ -23,7 +33,9 @@ export async function captureByToken(db: SupabaseClient, token: string): Promise
   if (!isShareToken(token)) return null
   const { data } = await db
     .from('lead_capture')
-    .select('account_id, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language')
+    .select(
+      'account_id, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language, booking_enabled, booking_kinds, booking_minutes, booking_days, booking_start, booking_end, booking_timezone, booking_ahead_days, booking_notice_hours, referral_reward',
+    )
     .eq('token', token)
     .maybeSingle()
   if (!data?.enabled) return null

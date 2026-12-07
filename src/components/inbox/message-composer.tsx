@@ -19,6 +19,7 @@ import {
   X,
   Loader2,
   Sparkles,
+  Languages,
   Plus,
   MessageSquareDashed,
   Zap,
@@ -145,6 +146,26 @@ export function MessageComposer({
   const tGate = useTranslations("GatedButton");
 
   const [text, setText] = useState("");
+  const [translating, setTranslating] = useState(false);
+  const handleTranslate = async () => {
+    if (!text.trim()) return;
+    setTranslating(true);
+    try {
+      const res = await fetch("/api/ai/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, conversationId }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Could not translate");
+      setText(j.text);
+      toast.success(`Translated into ${j.to}. Check it, then send.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setTranslating(false);
+    }
+  };
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -745,6 +766,20 @@ export function MessageComposer({
             ) : (
               <Sparkles className="h-4 w-4" />
             )}
+          </GatedButton>
+
+          <GatedButton
+            variant="ghost"
+            size="sm"
+            canAct={!readOnly}
+            gateReason={tGate("reasons.sendMessages")}
+            disabled={translating || !text.trim()}
+            title={readOnly ? undefined : "Translate my reply into the buyer's language"}
+            aria-label="Translate my reply into the buyer's language"
+            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary"
+            onClick={handleTranslate}
+          >
+            {translating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
           </GatedButton>
           </div>
 

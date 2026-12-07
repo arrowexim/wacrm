@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Code2, Copy, ExternalLink, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { CalendarDays, Check, Code2, Copy, ExternalLink, Gift, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { minutesToTime, timeToMinutes } from "@/lib/notifications/alert-rules";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 
@@ -17,10 +18,20 @@ interface Cap {
   reply_enabled: boolean;
   reply_template: string | null;
   reply_language: string | null;
+  booking_enabled: boolean;
+  booking_kinds: string[];
+  booking_minutes: number;
+  booking_days: number[];
+  booking_start: number;
+  booking_end: number;
+  booking_timezone: string;
+  booking_ahead_days: number;
+  booking_notice_hours: number;
+  referral_reward: string | null;
 }
 interface Data {
   capture: Cap | null;
-  links: { form: string; quote: string } | null;
+  links: { form: string; quote: string; booking: string } | null;
   business: string | null;
   templates: { name: string; language: string; body: string }[];
 }
@@ -164,6 +175,36 @@ export function CaptureSettings() {
         )}
       </section>
 
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="size-4 text-primary" />
+          <h2 className="font-semibold">Bookings</h2>
+          <Switch className="ml-auto" checked={c.booking_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ booking_enabled: v }, v ? "Booking page is live" : "Booking page is off")} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Buyers book a video call or a visit in your open hours. You get an alert, a task at that time and a reminder about an hour before. The buyer can add it to
+          their calendar.
+        </p>
+        {c.booking_enabled && (
+          <>
+            <LinkRow label="Booking page" url={d.links.booking} />
+            <BookingRules c={c} onSave={(p) => void patch(p)} />
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <Gift className="size-4 text-primary" />
+          <h2 className="font-semibold">Referrals</h2>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Give a happy buyer their own link from their lead page (Referral link). Friends who come through it are marked &quot;Referral from …&quot;, and when one buys
+          you&apos;re told to give the reward.
+        </p>
+        <TextSetting label="Reward you give" placeholder="5% off your next order" value={c.referral_reward} onSave={(v) => void patch({ referral_reward: v })} />
+      </section>
+
       <details className="rounded-2xl border bg-card p-4">
         <summary className="cursor-pointer font-semibold">Words on the pages</summary>
         <div className="mt-3 flex flex-col gap-3 text-sm">
@@ -255,5 +296,80 @@ function TextSetting({ label, placeholder, value, onSave, multiline }: { label: 
       <span className="font-medium">{label}</span>
       {multiline ? <textarea rows={2} {...common} /> : <input {...common} />}
     </label>
+  );
+}
+
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function BookingRules({ c, onSave }: { c: Cap; onSave: (p: Partial<Cap>) => void }) {
+  const box = "h-9 rounded-lg border bg-background px-2 text-sm";
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">What can they book? (comma-separated)</span>
+        <input
+          defaultValue={c.booking_kinds.join(", ")}
+          onBlur={(e) => {
+            const kinds = e.target.value.split(",").map((x) => x.trim()).filter(Boolean);
+            if (kinds.length && kinds.join("|") !== c.booking_kinds.join("|")) onSave({ booking_kinds: kinds });
+          }}
+          placeholder="Video call, Factory visit"
+          className={box}
+        />
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {DOW.map((d, i) => {
+          const on = c.booking_days.includes(i);
+          return (
+            <button
+              key={d}
+              type="button"
+              onClick={() => {
+                const next = on ? c.booking_days.filter((x) => x !== i) : [...c.booking_days, i];
+                if (next.length) onSave({ booking_days: next });
+              }}
+              className={`h-8 w-11 rounded-lg border text-xs font-semibold ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}
+            >
+              {d}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>Open</span>
+        <input type="time" aria-label="Opens at" defaultValue={minutesToTime(c.booking_start)} onBlur={(e) => { const m = timeToMinutes(e.target.value); if (m !== null && m !== c.booking_start) onSave({ booking_start: m }); }} className={box} />
+        <span>to</span>
+        <input type="time" aria-label="Closes at" defaultValue={minutesToTime(Math.min(c.booking_end, 1439))} onBlur={(e) => { const m = timeToMinutes(e.target.value); if (m !== null && m !== c.booking_end) onSave({ booking_end: m }); }} className={box} />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="flex flex-col gap-1">
+          Length (min)
+          <select value={c.booking_minutes} onChange={(e) => onSave({ booking_minutes: Number(e.target.value) })} className={box}>
+            {[15, 20, 30, 45, 60, 90].map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          Days ahead
+          <select value={c.booking_ahead_days} onChange={(e) => onSave({ booking_ahead_days: Number(e.target.value) })} className={box}>
+            {[7, 14, 21, 30, 60].map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          Notice (hours)
+          <select value={c.booking_notice_hours} onChange={(e) => onSave({ booking_notice_hours: Number(e.target.value) })} className={box}>
+            {[0, 1, 2, 3, 6, 12, 24, 48].map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2">
+        <span className="flex-none">Your time zone</span>
+        <input
+          defaultValue={c.booking_timezone}
+          onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== c.booking_timezone) onSave({ booking_timezone: v }); }}
+          placeholder="Asia/Kolkata"
+          className={`${box} min-w-0 flex-1`}
+        />
+      </label>
+    </div>
   );
 }

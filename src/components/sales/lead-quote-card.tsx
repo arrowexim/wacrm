@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, CreditCard, ExternalLink, Loader2, Mail, MessageCircle, Plus, Trash2, UserRound } from "lucide-react";
+import { Check, Copy, CreditCard, ExternalLink, Gift, Loader2, Mail, MessageCircle, Plus, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
@@ -62,6 +62,20 @@ export function LeadQuoteCard({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [portal, setPortal] = useState<string | null>(null);
+  const [referral, setReferral] = useState<{ url: string; reward: string | null } | null>(null);
+  const makeReferral = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/leads/${leadId}/referral`, { method: "POST" });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Could not make the link");
+      setReferral(j);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const inApp = isSelloraApp();
 
   const load = useCallback(async () => {
@@ -246,6 +260,34 @@ export function LeadQuoteCard({
         </div>
       ))}
       {offers?.length ? <p className="text-[11px] text-muted-foreground">Sellora checks PayPal every 30 minutes. When it&apos;s paid, the lead is marked won and you get an alert.</p> : null}
+
+      <div className="flex flex-col gap-2 border-t pt-3">
+        {!referral ? (
+          <button disabled={busy} onClick={() => void makeReferral()} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold">
+            <Gift className="size-4" /> Referral link for this buyer
+          </button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-full text-xs text-muted-foreground">
+              Friends who use this link are marked as referred by {name}.{referral.reward ? ` Reward: ${referral.reward}.` : " Set the reward in Leads → Get leads."}
+            </span>
+            {phone && (
+              <a
+                href={whatsappHref(
+                  phone,
+                  `Thank you for your order! Share this link with friends who may need us${referral.reward ? `. When they buy, you get ${referral.reward}` : ""}: ${referral.url}`,
+                )}
+                target={inApp ? undefined : "_blank"}
+                rel="noreferrer"
+                className="flex h-8 items-center gap-1 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground"
+              >
+                <MessageCircle className="size-3.5" /> Send on WhatsApp
+              </a>
+            )}
+            <CopyBtn text={referral.url} label="Copy link" />
+          </div>
+        )}
+      </div>
 
       {contactId && (
         <div className="flex flex-col gap-2 border-t pt-3">

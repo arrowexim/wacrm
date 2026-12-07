@@ -177,6 +177,8 @@ export async function syncLeadOffers(db: Db): Promise<number> {
     if (o.lead_id) {
       await db.from('leads').update({ status: 'won', value: o.total, currency: o.currency, next_followup_at: null }).eq('id', o.lead_id)
       await logActivity(db, { accountId: o.account_id as string, leadId: o.lead_id as string, kind: 'status', body: `Paid ${o.currency} ${Number(o.total).toFixed(2)}. Marked won.` })
+      const { rewardReferrer } = await import('./capture')
+      await rewardReferrer(db, o.account_id as string, o.lead_id as string)
       const { data: lead } = await db.from('leads').select('name, company').eq('id', o.lead_id).maybeSingle()
       await alertOwner({
         accountId: o.account_id as string,
@@ -189,4 +191,92 @@ export async function syncLeadOffers(db: Db): Promise<number> {
     }
   }
   return paid
+}
+
+const COACH_COLS =
+  'id, name, company, phone, status, score, value, created_at, last_contacted_at, last_reply_at, next_followup_at, ai_next_step, ai_draft, ai_scored_at'
+
+/** Today's best leads for one business. */
+export async function coachPicks(db: Db, accountId: string, limit = 5) {
+  const { coachRank } = await import('./coach')
+  const { data } = await db
+    .from('leads')
+    .select(COACH_COLS)
+    .eq('account_id', accountId)
+    .not('status', 'in', '(won,lost)')
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  return coachRank((data ?? []) as never, new Date(), limit)
+}
+
+/**
+ * The morning coach (once a day, from 8 am in the business's time zone):
+ * refresh the AI read on the top leads that have none from the last 3
+ * days, then send one alert with today's list.
+ */
+export async function runLeadCoach(db: Db): Promise<number> {
+  const { localDayHour } = await import('./coach')
+  const { data: accounts } = await db.from('accounts').select('id, coach_day, coach_timezone').limit(500)
+  let ran = 0
+  for (const acc of accounts ?? []) {
+    const { day, hour } = localDayHour(new Date(), (acc.coach_timezone as string) || 'Asia/Kolkata')
+    if (hour < 8 || acc.coach_day === day) continue
+    const { data: claimed } = await db
+      .from('accounts')
+      .update({ coach_day: day })
+      .eq('id', acc.id)
+      .or(`coach_day.is.null,coach_day.neq.${day}`)
+      .select('id')
+    if (!claimed?.length) continue
+    const picks = await coachPicks(db, acc.id as string, 5)
+    if (!picks.length) continue
+    ran++
+    const stale = Date.now() - 3 * 24 * 3600 * 1000
+    for (const p of picks) {
+      if (p.lead.ai_scored_at && new Date(p.lead.ai_scored_at).getTime() > stale) continue
+      try {
+        await runLeadAi(db, acc.id as string, p.lead.id, null)
+      } catch {
+        break // no AI key, or the AI is down: the list still goes out
+      }
+    }
+    await alertOwner({
+      accountId: acc.id as string,
+      kind: 'followup',
+      title: `Today's ${picks.length} best lead${picks.length > 1 ? 's' : ''}`,
+      message: picks.map((p, i) => `${i + 1}. ${p.lead.name || p.lead.company || p.lead.phone || 'Lead'}: ${p.reasons[0] ?? ''}`).join('\n'),
+      click: '/leads?coach=1',
+    })
+  }
+  return ran
+}
+
+/** One alert an hour before each booked call or visit. */
+export async function runBookingReminders(db: Db): Promise<number> {
+  const now = new Date()
+  const soon = new Date(now.getTime() + 65 * 60_000).toISOString()
+  const { data } = await db
+    .from('bookings')
+    .select('id, account_id, lead_id, name, phone, email, kind, starts_at, note')
+    .eq('status', 'booked')
+    .is('reminded_at', null)
+    .gte('starts_at', now.toISOString())
+    .lte('starts_at', soon)
+    .limit(200)
+  let sent = 0
+  for (const b of data ?? []) {
+    const { data: claimed } = await db.from('bookings').update({ reminded_at: now.toISOString() }).eq('id', b.id).is('reminded_at', null).select('id')
+    if (!claimed?.length) continue
+    sent++
+    const mins = Math.max(1, Math.round((new Date(b.starts_at as string).getTime() - now.getTime()) / 60_000))
+    await alertOwner({
+      accountId: b.account_id as string,
+      kind: 'followup',
+      priority: 'high',
+      title: `${b.kind} with ${b.name} in ${mins} min`,
+      message: [b.phone, b.email, b.note].filter(Boolean).join('\n') || 'Booked from your booking page.',
+      click: b.lead_id ? `/leads/${b.lead_id}` : '/leads',
+    })
+  }
+  return sent
 }

@@ -4,7 +4,8 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { newShareToken } from '@/lib/share'
 
 const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
-const COLS = 'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language'
+const COLS =
+  'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language, booking_enabled, booking_kinds, booking_minutes, booking_days, booking_start, booking_end, booking_timezone, booking_ahead_days, booking_notice_hours, referral_reward'
 
 /** Lead capture settings, its public links and the approved WhatsApp templates to pick from. */
 export async function GET() {
@@ -16,7 +17,7 @@ export async function GET() {
       db.from('message_templates').select('name, language, body_text').eq('account_id', accountId).eq('status', 'Approved').order('name'),
       db.from('accounts').select('name').eq('id', accountId).maybeSingle(),
     ])
-    const links = cap ? { form: `${SITE()}/f/${cap.token}`, quote: `${SITE()}/q/${cap.token}` } : null
+    const links = cap ? { form: `${SITE()}/f/${cap.token}`, quote: `${SITE()}/q/${cap.token}`, booking: `${SITE()}/b/${cap.token}` } : null
     return NextResponse.json({
       capture: cap ? { ...cap, token: undefined } : null,
       links,
@@ -42,16 +43,41 @@ export async function POST() {
   }
 }
 
-const TEXT = { title: 120, intro: 400, thank_you: 300, reply_template: 120, reply_language: 20 } as const
+const TEXT = { title: 120, intro: 400, thank_you: 300, reply_template: 120, reply_language: 20, referral_reward: 200 } as const
 
 export async function PATCH(request: Request) {
   try {
     const ctx = await requireRole('admin')
     const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
-    for (const k of ['enabled', 'ask_company', 'ask_country', 'quote_enabled', 'reply_enabled'] as const) if (typeof b?.[k] === 'boolean') patch[k] = b[k]
+    for (const k of ['enabled', 'ask_company', 'ask_country', 'quote_enabled', 'reply_enabled', 'booking_enabled'] as const) if (typeof b?.[k] === 'boolean') patch[k] = b[k]
     for (const [k, max] of Object.entries(TEXT)) if (typeof b?.[k] === 'string') patch[k] = (b[k] as string).trim().slice(0, max) || null
     if (typeof b?.quote_currency === 'string' && /^[A-Z]{3}$/.test(b.quote_currency)) patch.quote_currency = b.quote_currency
+    if (Array.isArray(b?.booking_kinds)) {
+      const kinds = [...new Set(b.booking_kinds.filter((k): k is string => typeof k === 'string').map((k) => k.trim().slice(0, 40)).filter(Boolean))].slice(0, 6)
+      if (kinds.length) patch.booking_kinds = kinds
+    }
+    if (Array.isArray(b?.booking_days)) {
+      const days = [...new Set(b.booking_days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
+      if (days.length) patch.booking_days = days
+    }
+    const int = (k: string, lo: number, hi: number) => {
+      const v = Number(b?.[k])
+      if (b?.[k] !== undefined && Number.isInteger(v) && v >= lo && v <= hi) patch[k] = v
+    }
+    int('booking_minutes', 10, 240)
+    int('booking_start', 0, 1439)
+    int('booking_end', 1, 1440)
+    int('booking_ahead_days', 1, 90)
+    int('booking_notice_hours', 0, 168)
+    if (typeof b?.booking_timezone === 'string') {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: b.booking_timezone })
+        patch.booking_timezone = b.booking_timezone
+      } catch {
+        return NextResponse.json({ error: 'Unknown time zone.' }, { status: 400 })
+      }
+    }
     if (patch.reply_enabled === true || typeof patch.reply_template === 'string') {
       const db = supabaseAdmin()
       const { data: cur } = await db.from('lead_capture').select('reply_template').eq('account_id', ctx.accountId).maybeSingle()

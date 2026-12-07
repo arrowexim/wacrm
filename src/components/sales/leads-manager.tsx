@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 import { SCORE_CLS, STATUSES } from "./lead-detail";
+import { CoachCard } from "./coach-card";
 
 type Status = "new" | "contacted" | "qualified" | "quoted" | "won" | "lost";
 type Score = "hot" | "warm" | "cold";
@@ -201,6 +202,8 @@ export function LeadsManager({
           </select>
         )}
       </div>
+
+      {view === "list" && status !== "due" && <CoachCard leadHref={leadHref} />}
 
       {panel === "add" && <AddLead onDone={() => { setPanel("none"); void load(); }} />}
       {panel === "import" && <ImportLeads onDone={() => { setPanel("none"); void load(); }} />}

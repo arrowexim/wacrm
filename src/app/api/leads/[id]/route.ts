@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { rewardReferrer } from '@/lib/leads/capture'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isLeadScore, isLeadStatus } from '@/lib/leads'
@@ -79,6 +80,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (CLOSED_STATUSES.has(patch.status as string)) {
       await db.from('tasks').update({ done_at: now, updated_at: now }).eq('lead_id', id).eq('source', 'followup_agent').is('done_at', null)
     }
+    if (patch.status === 'won') await rewardReferrer(db, ctx.accountId, id)
   }
   if ('next_followup_at' in patch && !('status' in patch)) {
     await logActivity(db, {

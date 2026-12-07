@@ -39,8 +39,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     priced = priceRequest(parsed.value.items, (variants ?? []) as unknown as PriceVariant[])
     if (!priced.lines.length) return NextResponse.json({ error: 'Those products are no longer available.' }, { status: 400 })
   }
+  // Came through a buyer's referral link?
+  let referral: { leadId: string; name: string } | null = null
+  const ref = (body as { ref?: unknown } | null)?.ref
+  if (typeof ref === 'string' && /^[A-Za-z0-9]{6,16}$/.test(ref)) {
+    const { data: code } = await db.from('referral_codes').select('lead_id').eq('code', ref).eq('account_id', cap.account_id).maybeSingle()
+    if (code?.lead_id) {
+      const { data: by } = await db.from('leads').select('id, name, company').eq('id', code.lead_id).maybeSingle()
+      if (by) referral = { leadId: by.id as string, name: (by.name || by.company || 'a buyer') as string }
+    }
+  }
   try {
-    const r = await saveCaptureLead(db, cap, parsed.value, kind, priced)
+    const r = await saveCaptureLead(db, cap, parsed.value, kind, priced, { referral })
     return NextResponse.json({ ok: true, replied: r.replied, total: priced?.total ?? null, currency: priced?.currency ?? null })
   } catch (err) {
     console.error('[capture] save failed', err)

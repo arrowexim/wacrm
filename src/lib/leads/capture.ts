@@ -140,12 +140,19 @@ export async function saveCaptureLead(
   db: Db,
   cap: CaptureSettings,
   sub: Submission,
-  kind: 'form' | 'quote',
+  kind: 'form' | 'quote' | 'booking',
   priced?: ReturnType<typeof priceRequest>,
+  extra: { summary?: string; referral?: { leadId: string; name: string } | null; booking?: Record<string, unknown> } = {},
 ): Promise<{ leadId: string; replied: boolean; replyError?: string }> {
   const accountId = cap.account_id
-  const detail = kind === 'quote' ? 'Get-a-quote page' : 'Website form'
-  const summary = priced?.lines.length ? requestSummary(priced.lines) : null
+  const detail = extra.referral
+    ? `Referral from ${extra.referral.name}`
+    : kind === 'quote'
+      ? 'Get-a-quote page'
+      : kind === 'booking'
+        ? 'Booking'
+        : 'Website form'
+  const summary = extra.summary ?? (priced?.lines.length ? requestSummary(priced.lines) : null)
   const interest = [summary, sub.message].filter(Boolean).join(' · ').slice(0, 500) || null
   const value = priced && priced.total > 0 ? priced.total : null
   const request = {
@@ -155,6 +162,7 @@ export async function saveCaptureLead(
     lines: priced?.lines ?? [],
     total: priced?.total ?? null,
     currency: priced?.currency ?? cap.quote_currency,
+    ...(extra.booking ? { booking: extra.booking } : {}),
     at: new Date().toISOString(),
   }
 
@@ -190,10 +198,11 @@ export async function saveCaptureLead(
         email: sub.email,
         company: sub.company,
         country: sub.country || countryFromPhone(sub.phone),
-        source: 'website',
+        source: extra.referral ? 'referral' : 'website',
         source_detail: detail,
+        referred_by: extra.referral?.leadId ?? null,
         status: 'new',
-        score: kind === 'quote' ? 'hot' : 'warm',
+        score: kind === 'form' && !extra.referral ? 'warm' : 'hot',
         interest,
         notes: sub.message,
         value,
@@ -210,15 +219,22 @@ export async function saveCaptureLead(
   await alertOwner({
     accountId,
     kind: 'lead',
-    priority: kind === 'quote' ? 'high' : 'default',
-    title: kind === 'quote' ? `Quote request from ${sub.name}` : `New enquiry from ${sub.name}`,
+    priority: kind === 'form' && !extra.referral ? 'default' : 'high',
+    title:
+      kind === 'quote'
+        ? `Quote request from ${sub.name}`
+        : kind === 'booking'
+          ? `New booking: ${sub.name}`
+          : extra.referral
+            ? `Referral from ${extra.referral.name}: ${sub.name}`
+            : `New enquiry from ${sub.name}`,
     message: [summary && `${summary}${value ? ` = ${priced?.currency} ${value.toFixed(2)}` : ''}`, sub.message, [sub.country, sub.phone ?? sub.email].filter(Boolean).join(' · ')]
       .filter(Boolean)
       .join('\n'),
     click: `/leads/${leadId}`,
   })
 
-  const reply = await sendFirstReply(db, cap, { leadId, name: sub.name, phone: sub.phone })
+  const reply = kind === 'booking' ? { replied: false } : await sendFirstReply(db, cap, { leadId, name: sub.name, phone: sub.phone })
   return { leadId, ...reply }
 }
 
@@ -260,4 +276,31 @@ export async function sendFirstReply(
     await logActivity(db as never, { accountId: cap.account_id, leadId: lead.leadId, kind: 'other', body: `Instant reply not sent: ${msg.slice(0, 200)}` })
     return { replied: false, replyError: msg }
   }
+}
+
+/**
+ * A referred lead was won: tell the owner to reward the buyer who sent
+ * them, and note it on both leads. Runs once (activity marks it).
+ */
+export async function rewardReferrer(db: Db, accountId: string, leadId: string): Promise<void> {
+  const { data: lead } = await db.from('leads').select('id, name, company, referred_by, value, currency').eq('id', leadId).eq('account_id', accountId).maybeSingle()
+  if (!lead?.referred_by) return
+  const { data: done } = await db.from('lead_activities').select('id').eq('lead_id', leadId).contains('meta', { referral_reward: true }).limit(1)
+  if (done?.length) return
+  const [{ data: ref }, { data: cap }] = await Promise.all([
+    db.from('leads').select('id, name, company, phone').eq('id', lead.referred_by).maybeSingle(),
+    db.from('lead_capture').select('referral_reward').eq('account_id', accountId).maybeSingle(),
+  ])
+  const who = (ref?.name || ref?.company || 'a buyer') as string
+  const newBuyer = (lead.name || lead.company || 'Their friend') as string
+  const reward = (cap?.referral_reward as string | null) || 'the reward you offer'
+  await logActivity(db as never, { accountId, leadId, kind: 'other', body: `Won. Referred by ${who}: give them ${reward}.`, meta: { referral_reward: true } })
+  if (ref?.id) await logActivity(db as never, { accountId, leadId: ref.id as string, kind: 'other', body: `${newBuyer} (their referral) just bought. Give them ${reward}.` })
+  await alertOwner({
+    accountId,
+    kind: 'payment',
+    title: `Reward ${who} for a referral`,
+    message: `${newBuyer} bought${lead.value ? ` (${lead.currency ?? ''} ${Number(lead.value).toFixed(2)})` : ''}. ${who} referred them: give ${reward}.`,
+    click: ref?.id ? `/leads/${ref.id}` : `/leads/${leadId}`,
+  })
 }
