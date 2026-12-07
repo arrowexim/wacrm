@@ -41,8 +41,6 @@ export function DailyBrief({ base = "" }: { base?: string }) {
   const needs = [
     { n: b.tasks_due, label: "tasks due today or overdue", href: `${base}/tasks` },
     { n: b.hot_leads_open, label: "hot leads not yet quoted", href: `${base}/leads` },
-    { n: b.open_complaints, label: "open complaints", href: `${base}/complaints` },
-    { n: b.late_production, label: "production orders past their due date", href: `${base}/production` },
     { n: b.low_stock, label: "products at or below their low-stock level", href: base ? `${base}/stock` : "/products" },
     { n: b.unpaid_invoices, label: "commercial invoices not marked paid", href: `${base}/invoices` },
   ].filter((x) => x.n > 0);

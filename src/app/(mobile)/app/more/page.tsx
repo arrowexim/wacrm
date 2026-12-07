@@ -1,166 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import {
-  BarChart3, Bell, Bot, Boxes, Building2, Cable, ClipboardCheck, Coins, CreditCard, Factory, FileText, Filter,
-  Gauge, GitBranch, Globe, Image as ImageIcon, KeyRound, Landmark, Layers, LineChart, ListChecks, Mail, Map,
-  Megaphone, MessageCircle, MessageSquare, Package, Plug, Radio, Receipt, RefreshCw, Repeat, Search, ShieldCheck,
-  ShoppingBag, Sparkles, Star, Store, Tags, Truck, User, UserPlus, Users, UsersRound, Wallet, Workflow, Zap,
-  type LucideIcon,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Bell, FileText, LayoutList, MessageCircle, Settings, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
+import { groupedModules } from "@/lib/navigation/modules";
 
-// Every CRM area on one screen. `href` = live today; no href = planned,
-// tapping shows what it will do.
-interface Item { label: string; icon: LucideIcon; href?: string; plan?: string }
-interface Group { title: string; sub: string; items: Item[] }
-
-const GROUPS: Group[] = [
-  { title: "AI agents", sub: "Digital staff that work 24/7", items: [
-    { label: "Sales agent", icon: Bot, href: "/agents" },
-    { label: "Follow-up agent", icon: Repeat, href: "/app/tasks" },
-    { label: "Service agent", icon: MessageCircle, href: "/app/outbox?tab=settings" },
-    { label: "Stock agent", icon: Boxes, href: "/app/tasks" },
-    { label: "Marketing agent", icon: Megaphone, href: "/app/outbox?tab=offer" },
-    { label: "Daily brief", icon: Sparkles, href: "/app/brief" },
-  ] },
-  { title: "Sales", sub: "Win buyers: leads, deals, quotes", items: [
-    { label: "Leads", icon: UserPlus, href: "/app/leads" },
-    { label: "Contacts", icon: Users, href: "/contacts" },
-    { label: "Pipelines", icon: GitBranch, href: "/pipelines" },
-    { label: "Quotes", icon: Receipt, href: "/export" },
-    { label: "Tasks", icon: ListChecks, href: "/app/tasks" },
-    { label: "Forecast", icon: LineChart, href: "/app/analytics" },
-  ] },
-  { title: "Service", sub: "Look after buyers", items: [
-    { label: "Shared inbox", icon: MessageSquare, href: "/inbox" },
-    { label: "Complaints", icon: ShieldCheck, href: "/app/complaints" },
-    { label: "Shipment tracking", icon: Truck, href: "/app/orders" },
-    { label: "Quick replies", icon: Zap, href: "/settings?tab=quick-replies" },
-    { label: "Knowledge base", icon: FileText, href: "/agents" },
-  ] },
-  { title: "Marketing", sub: "Bring buyers back, find new ones", items: [
-    { label: "Broadcasts", icon: Radio, href: "/broadcasts" },
-    { label: "Templates", icon: FileText, href: "/settings?tab=templates" },
-    { label: "Segments", icon: Filter, href: "/app/buyers?tab=segments" },
-    { label: "Automations", icon: Zap, href: "/automations" },
-    { label: "Flows", icon: Workflow, href: "/flows" },
-    { label: "Lead sources", icon: Search, href: "/app/analytics?tab=sources" },
-  ] },
-  { title: "Commerce", sub: "Products, stock, getting paid", items: [
-    { label: "Price list", icon: Tags, href: "/export" },
-    { label: "Products & stock", icon: Boxes, href: "/app/stock" },
-    { label: "Raw lots", icon: Layers, href: "/export" },
-    { label: "Payment links", icon: CreditCard, href: "/app/orders" },
-    { label: "Product photos", icon: ImageIcon, href: "/app/share?tab=photos" },
-  ] },
-  { title: "Buyer experience", sub: "What buyers see", items: [
-    { label: "Buyer portal", icon: User, href: "/app/buyers" },
-    { label: "Catalogue link", icon: Globe, href: "/app/share" },
-    { label: "Reviews", icon: Star, href: "/app/outbox?tab=settings" },
-    { label: "Website chat", icon: MessageCircle, href: "/app/share?tab=chat" },
-  ] },
-  { title: "Revenue", sub: "Money in, profit", items: [
-    { label: "Profit report", icon: BarChart3, href: "/app/orders" },
-    { label: "Invoices", icon: Receipt, href: "/app/invoices" },
-    { label: "Exchange rate", icon: Coins, href: "/app" },
-    { label: "Discount rules", icon: Tags, href: "/export" },
-  ] },
-  { title: "Manufacturing", sub: "Your factory: plan, make, check", items: [
-    { label: "Production orders", icon: Factory, href: "/app/production" },
-    { label: "Work stages", icon: Workflow, href: "/app/production" },
-    { label: "Worker output", icon: UsersRound, href: "/app/production?tab=workers" },
-    { label: "Quality checks", icon: ClipboardCheck, href: "/app/production?tab=quality" },
-    { label: "Raw material plan", icon: Package, href: "/app/analytics?tab=plan" },
-  ] },
-  { title: "Resellers", sub: "Buyers who resell", items: [
-    { label: "Resellers", icon: Store, href: "/app/resellers" },
-    { label: "Price tiers", icon: Tags, href: "/app/resellers?tab=tiers" },
-    { label: "Standing orders", icon: Repeat, href: "/app/resellers?tab=standing" },
-    { label: "Reorder reminders", icon: Bell, href: "/app/resellers?tab=due" },
-  ] },
-  { title: "Export finance", sub: "Costs, receipts, GST", items: [
-    { label: "Expenses", icon: Wallet, href: "/app/finance" },
-    { label: "Supplier payments", icon: Landmark, href: "/app/finance?tab=suppliers" },
-    { label: "Export receipts", icon: FileText, href: "/app/finance?tab=receipts" },
-    { label: "GST & LUT", icon: ShieldCheck, href: "/app/finance?tab=gst" },
-    { label: "Cash flow", icon: LineChart, href: "/app/finance?tab=cashflow" },
-  ] },
-  { title: "Buyer data 360", sub: "Everything about each buyer", items: [
-    { label: "Buyer 360", icon: User, href: "/app/buyers" },
-    { label: "Data imports", icon: RefreshCw, href: "/contacts" },
-    { label: "Merge duplicates", icon: Users, href: "/app/buyers?tab=duplicates" },
-    { label: "Buyer scores", icon: Gauge, href: "/app/buyers" },
-  ] },
-  { title: "Analytics", sub: "Charts to decide faster", items: [
-    { label: "Sales dashboard", icon: BarChart3, href: "/dashboard" },
-    { label: "Countries map", icon: Map, href: "/app/analytics?tab=countries" },
-    { label: "Product & length", icon: Layers, href: "/app/analytics?tab=products" },
-    { label: "Bot performance", icon: Bot, href: "/app/analytics?tab=bot" },
-    { label: "Yield & wastage", icon: Factory, href: "/app/analytics?tab=yield" },
-  ] },
-  { title: "Integrations", sub: "Stores, marketplaces, apps", items: [
-    { label: "Website stores", icon: ShoppingBag, href: "/app/stores" },
-    { label: "Marketplaces", icon: Building2, href: "/app/stores" },
-    { label: "Email & Sheets", icon: Mail, plan: "Quotes by email, reports to Google Sheets." },
-    { label: "Webhooks", icon: Plug, href: "/settings?tab=api" },
-    { label: "API keys", icon: KeyRound, href: "/settings?tab=api" },
-  ] },
-  { title: "Team", sub: "Work with staff", items: [
-    { label: "Team members", icon: UsersRound, href: "/settings?tab=members" },
-    { label: "Team chat", icon: MessageSquare, href: "/app/team" },
-    { label: "Slack", icon: Cable, plan: "Optional: alerts to Slack." },
-  ] },
-  { title: "Settings", sub: "", items: [
-    { label: "WhatsApp", icon: MessageCircle, href: "/settings?tab=whatsapp" },
-    { label: "Profile", icon: User, href: "/settings?tab=profile" },
-    { label: "Notifications", icon: Bell, href: "/notifications" },
-    { label: "All settings", icon: Plug, href: "/settings" },
-  ] },
+// Every section this business uses, grouped like the computer menu.
+// Sections turned off in Settings → Menu don't show here either.
+const SETTINGS: { label: string; icon: LucideIcon; href: string; admin?: boolean }[] = [
+  { label: "WhatsApp", icon: MessageCircle, href: "/settings?tab=whatsapp" },
+  { label: "Templates", icon: FileText, href: "/settings?tab=templates" },
+  { label: "Quick replies", icon: Zap, href: "/settings?tab=quick-replies" },
+  { label: "Alert settings", icon: Bell, href: "/app/alerts/settings" },
+  { label: "Team members", icon: UsersRound, href: "/settings?tab=members" },
+  { label: "Menu", icon: LayoutList, href: "/settings?tab=menu", admin: true },
+  { label: "All settings", icon: Settings, href: "/settings" },
 ];
 
+const tile = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1.5 py-3";
+
 export default function MobileMore() {
-  const [open, setOpen] = useState<Item | null>(null);
+  const { prefs } = useMenuPrefs();
+  const { accountRole } = useAuth();
+  const isAdmin = accountRole === "owner" || accountRole === "admin";
   return (
     <div className="flex flex-col gap-4">
-      {GROUPS.map((g) => (
-        <section key={g.title} className="flex flex-col gap-2">
+      {groupedModules(prefs).map((g) => (
+        <section key={g.id} className="flex flex-col gap-2">
           <div>
             <h2 className="text-sm font-bold">{g.title}</h2>
-            {g.sub && <p className="text-[11.5px] text-muted-foreground">{g.sub}</p>}
+            <p className="text-[11.5px] text-muted-foreground">{g.sub}</p>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            {g.items.map((it) => {
-              const body = (
-                <>
-                  <it.icon className="size-5 text-primary" aria-hidden="true" />
-                  <span className="text-center text-[11.5px] leading-tight">{it.label}</span>
-                  {!it.href && <span className="text-[9.5px] font-bold text-destructive">SOON</span>}
-                </>
-              );
-              const cls = "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1.5 py-3";
-              return it.href ? (
-                <Link key={it.label} href={it.href} className={cls}>{body}</Link>
-              ) : (
-                <button key={it.label} onClick={() => setOpen(it)} className={cn(cls, "opacity-80")}>{body}</button>
-              );
-            })}
+            {g.modules.map((m) => (
+              <Link key={m.id} href={m.appHref ?? m.href} className={tile}>
+                <m.icon className="size-5 text-primary" aria-hidden="true" />
+                <span className="text-center text-[11.5px] leading-tight">{m.label}</span>
+              </Link>
+            ))}
           </div>
         </section>
       ))}
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50" onClick={() => setOpen(null)}>
-          <div className="w-full rounded-t-3xl border-t bg-card p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2">
-              <open.icon className="size-5 text-primary" aria-hidden="true" />
-              <h3 className="text-lg font-bold">{open.label}</h3>
-              <span className="ml-auto rounded-full bg-destructive/15 px-2.5 py-1 text-[11px] font-semibold text-destructive">Coming soon</span>
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">{open.plan}</p>
-            <button onClick={() => setOpen(null)} className="mt-5 h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">OK</button>
-          </div>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-bold">Settings</h2>
+        <div className="grid grid-cols-3 gap-2">
+          {SETTINGS.filter((s) => !s.admin || isAdmin).map((s) => (
+            <Link key={s.label} href={s.href} className={tile}>
+              <s.icon className="size-5 text-primary" aria-hidden="true" />
+              <span className="text-center text-[11.5px] leading-tight">{s.label}</span>
+            </Link>
+          ))}
         </div>
+      </section>
+      {isAdmin && (
+        <p className="pb-2 text-center text-xs text-muted-foreground">
+          Missing a section? Turn it on in <Link href="/settings?tab=menu" className="underline">Settings → Menu</Link>.
+        </p>
       )}
     </div>
   );

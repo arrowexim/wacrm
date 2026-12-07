@@ -31,7 +31,7 @@ const KIND_ICON: Record<string, typeof Bell> = {
   system: AlertTriangle,
 };
 
-export function NotificationCenter({ settingsHref = "/settings#alerts", compact = false }: { settingsHref?: string; compact?: boolean }) {
+export function NotificationCenter({ settingsHref = "/settings?tab=alerts", compact = false }: { settingsHref?: string; compact?: boolean }) {
   const t = useTranslations("Notifications");
   const dateLocale = getDateLocale(useLocale());
   const router = useRouter();

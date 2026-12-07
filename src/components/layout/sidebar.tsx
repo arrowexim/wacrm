@@ -8,38 +8,18 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useAlertPopups } from "@/hooks/use-alert-popups";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
+import { groupedModules } from "@/lib/navigation/modules";
 import {
-  Bell,
-  Bot,
   Crown,
-  GitBranch,
-  LayoutDashboard,
   LogOut,
-  Package,
-  Boxes,
-  Target,
-  ListChecks,
   MessageSquare,
-  Radio,
   Settings,
   Shield,
-  Store,
   User,
   UserCog,
-  Users,
   UsersRound,
-  Workflow,
   X,
-  Zap,
-  Receipt,
-  Factory,
-  Wallet,
-  BarChart3,
-  Sun,
-  MessagesSquare,
-  MessageSquareWarning,
-  Share2,
-  Send,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -93,45 +73,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface NavItem {
-  href: string;
-  labelKey: string;
-  icon: typeof LayoutDashboard;
-  /**
-   * When true, the nav row renders a small "Beta" chip after the label.
-   * Purely informational — doesn't affect routing or access.
-   */
-  beta?: boolean;
-}
-
-const navItems: NavItem[] = [
-  { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
-  { href: "/brief", labelKey: "brief", icon: Sun },
-  { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
-  { href: "/notifications", labelKey: "notifications", icon: Bell },
-  { href: "/contacts", labelKey: "contacts", icon: Users },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
-  { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
-  { href: "/automations", labelKey: "automations", icon: Zap },
-  { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot },
-  { href: "/leads", labelKey: "leads", icon: Target },
-  { href: "/outbox", labelKey: "outbox", icon: Send },
-  { href: "/resellers", labelKey: "resellers", icon: Store },
-  { href: "/buyers", labelKey: "buyers", icon: UsersRound },
-  { href: "/analytics", labelKey: "analytics", icon: BarChart3 },
-  { href: "/tasks", labelKey: "tasks", icon: ListChecks },
-  { href: "/complaints", labelKey: "complaints", icon: MessageSquareWarning },
-  { href: "/team", labelKey: "team", icon: MessagesSquare },
-  { href: "/products", labelKey: "productsStock", icon: Boxes },
-  { href: "/channels", labelKey: "channels", icon: Store },
-  { href: "/share", labelKey: "share", icon: Share2 },
-  { href: "/invoices", labelKey: "invoices", icon: Receipt },
-  { href: "/production", labelKey: "production", icon: Factory },
-  { href: "/finance", labelKey: "finance", icon: Wallet },
-  { href: "/export", labelKey: "exportStock", icon: Package },
-];
-
 const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
 ];
@@ -151,6 +92,8 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
+  const { prefs: menuPrefs } = useMenuPrefs();
+  const groups = groupedModules(menuPrefs);
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -239,8 +182,16 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
-          <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+          <div className="flex flex-col gap-4">
+            {groups.map((g) => (
+              <div key={g.id}>
+                {g.id !== "today" && (
+                  <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                    {g.title}
+                  </div>
+                )}
+                <ul className="flex flex-col gap-0.5">
+            {g.modules.map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));
@@ -299,6 +250,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               );
             })}
           </ul>
+              </div>
+            ))}
+          </div>
 
           <div className="my-4 border-t border-border" />
 
