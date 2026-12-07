@@ -103,7 +103,8 @@ export function ProductFeedCard() {
           ]
             .filter(Boolean)
             .join(", ")}
-          . Products from your Wix store get their page and photo when you press <b>Import products</b> on the store above.
+          . Google and Meta only accept products that have a page on your website, so options that exist only on a marketplace
+          (like Walmart) stay out. Wix products get their page and photo when you press <b>Products</b> on the Wix store above.
         </p>
       )}
 
