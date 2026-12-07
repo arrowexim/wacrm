@@ -4,6 +4,7 @@
 // stock → store (opt-in). Used by the API and the cron.
 // ============================================================
 
+import { fetchAllPages } from '@/lib/supabase/paged-query'
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { applyMove } from '@/lib/inventory'
@@ -93,6 +94,14 @@ export interface ImportSummary {
   details_updated?: number
 }
 
+/**
+ * Every row of a query, page by page: the database returns at most
+ * 1000 rows per read, and a store can have thousands of options.
+ */
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<{ data: T[] }> {
+  return { data: await fetchAllPages<T>(page as (a: number, b: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) }
+}
+
 export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<ImportSummary> {
   if (!adapter.canImportProducts()) {
     throw new Error(`Product import is not available for this ${adapter.label} store yet. Orders still sync.`)
@@ -103,9 +112,15 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
 
   // What Sellora already has.
   const [{ data: listings }, { data: products }, { data: allVariants }] = await Promise.all([
-    db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).limit(50000),
-    db.from('products').select('id, external_key').eq('account_id', acc).not('external_key', 'is', null).limit(50000),
-    db.from('product_variants').select('id, product_id, sku, name').eq('account_id', acc).limit(50000),
+    allRows<{ variant_id: string; external_product_id: string; external_variant_id: string }>((a, b) =>
+      db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).order('id').range(a, b),
+    ),
+    allRows<{ id: string; external_key: string }>((a, b) =>
+      db.from('products').select('id, external_key').eq('account_id', acc).not('external_key', 'is', null).order('id').range(a, b),
+    ),
+    allRows<{ id: string; product_id: string; sku: string | null; name: string }>((a, b) =>
+      db.from('product_variants').select('id, product_id, sku, name').eq('account_id', acc).order('id').range(a, b),
+    ),
   ])
   const listed = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
   const productByKey = new Map((products ?? []).map((p) => [p.external_key as string, p.id as string]))
@@ -174,14 +189,19 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
   const existingNames = new Map<string, string>() // `${productId}|${lower name}` → variant id
   for (const v of allVariants ?? []) existingNames.set(`${v.product_id}|${String(v.name).toLowerCase()}`, v.id as string)
   const newVariantRows: { row: Record<string, unknown>; p: Pending }[] = []
+  const batchNames = new Set<string>()
   for (const p of toCreate) {
     const productId = productByKey.get(productKey(p.group.externalProductId))
     if (!productId) continue
-    const same = existingNames.get(`${productId}|${p.v.name.toLowerCase()}`)
+    const nameKey = `${productId}|${p.v.name.toLowerCase()}`
+    const same = existingNames.get(nameKey)
     if (same) {
       linkRows.push({ variant_id: same, group: p.group, v: p.v })
       continue
     }
+    // Two store options with the same name on one product: keep the first.
+    if (batchNames.has(nameKey)) continue
+    batchNames.add(nameKey)
     newVariantRows.push({
       p,
       row: {
@@ -323,11 +343,9 @@ export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter
         .is('stock_applied_at', null)
     : { data: [] as never[] }
   if (rows?.length) {
-    const { data: listings } = await db
-      .from('channel_listings')
-      .select('variant_id, external_product_id, external_variant_id')
-      .eq('channel_id', ch.id)
-      .limit(50000)
+    const { data: listings } = await allRows<{ variant_id: string; external_product_id: string; external_variant_id: string }>((a, b) =>
+      db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).order('id').range(a, b),
+    )
     const byVariant = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
     const byProduct = new Map<string, string[]>()
     for (const l of listings ?? []) byProduct.set(l.external_product_id, [...(byProduct.get(l.external_product_id) ?? []), l.variant_id])
@@ -403,11 +421,14 @@ export interface PushSummary {
 export async function pushStock(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<PushSummary> {
   const summary: PushSummary = { checked: 0, updated: 0, failed: 0 }
   if (!ch.push_stock || !adapter.canPushStock()) return summary
-  const { data: listings } = await db
-    .from('channel_listings')
-    .select('id, variant_id, external_product_id, external_variant_id, inventory_item_id, pushed_qty, variant:product_variants(qty)')
-    .eq('channel_id', ch.id)
-    .limit(50000)
+  const { data: listings } = await allRows<Record<string, unknown> & { id: string; variant_id: string; inventory_item_id: string | null }>((a, b) =>
+    db
+      .from('channel_listings')
+      .select('id, variant_id, external_product_id, external_variant_id, inventory_item_id, pushed_qty, variant:product_variants(qty)')
+      .eq('channel_id', ch.id)
+      .order('id')
+      .range(a, b),
+  )
   const rows = (listings ?? []).filter((l) => l.inventory_item_id)
   if (!rows.length) return summary
 
