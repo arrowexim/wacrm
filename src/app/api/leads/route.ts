@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { latestConversationIds } from '@/lib/leads/conversation-ids'
+import { logActivity } from '@/lib/leads/workflow'
 import { countryFromPhone, isLeadScore, isLeadSource, scoreLeadText } from '@/lib/leads'
 
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
@@ -57,5 +58,6 @@ export async function POST(request: Request) {
     .select('id')
     .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await logActivity(supabaseAdmin(), { accountId: ctx.accountId, leadId: data.id, kind: 'created', body: 'Lead added by hand', userId: ctx.userId })
   return NextResponse.json({ id: data.id }, { status: 201 })
 }

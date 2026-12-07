@@ -1,5 +1,6 @@
 import { NextResponse, after } from 'next/server'
 import { captureWhatsAppLead } from '@/lib/leads'
+import { markLeadReply } from '@/lib/leads/lead-ops'
 import { createClient } from '@supabase/supabase-js'
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
@@ -915,6 +916,9 @@ async function processMessage(
       phone: (contactRecord as { phone?: string | null }).phone ?? null,
       text: inboundText,
     })
+  } else {
+    // A buyer with an open lead replied: stop that lead's reminders.
+    await markLeadReply(supabaseAdmin(), { accountId, contactId: contactRecord.id, text: inboundText })
   }
   // Awaited — not fire-and-forget. We're inside the route's `after()`
   // block, which only keeps the function alive for promises it can see, so

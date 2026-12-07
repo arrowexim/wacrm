@@ -7,7 +7,7 @@ export default function MobileLeads() {
   return (
     <div className="flex flex-col gap-3">
       <LeadFeeds compact />
-      <LeadsManager />
+      <LeadsManager leadHref={(id) => `/app/leads/${id}`} />
     </div>
   );
 }

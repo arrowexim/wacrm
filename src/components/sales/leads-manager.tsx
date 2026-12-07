@@ -5,10 +5,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, MessageCircle, Plus, Search, Upload } from "lucide-react";
+import { Columns3, List, Loader2, MessageCircle, Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
+import { SCORE_CLS, STATUSES } from "./lead-detail";
 
 type Status = "new" | "contacted" | "qualified" | "quoted" | "won" | "lost";
 type Score = "hot" | "warm" | "cold";
@@ -29,6 +30,9 @@ interface Lead {
   created_at: string;
   conversation_id: string | null;
   contact: { id: string; name: string | null; phone: string } | null;
+  ai_next_step: string | null;
+  ai_draft: string | null;
+  next_followup_at: string | null;
 }
 
 const SOURCES: { id: string; label: string }[] = [
@@ -48,20 +52,6 @@ const SOURCES: { id: string; label: string }[] = [
   { id: "other", label: "Other" },
 ];
 const sourceLabel = (s: string) => SOURCES.find((x) => x.id === s)?.label ?? s;
-const STATUSES: { id: Status; label: string }[] = [
-  { id: "new", label: "New" },
-  { id: "contacted", label: "Contacted" },
-  { id: "qualified", label: "Qualified" },
-  { id: "quoted", label: "Quoted" },
-  { id: "won", label: "Won" },
-  { id: "lost", label: "Lost" },
-];
-const SCORE_CLS: Record<Score, string> = {
-  hot: "bg-destructive/15 text-destructive",
-  warm: "bg-primary/15 text-primary",
-  cold: "bg-muted text-muted-foreground",
-};
-
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
   const body = await res.json().catch(() => ({}));
@@ -73,14 +63,24 @@ const fieldCls = "h-10 w-full rounded-xl border bg-background px-3 text-sm focus
 const chip = (on: boolean) =>
   cn("h-8 flex-none rounded-full px-3 text-xs font-semibold", on ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border");
 
-export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { chatHref?: (conversationId: string) => string }) {
+export function LeadsManager({
+  chatHref = (id: string) => `/inbox?c=${id}`,
+  leadHref = (id: string) => `/leads/${id}`,
+}: {
+  chatHref?: (conversationId: string) => string;
+  leadHref?: (leadId: string) => string;
+}) {
+  void chatHref;
   const [leads, setLeads] = useState<Lead[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState<Status | "open" | "all">("open");
+  const [status, setStatus] = useState<Status | "open" | "all" | "due">("open");
   const [score, setScore] = useState<Score | "all">("all");
+  const [source, setSource] = useState<string>("all");
   const [panel, setPanel] = useState<"none" | "add" | "import">("none");
-  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "board">("list");
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     try {
@@ -93,32 +93,67 @@ export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    try {
+      const v = window.localStorage.getItem("sellora.leads.view");
+      if (v === "board" || v === "list") setView(v);
+    } catch {
+      /* storage unavailable */
+    }
   }, [load]);
+  const setViewSaved = (v: "list" | "board") => {
+    setView(v);
+    try {
+      window.localStorage.setItem("sellora.leads.view", v);
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
+  const isDue = (l: Lead) => !!l.next_followup_at && new Date(l.next_followup_at).getTime() <= now && !["won", "lost"].includes(l.status);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     return (leads ?? []).filter(
       (l) =>
-        (status === "all" || (status === "open" ? !["won", "lost"].includes(l.status) : l.status === status)) &&
+        (view === "board" ||
+          status === "all" ||
+          (status === "open" ? !["won", "lost"].includes(l.status) : status === "due" ? isDue(l) : l.status === status)) &&
         (score === "all" || l.score === score) &&
+        (source === "all" || l.source === source) &&
         (!t || [l.name, l.phone, l.email, l.company, l.country, l.interest].some((v) => (v ?? "").toLowerCase().includes(t))),
     );
-  }, [leads, q, status, score]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leads, q, status, score, source, view]);
 
   const count = (f: (l: Lead) => boolean) => (leads ?? []).filter(f).length;
+  const openValue = (leads ?? []).filter((l) => !["won", "lost"].includes(l.status) && l.value).reduce((a, l) => a + Number(l.value), 0);
+  const sourcesPresent = [...new Set((leads ?? []).map((l) => l.source))];
+
+  const move = async (id: string, to: Status) => {
+    const l = leads?.find((x) => x.id === id);
+    if (!l || l.status === to) return;
+    setLeads((cur) => cur?.map((x) => (x.id === id ? { ...x, status: to } : x)) ?? null);
+    try {
+      await api(`/api/leads/${id}`, { method: "PATCH", body: JSON.stringify({ status: to }) });
+      toast.success(`Moved to ${STATUSES.find((s) => s.id === to)?.label}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+      void load();
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {[
-          { label: "New", value: count((l) => l.status === "new") },
-          { label: "Hot, open", value: count((l) => l.score === "hot" && !["won", "lost"].includes(l.status)), cls: "text-destructive" },
-          { label: "Won", value: count((l) => l.status === "won"), cls: "text-primary" },
+          { label: "New", value: count((l) => l.status === "new"), on: () => setStatus("new") },
+          { label: "Hot, open", value: count((l) => l.score === "hot" && !["won", "lost"].includes(l.status)), cls: "text-destructive", on: () => { setStatus("open"); setScore("hot"); } },
+          { label: "Follow up today", value: count(isDue), cls: "text-destructive", on: () => { setViewSaved("list"); setStatus("due"); } },
+          { label: "Open deals", value: openValue ? `$${Math.round(openValue).toLocaleString("en-US")}` : count((l) => !["won", "lost"].includes(l.status)), cls: "text-primary", on: () => setStatus("open") },
         ].map((k) => (
-          <div key={k.label} className="rounded-2xl border bg-card p-3">
+          <button key={k.label} onClick={k.on} className="rounded-2xl border bg-card p-3 text-left">
             <div className="text-xs text-muted-foreground">{k.label}</div>
             <div className={cn("mt-1 text-xl font-bold", k.cls)}>{k.value}</div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -127,6 +162,14 @@ export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <label htmlFor="lead-search" className="sr-only">Search leads</label>
           <input id="lead-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, country…" className={cn(fieldCls, "pl-9")} />
+        </div>
+        <div className="flex flex-none overflow-hidden rounded-xl border" role="group" aria-label="View">
+          <button onClick={() => setViewSaved("list")} aria-pressed={view === "list"} className={cn("flex h-10 items-center px-2.5", view === "list" && "bg-primary text-primary-foreground")} aria-label="List view">
+            <List className="size-4" />
+          </button>
+          <button onClick={() => setViewSaved("board")} aria-pressed={view === "board"} className={cn("flex h-10 items-center px-2.5", view === "board" && "bg-primary text-primary-foreground")} aria-label="Board view">
+            <Columns3 className="size-4" />
+          </button>
         </div>
         <button onClick={() => setPanel(panel === "import" ? "none" : "import")} className="flex h-10 flex-none items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold" aria-label="Import leads">
           <Upload className="size-4" aria-hidden="true" />
@@ -137,16 +180,26 @@ export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
       </div>
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {(["open", "all"] as const).map((s) => (
-          <button key={s} onClick={() => setStatus(s)} className={chip(status === s)}>{s === "open" ? "Open" : "All"}</button>
-        ))}
-        {STATUSES.map((s) => (
-          <button key={s.id} onClick={() => setStatus(s.id)} className={chip(status === s.id)}>{s.label}</button>
-        ))}
-        <span className="w-2 flex-none" />
+        {view === "list" && (
+          <>
+            {(["open", "due", "all"] as const).map((s) => (
+              <button key={s} onClick={() => setStatus(s)} className={chip(status === s)}>{s === "open" ? "Open" : s === "due" ? "Follow up today" : "All"}</button>
+            ))}
+            {STATUSES.map((s) => (
+              <button key={s.id} onClick={() => setStatus(s.id)} className={chip(status === s.id)}>{s.label}</button>
+            ))}
+            <span className="w-2 flex-none" />
+          </>
+        )}
         {(["all", "hot", "warm", "cold"] as const).map((s) => (
           <button key={s} onClick={() => setScore(s)} className={chip(score === s)}>{s === "all" ? "Any score" : s[0].toUpperCase() + s.slice(1)}</button>
         ))}
+        {sourcesPresent.length > 1 && (
+          <select aria-label="Source" value={source} onChange={(e) => setSource(e.target.value)} className="h-8 flex-none rounded-full border bg-card px-3 text-xs font-semibold">
+            <option value="all">Any source</option>
+            {sourcesPresent.map((s) => <option key={s} value={s}>{sourceLabel(s)}</option>)}
+          </select>
+        )}
       </div>
 
       {panel === "add" && <AddLead onDone={() => { setPanel("none"); void load(); }} />}
@@ -154,108 +207,102 @@ export function LeadsManager({ chatHref = (id: string) => `/inbox?c=${id}` }: { 
 
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!leads && !error && <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />}
-      {leads && shown.length === 0 && (
+      {leads && shown.length === 0 && view === "list" && (
         <p className="mt-4 text-center text-sm text-muted-foreground">
           {leads.length === 0 ? "No leads yet. New WhatsApp buyers appear here automatically. Tap the upload button to add your existing chats or import a list." : "Nothing matches."}
         </p>
       )}
 
-      {shown.map((l) => (
-        <LeadCard key={l.id} l={l} open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} onChange={load} chatHref={chatHref} />
-      ))}
+      {view === "list" &&
+        shown.map((l) => <LeadRow key={l.id} l={l} href={leadHref(l.id)} due={isDue(l)} />)}
+
+      {view === "board" && leads && (
+        <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-2">
+          {STATUSES.map((s) => {
+            const col = shown.filter((l) => l.status === s.id);
+            const sum = col.reduce((a, l) => a + Number(l.value ?? 0), 0);
+            return (
+              <div
+                key={s.id}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragging) void move(dragging, s.id);
+                  setDragging(null);
+                }}
+                className="flex w-64 flex-none flex-col gap-2 rounded-2xl border bg-muted/30 p-2"
+              >
+                <div className="flex items-baseline justify-between px-1">
+                  <span className="text-sm font-bold">{s.label}</span>
+                  <span className="text-xs text-muted-foreground">{col.length}{sum ? ` · $${Math.round(sum).toLocaleString("en-US")}` : ""}</span>
+                </div>
+                {col.map((l) => (
+                  <div key={l.id} draggable onDragStart={() => setDragging(l.id)} onDragEnd={() => setDragging(null)} className={cn(dragging === l.id && "opacity-50")}>
+                    <BoardCard l={l} href={leadHref(l.id)} due={isDue(l)} onMove={(to) => void move(l.id, to)} />
+                  </div>
+                ))}
+                {col.length === 0 && <p className="px-1 py-4 text-center text-xs text-muted-foreground">Drop a lead here</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
-function LeadCard({ l, open, onToggle, onChange, chatHref }: { l: Lead; open: boolean; onToggle: () => void; onChange: () => void; chatHref: (id: string) => string }) {
-  const [notes, setNotes] = useState(l.notes ?? "");
-  const [value, setValue] = useState(l.value == null ? "" : String(l.value));
-  const patch = async (body: Record<string, unknown>, msg?: string) => {
-    try {
-      await api(`/api/leads/${l.id}`, { method: "PATCH", body: JSON.stringify(body) });
-      if (msg) toast.success(msg);
-      onChange();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
-    }
-  };
-  const title = l.name || l.company || l.phone || l.email || "Lead";
+function leadTitle(l: Lead) {
+  return l.name || l.company || l.phone || l.email || "Lead";
+}
+
+function LeadRow({ l, href, due }: { l: Lead; href: string; due: boolean }) {
+  const inApp = isSelloraApp();
   return (
-    <div className="rounded-2xl border bg-card">
-      <button onClick={onToggle} className="flex w-full items-start gap-3 p-3.5 text-left" aria-expanded={open}>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold">{title}</span>
-            <span className={cn("flex-none rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase", SCORE_CLS[l.score])}>{l.score}</span>
-          </span>
-          <span className="truncate text-xs text-muted-foreground">
-            {[sourceLabel(l.source), l.country, STATUSES.find((s) => s.id === l.status)?.label, new Date(l.created_at).toLocaleDateString("en-IN")].filter(Boolean).join(" · ")}
-          </span>
-          {l.interest && <span className="line-clamp-2 text-[13px]">{l.interest}</span>}
-        </span>
-        <ChevronDown className={cn("mt-1 size-4 flex-none text-muted-foreground transition", open && "rotate-180")} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="flex flex-col gap-2.5 border-t px-3.5 pb-3.5 pt-3">
-          <div className="text-xs text-muted-foreground">
-            {[l.phone && `+${l.phone.replace(/^\+/, "")}`, l.email, l.company].filter(Boolean).join(" · ")}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {STATUSES.map((s) => (
-              <button key={s.id} onClick={() => void patch({ status: s.id })} className={chip(l.status === s.id)}>{s.label}</button>
-            ))}
-          </div>
-          <div className="flex gap-1.5">
-            {(["hot", "warm", "cold"] as const).map((s) => (
-              <button key={s} onClick={() => void patch({ score: s })} className={chip(l.score === s)}>{s[0].toUpperCase() + s.slice(1)}</button>
-            ))}
-          </div>
-          <div className="grid grid-cols-[1fr_120px] gap-2">
-            <div>
-              <label htmlFor={`n-${l.id}`} className="text-[11px] text-muted-foreground">Notes</label>
-              <input id={`n-${l.id}`} value={notes} onChange={(e) => setNotes(e.target.value)} className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor={`v-${l.id}`} className="text-[11px] text-muted-foreground">Deal value ({l.currency})</label>
-              <input id={`v-${l.id}`} type="number" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} className={fieldCls} />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => void patch({ notes, value }, "Saved")} className="h-9 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground">Save</button>
-            {l.conversation_id && (
-              <Link href={chatHref(l.conversation_id)} className="flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold">
-                <MessageCircle className="size-3.5" aria-hidden="true" /> Open chat
-              </Link>
-            )}
-            {!l.conversation_id && l.phone && (
-              <a
-                href={whatsappHref(l.phone)}
-                target={isSelloraApp() ? undefined : "_blank"}
-                rel="noreferrer"
-                className="flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
-              >
-                <MessageCircle className="size-3.5" aria-hidden="true" /> WhatsApp
-              </a>
-            )}
-            <button
-              onClick={async () => {
-                try {
-                  await api("/api/tasks", {
-                    method: "POST",
-                    body: JSON.stringify({ title: `Follow up ${title}`, lead_id: l.id, contact_id: l.contact?.id, due_at: new Date(Date.now() + 24 * 3600e3).toISOString() }),
-                  });
-                  toast.success("Task added for tomorrow");
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : String(e));
-                }
-              }}
-              className="h-9 rounded-xl border px-3 text-xs font-semibold"
-            >
-              + Task for tomorrow
-            </button>
-          </div>
+    <div className="flex items-center gap-2 rounded-2xl border bg-card p-3">
+      <Link href={href} className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="truncate font-semibold">{leadTitle(l)}</span>
+          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase", SCORE_CLS[l.score])}>{l.score}</span>
+          {due && <span className="shrink-0 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">Follow up</span>}
         </div>
+        <div className="truncate text-xs text-muted-foreground">
+          {[STATUSES.find((s) => s.id === l.status)?.label, sourceLabel(l.source), l.country, new Date(l.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
+        </div>
+        {(l.ai_next_step || l.interest) && <div className="mt-0.5 line-clamp-1 text-[13px]">{l.ai_next_step ? `→ ${l.ai_next_step}` : l.interest}</div>}
+      </Link>
+      {l.phone && (
+        <a
+          href={whatsappHref(l.phone, l.ai_draft ?? undefined)}
+          target={inApp ? undefined : "_blank"}
+          rel="noreferrer"
+          aria-label={`WhatsApp ${leadTitle(l)}`}
+          onClick={() => void fetch(`/api/leads/${l.id}/activity`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "whatsapp", body: l.ai_draft ?? undefined }) })}
+          className="flex size-10 flex-none items-center justify-center rounded-xl border text-primary"
+        >
+          <MessageCircle className="size-4" />
+        </a>
       )}
+    </div>
+  );
+}
+
+function BoardCard({ l, href, due, onMove }: { l: Lead; href: string; due: boolean; onMove: (to: Status) => void }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border bg-card p-2.5">
+      <Link href={href} className="flex flex-col gap-0.5">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-semibold">{leadTitle(l)}</span>
+          <span className={cn("ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", SCORE_CLS[l.score])}>{l.score}</span>
+        </div>
+        <span className="truncate text-[11px] text-muted-foreground">{[sourceLabel(l.source), l.country].filter(Boolean).join(" · ")}{l.value ? ` · $${Number(l.value).toLocaleString("en-US")}` : ""}</span>
+        {(l.ai_next_step || l.interest) && <span className="line-clamp-2 text-xs">{l.ai_next_step ?? l.interest}</span>}
+      </Link>
+      <div className="flex items-center gap-1.5">
+        {due && <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold text-destructive">Follow up</span>}
+        <label className="sr-only" htmlFor={`mv-${l.id}`}>Move to</label>
+        <select id={`mv-${l.id}`} value={l.status} onChange={(e) => onMove(e.target.value as Status)} className="ml-auto h-7 rounded-lg border bg-background px-1.5 text-[11px]">
+          {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+      </div>
     </div>
   );
 }
