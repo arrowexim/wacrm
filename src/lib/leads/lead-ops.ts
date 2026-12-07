@@ -151,3 +151,42 @@ export async function runLeadFollowups(db: Db, now: Date = new Date()) {
   }
   return { due: due?.length ?? 0, tasks: created }
 }
+
+/**
+ * Check open lead quotes for payment (PayPal). A paid quote marks the
+ * lead won with the paid amount, stops follow-ups and alerts the owner.
+ */
+export async function syncLeadOffers(db: Db): Promise<number> {
+  const { isPaymentLinkPaid } = await import('@/lib/sales/payment-link')
+  const since = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString()
+  const { data: open } = await db
+    .from('lead_offers')
+    .select('id, account_id, lead_id, total, currency, payment_provider, payment_ref')
+    .eq('status', 'sent')
+    .not('payment_ref', 'is', null)
+    .gte('created_at', since)
+    .limit(200)
+  let paid = 0
+  for (const o of open ?? []) {
+    const isPaid = await isPaymentLinkPaid(o.payment_provider as 'paypal' | 'wix', o.payment_ref as string)
+    if (!isPaid) continue
+    const now = new Date().toISOString()
+    const { data: flipped } = await db.from('lead_offers').update({ status: 'paid', paid_at: now }).eq('id', o.id).eq('status', 'sent').select('id')
+    if (!flipped?.length) continue
+    paid++
+    if (o.lead_id) {
+      await db.from('leads').update({ status: 'won', value: o.total, currency: o.currency, next_followup_at: null }).eq('id', o.lead_id)
+      await logActivity(db, { accountId: o.account_id as string, leadId: o.lead_id as string, kind: 'status', body: `Paid ${o.currency} ${Number(o.total).toFixed(2)}. Marked won.` })
+      const { data: lead } = await db.from('leads').select('name, company').eq('id', o.lead_id).maybeSingle()
+      await alertOwner({
+        accountId: o.account_id as string,
+        kind: 'payment',
+        priority: 'high',
+        title: `PAID ${o.currency} ${Number(o.total).toFixed(2)}`,
+        message: `${lead?.name || lead?.company || 'A lead'} paid your quote.`,
+        click: `/leads/${o.lead_id}`,
+      })
+    }
+  }
+  return paid
+}

@@ -177,6 +177,16 @@ const nextConfig = {
         source: "/:path*",
         headers: [...SECURITY_HEADERS],
       },
+      {
+        // The public enquiry form and get-a-quote page may be shown
+        // inside a business's own website (an iframe). Later rules win
+        // for the same header, so these replace the DENY above.
+        source: "/:dir(f|q)/:token*",
+        headers: [
+          { key: "X-Frame-Options", value: "ALLOWALL" },
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+        ],
+      },
     ];
   },
 };

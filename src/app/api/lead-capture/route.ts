@@ -1,0 +1,73 @@
+import { NextResponse } from 'next/server'
+import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
+import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { newShareToken } from '@/lib/share'
+
+const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+const COLS = 'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language'
+
+/** Lead capture settings, its public links and the approved WhatsApp templates to pick from. */
+export async function GET() {
+  try {
+    const { accountId } = await getCurrentAccount()
+    const db = supabaseAdmin()
+    const [{ data: cap }, { data: templates }, { data: acc }] = await Promise.all([
+      db.from('lead_capture').select(COLS).eq('account_id', accountId).maybeSingle(),
+      db.from('message_templates').select('name, language, body_text').eq('account_id', accountId).eq('status', 'Approved').order('name'),
+      db.from('accounts').select('name').eq('id', accountId).maybeSingle(),
+    ])
+    const links = cap ? { form: `${SITE()}/f/${cap.token}`, quote: `${SITE()}/q/${cap.token}` } : null
+    return NextResponse.json({
+      capture: cap ? { ...cap, token: undefined } : null,
+      links,
+      business: acc?.name ?? null,
+      templates: (templates ?? []).map((t) => ({ name: t.name, language: t.language, body: String(t.body_text ?? '').slice(0, 300) })),
+    })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}
+
+/** Make the links (or new ones: the old addresses stop working). */
+export async function POST() {
+  try {
+    const ctx = await requireRole('admin')
+    const { error } = await supabaseAdmin()
+      .from('lead_capture')
+      .upsert({ account_id: ctx.accountId, token: newShareToken(), enabled: true, updated_at: new Date().toISOString() }, { onConflict: 'account_id' })
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}
+
+const TEXT = { title: 120, intro: 400, thank_you: 300, reply_template: 120, reply_language: 20 } as const
+
+export async function PATCH(request: Request) {
+  try {
+    const ctx = await requireRole('admin')
+    const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
+    for (const k of ['enabled', 'ask_company', 'ask_country', 'quote_enabled', 'reply_enabled'] as const) if (typeof b?.[k] === 'boolean') patch[k] = b[k]
+    for (const [k, max] of Object.entries(TEXT)) if (typeof b?.[k] === 'string') patch[k] = (b[k] as string).trim().slice(0, max) || null
+    if (typeof b?.quote_currency === 'string' && /^[A-Z]{3}$/.test(b.quote_currency)) patch.quote_currency = b.quote_currency
+    if (patch.reply_enabled === true || typeof patch.reply_template === 'string') {
+      const db = supabaseAdmin()
+      const { data: cur } = await db.from('lead_capture').select('reply_template').eq('account_id', ctx.accountId).maybeSingle()
+      const name = (patch.reply_template as string | undefined) ?? (cur?.reply_template as string | null)
+      if (patch.reply_enabled === true && !name) return NextResponse.json({ error: 'Pick an approved WhatsApp template first.' }, { status: 400 })
+      if (name) {
+        const { data: t } = await db.from('message_templates').select('language').eq('account_id', ctx.accountId).eq('name', name).eq('status', 'Approved').maybeSingle()
+        if (!t) return NextResponse.json({ error: 'That template is not approved by WhatsApp yet.' }, { status: 400 })
+        if (!patch.reply_language) patch.reply_language = t.language ?? 'en'
+      }
+    }
+    const { data, error } = await supabaseAdmin().from('lead_capture').update(patch).eq('account_id', ctx.accountId).select('account_id').maybeSingle()
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!data) return NextResponse.json({ error: 'Make your links first.' }, { status: 404 })
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    return toErrorResponse(err)
+  }
+}

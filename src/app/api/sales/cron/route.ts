@@ -5,7 +5,7 @@ import { runFollowups } from '@/lib/leads/followups'
 import { syncOpenQuotations } from '@/lib/export/quotations'
 import { runStockAgent } from '@/lib/agents/stock'
 import { runBuyerAgents } from '@/lib/agents/buyers'
-import { runLeadFollowups } from '@/lib/leads/lead-ops'
+import { runLeadFollowups, syncLeadOffers } from '@/lib/leads/lead-ops'
 
 // Scheduled sales jobs (every ~30 min): detect paid payment links for
 // every account, then run the follow-up agent.
@@ -39,5 +39,9 @@ export async function GET(request: Request) {
     console.warn('[sales cron] lead follow-ups failed', e)
     return null
   })
-  return NextResponse.json({ paid, followups, stock, buyer_drafts, lead_followups })
+  const lead_quotes_paid = await syncLeadOffers(db).catch((e) => {
+    console.warn('[sales cron] lead quotes failed', e)
+    return null
+  })
+  return NextResponse.json({ paid, followups, stock, buyer_drafts, lead_followups, lead_quotes_paid })
 }

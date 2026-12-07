@@ -230,3 +230,69 @@ export async function isPaymentLinkPaid(
     return null
   }
 }
+
+// ---------------- Any business: a quote of plain line items ----------------
+
+export interface OfferLine {
+  name: string
+  qty: number
+  price: number
+}
+
+export interface OfferInput {
+  lines: OfferLine[]
+  shipping: number
+  discount: number
+  currency: string
+  business: string
+  note: string
+}
+
+export function offerTotal(o: Pick<OfferInput, 'lines' | 'shipping' | 'discount'>): number {
+  const goods = o.lines.reduce((a, l) => a + l.qty * l.price, 0)
+  return Math.max(0, Math.round((goods - o.discount + o.shipping) * 100) / 100)
+}
+
+export function buildOfferInvoice(o: OfferInput) {
+  const cur = o.currency
+  return {
+    detail: { currency_code: cur, note: o.note.slice(0, 4000) },
+    invoicer: { business_name: o.business.slice(0, 100) },
+    items: o.lines.map((l) => ({
+      name: l.name.slice(0, 200),
+      quantity: String(l.qty),
+      unit_amount: { currency_code: cur, value: money(l.price) },
+      unit_of_measure: 'QUANTITY',
+    })),
+    amount: {
+      breakdown: {
+        ...(o.discount > 0 ? { discount: { invoice_discount: { amount: { currency_code: cur, value: money(o.discount) } } } } : {}),
+        ...(o.shipping > 0 ? { shipping: { amount: { currency_code: cur, value: money(o.shipping) } } } : {}),
+      },
+    },
+  }
+}
+
+/** PayPal invoice link for a plain quote. Null (never throws) when PayPal isn't set up or fails. */
+export async function createOfferPaymentLink(o: OfferInput): Promise<{ result: PaymentLinkResult | null; error?: string }> {
+  if (!paypalConfigured()) return { result: null, error: 'PayPal is not connected' }
+  try {
+    const token = await paypalToken()
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' }
+    const created = await fetchJson(`${paypalBase()}/v2/invoicing/invoices`, { method: 'POST', headers, body: JSON.stringify(buildOfferInvoice(o)) })
+    const inv = created.data as { id?: string; href?: string } | null
+    const id = inv?.id ?? inv?.href?.split('/').pop()
+    if (created.status >= 300 || !id) throw new Error(`PayPal create invoice failed (${created.status})`)
+    const sent = await fetchJson(`${paypalBase()}/v2/invoicing/invoices/${id}/send`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ send_to_invoicer: true, send_to_recipient: false }),
+    })
+    const link = sent.data as { href?: string; rel?: string; links?: { href: string; rel: string }[] } | null
+    const url = (link?.rel === 'payer-view' ? link.href : undefined) ?? link?.links?.find((l) => l.rel === 'payer-view')?.href
+    if (sent.status >= 300 || !url) throw new Error(`PayPal send invoice failed (${sent.status})`)
+    return { result: { provider: 'paypal', url, reference: id } }
+  } catch (e) {
+    return { result: null, error: e instanceof Error ? e.message : String(e) }
+  }
+}

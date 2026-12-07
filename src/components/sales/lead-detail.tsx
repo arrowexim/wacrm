@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { LeadQuoteCard, type LeadRequest } from "./lead-quote-card";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
 type Status = "new" | "contacted" | "qualified" | "quoted" | "won" | "lost";
@@ -40,6 +41,9 @@ export interface LeadFull {
   followup_step: number;
   last_contacted_at: string | null;
   last_reply_at: string | null;
+  contact_id: string | null;
+  source_detail: string | null;
+  request: LeadRequest | null;
 }
 interface Activity { id: string; kind: string; body: string | null; created_at: string }
 interface Task { id: string; title: string; notes: string | null; due_at: string | null; done_at: string | null; priority: string; source: string }
@@ -157,7 +161,7 @@ export function LeadDetail({ id, backHref, chatHref }: { id: string; backHref: s
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{title}</h1>
             <p className="text-sm text-muted-foreground">
-              {[lead.company && lead.company !== title ? lead.company : null, lead.country, lead.source].filter(Boolean).join(" · ")}
+              {[lead.company && lead.company !== title ? lead.company : null, lead.country, lead.source_detail || lead.source].filter(Boolean).join(" · ")}
               {" · "}added {ago(lead.created_at)}
             </p>
           </div>
@@ -281,6 +285,17 @@ export function LeadDetail({ id, backHref, chatHref }: { id: string; backHref: s
           )}
         </div>
       </div>
+
+      <LeadQuoteCard
+        leadId={lead.id}
+        name={title}
+        phone={lead.phone}
+        email={lead.email}
+        contactId={lead.contact_id}
+        defaultCurrency={lead.currency || "USD"}
+        request={lead.request}
+        onChange={() => void load()}
+      />
 
       {/* Follow-up */}
       <div className={card}>

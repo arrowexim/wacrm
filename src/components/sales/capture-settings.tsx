@@ -1,0 +1,259 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, Code2, Copy, ExternalLink, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
+
+interface Cap {
+  enabled: boolean;
+  title: string | null;
+  intro: string | null;
+  thank_you: string | null;
+  ask_company: boolean;
+  ask_country: boolean;
+  quote_enabled: boolean;
+  quote_currency: string;
+  reply_enabled: boolean;
+  reply_template: string | null;
+  reply_language: string | null;
+}
+interface Data {
+  capture: Cap | null;
+  links: { form: string; quote: string } | null;
+  business: string | null;
+  templates: { name: string; language: string; body: string }[];
+}
+
+async function call(method: string, body?: unknown) {
+  const res = await fetch("/api/lead-capture", { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? "Failed");
+  return j;
+}
+
+/** Get leads: a public enquiry form and get-a-quote page for any website, and the instant first reply. */
+export function CaptureSettings() {
+  const [d, setD] = useState<Data | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setD(await call("GET"));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (ok) toast.success(ok);
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const patch = (p: Partial<Cap>, ok = "Saved") => run(() => call("PATCH", p), ok);
+
+  if (!d) return <Loader2 className="mx-auto mt-6 size-5 animate-spin text-muted-foreground" />;
+  const c = d.capture;
+
+  if (!c || !d.links) {
+    return (
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <h2 className="font-semibold">Get leads from your website and links</h2>
+        <p className="text-sm text-muted-foreground">
+          Sellora makes two pages for you: an <b>enquiry form</b> and a <b>get-a-quote page</b> where buyers pick products and see prices. Put them on
+          your website, Instagram bio, WhatsApp status or emails. Every message lands here as a lead, and you get an alert.
+        </p>
+        <button disabled={busy} onClick={() => run(() => call("POST"), "Your links are ready")} className="h-10 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50">
+          {busy ? "Making your links…" : "Make my links"}
+        </button>
+      </section>
+    );
+  }
+
+  const embed = `<iframe src="${d.links.form}" style="width:100%;max-width:560px;height:760px;border:0" title="Contact ${d.business ?? "us"}" loading="lazy"></iframe>`;
+  const embedQuote = `<iframe src="${d.links.quote}" style="width:100%;max-width:560px;height:900px;border:0" title="Get a quote" loading="lazy"></iframe>`;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold">Your lead pages</h2>
+          <label className="ml-auto flex items-center gap-2 text-sm">
+            <Switch checked={c.enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ enabled: v }, v ? "Pages are live" : "Pages are off")} />
+            {c.enabled ? "Live" : "Off"}
+          </label>
+        </div>
+        <LinkRow label="Enquiry form" url={d.links.form} />
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={c.quote_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ quote_enabled: v })} />
+          Get-a-quote page (buyers pick products and see prices)
+        </label>
+        {c.quote_enabled && <LinkRow label="Get-a-quote page" url={d.links.quote} />}
+        <p className="text-xs text-muted-foreground">
+          Share these links anywhere: Instagram bio, WhatsApp status, email signature, ads. Leads arrive here with the source &quot;Website form&quot; or
+          &quot;Get-a-quote page&quot;.
+        </p>
+      </section>
+
+      <details className="rounded-2xl border bg-card p-4">
+        <summary className="flex cursor-pointer items-center gap-2 font-semibold">
+          <Code2 className="size-4" /> Put it on your website
+        </summary>
+        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+          <li>Copy the code below.</li>
+          <li>
+            <b>Wix:</b> Add → Embed code → Embed HTML, paste, and size the box. <b>Shopify:</b> add a Custom Liquid section and paste. <b>WordPress:</b> add a
+            Custom HTML block and paste.
+          </li>
+          <li>Publish your site. You can also just link a button to the page address.</li>
+        </ol>
+        <CodeBox label="Enquiry form" code={embed} />
+        {c.quote_enabled && <CodeBox label="Get-a-quote page" code={embedQuote} />}
+      </details>
+
+      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <MessageCircle className="size-4 text-primary" />
+          <h2 className="font-semibold">Instant first reply on WhatsApp</h2>
+          <Switch className="ml-auto" checked={c.reply_enabled} disabled={busy || !d.templates.length} onCheckedChange={(v: boolean) => void patch({ reply_enabled: v }, v ? "Instant reply is on" : "Instant reply is off")} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          When someone sends the form or a quote request with a WhatsApp number, Sellora sends them your message within a minute. WhatsApp only allows an
+          approved template for a first message. If it has {"{{1}}"}, the buyer&apos;s first name goes there. When they reply, your AI agent takes over the
+          chat.
+        </p>
+        {d.templates.length ? (
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-medium">Template to send</span>
+            <select
+              value={c.reply_template ?? ""}
+              disabled={busy}
+              onChange={(e) => void patch({ reply_template: e.target.value })}
+              className="h-10 rounded-xl border bg-background px-3"
+            >
+              <option value="" disabled>
+                Choose an approved template
+              </option>
+              {d.templates.map((t) => (
+                <option key={`${t.name}|${t.language}`} value={t.name}>
+                  {t.name} ({t.language})
+                </option>
+              ))}
+            </select>
+            {c.reply_template && (
+              <span className="rounded-xl bg-muted p-2.5 text-xs text-muted-foreground">
+                {d.templates.find((t) => t.name === c.reply_template)?.body}
+              </span>
+            )}
+          </label>
+        ) : (
+          <p className="rounded-xl bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+            You have no approved WhatsApp template yet. Make one in Settings → Templates (for example: &quot;Hi {"{{1}}"}, thanks for contacting us! Here is our
+            price list… Reply here with any question.&quot;) and wait for WhatsApp to approve it.
+          </p>
+        )}
+      </section>
+
+      <details className="rounded-2xl border bg-card p-4">
+        <summary className="cursor-pointer font-semibold">Words on the pages</summary>
+        <div className="mt-3 flex flex-col gap-3 text-sm">
+          <TextSetting label="Form title" placeholder={`Contact ${d.business ?? "us"}`} value={c.title} onSave={(v) => void patch({ title: v })} />
+          <TextSetting label="Text under the title" placeholder="Tell us what you need. We usually reply within a few minutes on WhatsApp." value={c.intro} onSave={(v) => void patch({ intro: v })} multiline />
+          <TextSetting label="Thank-you message" placeholder="Thank you! We have your message and will reply shortly." value={c.thank_you} onSave={(v) => void patch({ thank_you: v })} />
+          <label className="flex items-center gap-2">
+            <Switch checked={c.ask_company} onCheckedChange={(v: boolean) => void patch({ ask_company: v })} /> Ask for company name
+          </label>
+          <label className="flex items-center gap-2">
+            <Switch checked={c.ask_country} onCheckedChange={(v: boolean) => void patch({ ask_country: v })} /> Ask for country
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="w-32 flex-none">Quote currency</span>
+            <select value={c.quote_currency} onChange={(e) => void patch({ quote_currency: e.target.value })} className="h-9 rounded-lg border bg-background px-2">
+              {["USD", "EUR", "GBP", "INR", "AED", "AUD", "CAD", "NGN", "ZAR"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy} onClick={() => run(() => call("POST"), "New links made. Update them on your website.")} className="flex h-9 items-center justify-center gap-1.5 self-start rounded-xl border px-3 text-xs font-semibold">
+            <RefreshCw className="size-3.5" /> Make new links (old ones stop working)
+          </button>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function LinkRow({ label, url }: { label: string; url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <div className="flex gap-2">
+        <input readOnly value={url} aria-label={label} onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 font-mono text-xs" />
+        <button
+          onClick={async () => {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          aria-label={`Copy ${label} link`}
+          className="flex size-10 flex-none items-center justify-center rounded-xl border"
+        >
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        </button>
+        <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${label}`} className="flex size-10 flex-none items-center justify-center rounded-xl border">
+          <ExternalLink className="size-4" />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+function CodeBox({ label, code }: { label: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-3 flex flex-col gap-1">
+      <div className="flex items-center">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <button
+          onClick={async () => {
+            await navigator.clipboard.writeText(code);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="ml-auto flex items-center gap-1 text-xs font-semibold text-primary"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy code"}
+        </button>
+      </div>
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xl bg-muted p-2.5 font-mono text-[11px]">{code}</pre>
+    </div>
+  );
+}
+
+function TextSetting({ label, placeholder, value, onSave, multiline }: { label: string; placeholder: string; value: string | null; onSave: (v: string) => void; multiline?: boolean }) {
+  const common = {
+    defaultValue: value ?? "",
+    placeholder,
+    onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if ((e.target.value.trim() || null) !== (value ?? null)) onSave(e.target.value);
+    },
+    className: "w-full rounded-xl border bg-background px-3 py-2",
+  };
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="font-medium">{label}</span>
+      {multiline ? <textarea rows={2} {...common} /> : <input {...common} />}
+    </label>
+  );
+}

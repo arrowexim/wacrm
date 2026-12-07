@@ -1,0 +1,61 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { fetchAllPages } from '@/lib/supabase/paged-query'
+import { isShareToken } from '@/lib/share'
+
+export interface PublicCapture {
+  account_id: string
+  enabled: boolean
+  title: string | null
+  intro: string | null
+  thank_you: string | null
+  ask_company: boolean
+  ask_country: boolean
+  quote_enabled: boolean
+  quote_currency: string
+  reply_enabled: boolean
+  reply_template: string | null
+  reply_language: string | null
+  business: string
+}
+
+/** The capture settings behind a public token, or null when off / unknown. */
+export async function captureByToken(db: SupabaseClient, token: string): Promise<PublicCapture | null> {
+  if (!isShareToken(token)) return null
+  const { data } = await db
+    .from('lead_capture')
+    .select('account_id, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language')
+    .eq('token', token)
+    .maybeSingle()
+  if (!data?.enabled) return null
+  const { data: acc } = await db.from('accounts').select('name').eq('id', data.account_id).maybeSingle()
+  return { ...(data as Omit<PublicCapture, 'business'>), business: (acc?.name as string | undefined) || 'Us' }
+}
+
+export interface CatalogueProduct {
+  id: string
+  name: string
+  image: string | null
+  options: { id: string; name: string; price: number | null }[]
+}
+
+/** Products a buyer can pick on the quote page: active, with at least one priced option. */
+export async function quoteCatalogue(db: SupabaseClient, accountId: string): Promise<CatalogueProduct[]> {
+  type P = { id: string; name: string; image_url: string | null; price: number | null; active: boolean; feed_hidden: boolean }
+  type V = { id: string; product_id: string; name: string; price: number | null; position: number | null }
+  const [products, variants] = await Promise.all([
+    fetchAllPages<P>((f, t) => db.from('products').select('id, name, image_url, price, active, feed_hidden').eq('account_id', accountId).eq('active', true).order('name').range(f, t)),
+    fetchAllPages<V>((f, t) => db.from('product_variants').select('id, product_id, name, price, position').eq('account_id', accountId).order('id').range(f, t)),
+  ])
+  const byProduct = new Map<string, V[]>()
+  for (const v of variants) byProduct.set(v.product_id, [...(byProduct.get(v.product_id) ?? []), v])
+  const out: CatalogueProduct[] = []
+  for (const p of products) {
+    if (p.feed_hidden) continue
+    const opts = (byProduct.get(p.id) ?? [])
+      .sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0))
+      .map((v) => ({ id: v.id, name: v.name, price: v.price != null ? Number(v.price) : p.price != null ? Number(p.price) : null }))
+      .filter((o) => o.price != null && o.price > 0)
+    if (opts.length) out.push({ id: p.id, name: p.name, image: p.image_url, options: opts })
+  }
+  return out
+}
