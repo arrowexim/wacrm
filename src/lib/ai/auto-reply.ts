@@ -58,6 +58,10 @@ interface DispatchArgs {
  * reacting to a customer message that just landed — so no separate
  * window check is needed.
  */
+/** Sent when the AI hands a chat to a person without an answer of its own. */
+export const HANDOFF_HOLDING_REPLY =
+  "Thank you for your message! We've received it and our team will get back to you shortly with all the details."
+
 export async function dispatchInboundToAiReply(
   args: DispatchArgs,
 ): Promise<void> {
@@ -207,6 +211,20 @@ export async function dispatchInboundToAiReply(
       // and (c) leave a short internal note so whoever picks it up has
       // context. Assigning fires the `on_conversation_assigned` trigger,
       // which notifies the agent.
+      // Never leave the buyer with silence: send what the model could
+      // answer, or a short holding line, before handing over.
+      try {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: text || HANDOFF_HOLDING_REPLY,
+          aiGenerated: true,
+        })
+      } catch (err) {
+        console.warn('[ai auto-reply] handoff reply failed (continuing):', err)
+      }
       const summary = buildHandoffSummary({
         messages,
         replyCount: conv.ai_reply_count ?? 0,
