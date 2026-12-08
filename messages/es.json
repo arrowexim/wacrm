@@ -57,7 +57,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "emailCampaigns": "Campañas de email"
   },
   "Header": {
     "dashboard": "Panel",
@@ -74,7 +75,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "emailCampaigns": "Campañas de email"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

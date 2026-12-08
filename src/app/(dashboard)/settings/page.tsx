@@ -21,6 +21,7 @@ import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
 import { MenuSettings } from '@/components/settings/menu-settings';
 import { EmailVerifySettings } from '@/components/settings/email-verify-settings';
+import { EmailSendingSettings } from '@/components/settings/email-sending-settings';
 import { AlertSettings } from '@/components/notifications/alert-settings';
 import {
   resolveSection,
@@ -86,6 +87,7 @@ function SettingsPageInner() {
     inbox: <InboxSettings />,
     deals: <DealsSettings />,
     members: <MembersTab />,
+    'email-sending': <EmailSendingSettings />,
     'email-verify': <EmailVerifySettings />,
     menu: <MenuSettings />,
     api: <ApiKeysSettings />,

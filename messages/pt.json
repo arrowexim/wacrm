@@ -57,7 +57,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "emailCampaigns": "Campanhas de e-mail"
   },
   "Header": {
     "dashboard": "Painel",
@@ -74,7 +75,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "emailCampaigns": "Campanhas de e-mail"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"

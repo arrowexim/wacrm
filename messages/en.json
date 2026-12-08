@@ -57,7 +57,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "emailCampaigns": "Email campaigns"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -74,7 +75,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "emailCampaigns": "Email campaigns"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
