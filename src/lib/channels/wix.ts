@@ -495,6 +495,10 @@ export interface WixContactRow {
   /** International number with +, or the raw number when Wix had no E.164 form. */
   phone: string | null
   company: string | null
+  /** ISO country Wix gave for the phone (or the contact's address); null if none. */
+  country?: string | null
+  /** The phone exactly as Wix stored it, before any country code was added. */
+  phoneRaw?: string | null
 }
 
 interface WixV4Contact {
@@ -505,6 +509,7 @@ interface WixV4Contact {
     company?: string
     emails?: { items?: { email?: string; primary?: boolean }[] }
     phones?: { items?: { phone?: string; e164Phone?: string; countryCode?: string; primary?: boolean }[] }
+    addresses?: { items?: { address?: { country?: string }; primary?: boolean }[] }
   }
 }
 
@@ -514,13 +519,20 @@ export function mapWixContact(c: WixV4Contact): WixContactRow {
   const emails = c.info?.emails?.items ?? []
   const email = (emails.find((e) => e.primary) ?? emails[0])?.email ?? c.primaryInfo?.email ?? null
   const name = [c.info?.name?.first, c.info?.name?.last].map((x) => x?.trim()).filter(Boolean).join(' ') || null
-  return {
+  const addrs = c.info?.addresses?.items ?? []
+  const addrCountry = (addrs.find((a) => a.primary) ?? addrs[0])?.address?.country?.trim() || null
+  const raw = ph?.phone?.trim() || c.primaryInfo?.phone?.trim() || null
+  const country = ph?.countryCode?.trim() || addrCountry
+  const row: WixContactRow = {
     id: c.id,
     name,
     email: email ? email.trim().toLowerCase() : null,
-    phone: ph?.e164Phone?.trim() || ph?.phone?.trim() || c.primaryInfo?.phone?.trim() || null,
+    phone: ph?.e164Phone?.trim() || raw,
     company: c.info?.company?.trim() || null,
   }
+  if (country) row.country = country.toUpperCase()
+  if (!ph?.e164Phone && raw) row.phoneRaw = raw
+  return row
 }
 
 /** One page (up to 1000) of the site's contacts, oldest first. */

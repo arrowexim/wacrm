@@ -16,6 +16,7 @@ import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils'
 import { withCountryCode } from './parse-contact-csv'
 import { resolveImportTagIds, assignImportedContactTags } from './resolve-import-tags'
 import { listContactsPageWix, type WixContactRow, type WixCreds } from '@/lib/channels/wix'
+import { dialCodeForCountry, toInternationalDigits } from './country-dial-codes'
 
 export interface WixImportPageResult {
   total: number
@@ -27,6 +28,20 @@ export interface WixImportPageResult {
   skipped: number
 }
 
+/**
+ * The contact's number in international digits. A number Wix stored without
+ * a country code gets the customer's own country (phone country, else
+ * address country); only when Wix has no country at all is the import's
+ * default code used.
+ */
+export function wixPhoneDigits(r: WixContactRow, dialCode: string): string | null {
+  if (!r.phone) return null
+  if (r.phone.trim().startsWith('+')) return parseInternationalPhone(r.phone)
+  const dial = dialCodeForCountry(r.country)
+  if (dial) return toInternationalDigits(r.phone, dial)
+  return parseInternationalPhone(withCountryCode(r.phone, dialCode))
+}
+
 /** Pure: clean one page of Wix contacts into rows to save (deduped within the page). */
 export function prepareWixContacts(rows: WixContactRow[], dialCode: string) {
   const seenPhone = new Set<string>()
@@ -34,7 +49,7 @@ export function prepareWixContacts(rows: WixContactRow[], dialCode: string) {
   const out: { phone: string; email: string | null; name: string | null; company: string | null }[] = []
   let skipped = 0
   for (const r of rows) {
-    const digits = r.phone ? parseInternationalPhone(withCountryCode(r.phone, dialCode)) : null
+    const digits = r.phone ? wixPhoneDigits(r, dialCode) : null
     const email = r.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email) ? r.email : null
     if (!digits && !email) {
       skipped++
