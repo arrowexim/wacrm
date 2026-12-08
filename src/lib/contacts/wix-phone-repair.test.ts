@@ -57,6 +57,11 @@ describe('repairTarget', () => {
     expect(repairTarget({ ...base, phone: '7135551234', phoneRaw: '7135551234' }, '91', '1')?.correct).toBe('17135551234')
   })
 
+  it('uses the +1 fallback only for North American-looking numbers', () => {
+    expect(repairTarget({ ...base, phone: '1919336901', phoneRaw: '1919336901' }, '91', '1')?.correct ?? null).toBeNull()
+    expect(repairTarget({ ...base, phone: '31616676375', phoneRaw: '31616676375' }, '91', '1')).toBeNull()
+  })
+
   it('leaves real Indian numbers and full international numbers alone', () => {
     expect(repairTarget({ ...base, phone: '9884111108', phoneRaw: '9884111108', country: 'IN' }, '91', null)).toBeNull()
     expect(repairTarget({ ...base, phone: '+17135551234' }, '91', null)).toBeNull()

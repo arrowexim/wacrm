@@ -52,9 +52,19 @@ export function repairTarget(
   const raw = r.phoneRaw
   if (!raw || raw.trim().startsWith('+')) return null
   const wrong = parseInternationalPhone(withCountryCode(raw, oldDial))
-  if (!wrong) return null
-  const dial = dialCodeForCountry(r.country) ?? fallbackDial
-  const correct = dial ? toInternationalDigits(raw, dial) : null
+  // Only numbers the old import actually prefixed with the default code.
+  if (!wrong || !wrong.startsWith(oldDial)) return null
+  const countryDial = dialCodeForCountry(r.country)
+  let correct: string | null = null
+  if (countryDial) correct = toInternationalDigits(raw, countryDial)
+  else if (fallbackDial) {
+    // No country in Wix: use the fallback only for a plain 10-digit
+    // national number. For +1 it must also look like a North American
+    // number (area code and exchange don't start with 0 or 1).
+    const d = raw.replace(/\D/g, '')
+    const nanp = /^[2-9]\d{2}[2-9]\d{6}$/.test(d)
+    if (d.length === 10 && (fallbackDial !== '1' || nanp)) correct = toInternationalDigits(raw, fallbackDial)
+  }
   if (correct === wrong) return null
   return { wrong, correct }
 }
