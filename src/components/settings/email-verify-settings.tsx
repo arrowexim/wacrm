@@ -103,6 +103,35 @@ export function EmailVerifySettings() {
     void load();
   }
 
+  async function runTest() {
+    setRunning(true);
+    setProgress({ done: 0, paid: 0 });
+    try {
+      const res = await fetch('/api/email-verify/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'unchecked', limit: 20 }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        toast.error(data?.error ?? 'Test failed.');
+        return;
+      }
+      setProgress({ done: data.processed, paid: data.paid_checks });
+      if (data.stopped) {
+        toast.error(data.message ?? 'Test stopped.');
+        return;
+      }
+      const c = data.counts;
+      toast.success(
+        `Tested ${data.processed}: ${c.valid} valid, ${c.invalid} invalid, ${c.catch_all} catch-all, ${c.risky} risky, ${c.unknown} unknown.`,
+      );
+    } finally {
+      setRunning(false);
+      void load();
+    }
+  }
+
   async function run(mode: Mode) {
     setRunning(true);
     cancelRef.current = false;
@@ -217,6 +246,9 @@ export function EmailVerifySettings() {
           </CardTitle>
           <CardDescription className="text-muted-foreground">
             {c.with_email.toLocaleString()} contacts have an email. Campaigns should go to Valid only.
+            {state.credits && c.unchecked > state.credits.credits
+              ? ` You have ${state.credits.credits.toLocaleString()} credits for ${c.unchecked.toLocaleString()} unchecked emails — a full run stops when credits run out (free checks don't use credits).`
+              : ''}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -231,6 +263,9 @@ export function EmailVerifySettings() {
 
           {canEditSettings && state.configured && (
             <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={runTest} disabled={running || c.unchecked === 0}>
+                Test on 20 contacts
+              </Button>
               <Button onClick={() => run('unchecked')} disabled={running || c.unchecked === 0}>
                 {running ? <Loader2 className="size-4 animate-spin" /> : null}
                 Verify {c.unchecked.toLocaleString()} unchecked

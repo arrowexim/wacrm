@@ -1991,7 +1991,10 @@
       "deals": "딜 & 통화",
       "inbox": "인박스",
       "members": "팀원",
-      "api": "API 키"
+      "api": "API 키",
+      "alerts": "알림",
+      "email-verify": "이메일 확인",
+      "menu": "메뉴"
     },
     "groups": {
       "account": "계정",

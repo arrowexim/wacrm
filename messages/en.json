@@ -1991,7 +1991,10 @@
       "deals": "Deals & currency",
       "inbox": "Inbox",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "alerts": "Alerts",
+      "email-verify": "Email verification",
+      "menu": "Menu"
     },
     "groups": {
       "account": "Account",

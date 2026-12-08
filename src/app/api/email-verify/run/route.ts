@@ -32,7 +32,12 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       mode?: string
       contact_ids?: unknown
+      limit?: unknown
     }
+    // Optional smaller batch, e.g. a 20-contact test run.
+    const reqLimit = Number(body.limit)
+    const batchSize =
+      Number.isFinite(reqLimit) && reqLimit >= 1 ? Math.min(BATCH, Math.floor(reqLimit)) : BATCH
     const mode = body.mode === 'stale' || body.mode === 'all' ? body.mode : 'unchecked'
     const ids = Array.isArray(body.contact_ids)
       ? body.contact_ids.filter((v): v is string => typeof v === 'string').slice(0, 500)
@@ -86,7 +91,7 @@ export async function POST(request: Request) {
 
     const { data: rows, error } = await scoped(contactsQuery('id, email'))
       .order('created_at', { ascending: true })
-      .limit(BATCH)
+      .limit(batchSize)
     if (error) {
       console.error('[email-verify/run] fetch error:', error)
       return NextResponse.json({ error: 'Could not load contacts.' }, { status: 500 })
