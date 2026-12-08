@@ -117,6 +117,11 @@ export interface Contact {
   wa_username?: string | null;
   name?: string;
   email?: string;
+  /** Result of the last email check (migration 088). NULL = never checked. */
+  email_status?: 'valid' | 'invalid' | 'catch_all' | 'risky' | 'unknown' | null;
+  email_check_reason?: string | null;
+  email_suggestion?: string | null;
+  email_verified_at?: string | null;
   company?: string;
   avatar_url?: string;
   created_at: string;

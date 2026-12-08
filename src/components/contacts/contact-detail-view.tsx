@@ -44,6 +44,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { EmailStatusBadge } from '@/components/contacts/email-status-badge';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -435,6 +436,11 @@ export function ContactDetailView({
                       <span className="flex items-center gap-1">
                         <Mail className="size-3" />
                         {contact.email}
+                        <EmailStatusBadge
+                          status={contact.email_status}
+                          reason={contact.email_check_reason}
+                          suggestion={contact.email_suggestion}
+                        />
                       </span>
                     )}
                     {contact.company && (

@@ -62,6 +62,7 @@ import {
   contactSearchPattern,
 } from '@/lib/contacts/search-filter';
 import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds';
+import { EmailStatusBadge } from '@/components/contacts/email-status-badge';
 
 const PAGE_SIZE = 25;
 
@@ -627,7 +628,18 @@ export default function ContactsPage() {
                     {contact.phone}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email || <span className="text-muted-foreground">-</span>}
+                    {contact.email ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate">{contact.email}</span>
+                        <EmailStatusBadge
+                          status={contact.email_status}
+                          reason={contact.email_check_reason}
+                          suggestion={contact.email_suggestion}
+                        />
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
                     {contact.company || <span className="text-muted-foreground">-</span>}
