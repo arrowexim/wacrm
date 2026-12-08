@@ -128,7 +128,8 @@ export async function resolveAudienceContacts(
   resolveCsv: (rows: CsvAudienceRow[]) => Promise<Contact[]>,
 ): Promise<Contact[]> {
   const excluded = await fetchExcludedIds(db, audience);
-  const keep = (contact: Contact) => !excluded.has(contact.id);
+  // Email-only contacts (e.g. imported from a website) can't get WhatsApp.
+  const keep = (contact: Contact) => !excluded.has(contact.id) && Boolean(contact.phone?.trim());
 
   if (audience.type === 'all') {
     return (await fetchAllContacts(db)).filter(keep);
@@ -142,7 +143,7 @@ export async function resolveAudienceContacts(
   if (!ids) return [];
   const wanted = [...ids].filter((id) => !excluded.has(id));
   if (wanted.length === 0) return [];
-  return fetchContactsByIds(db, wanted);
+  return (await fetchContactsByIds(db, wanted)).filter(keep);
 }
 
 export async function countAudience(

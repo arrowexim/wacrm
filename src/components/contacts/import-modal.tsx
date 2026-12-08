@@ -14,6 +14,7 @@ import {
   type ParsedContactRow,
 } from '@/lib/contacts/parse-contact-csv';
 import { fetchAllPages } from '@/lib/supabase/paged-query';
+import { WixContactsImport } from './wix-contacts-import';
 import {
   assignImportedContactTags,
   resolveImportTagIds,
@@ -456,6 +457,8 @@ export function ImportModal({
               }}
             />
           </DialogHeader>
+
+          {canEditSettings && <WixContactsImport onImported={onImported} />}
 
           <div
             role="button"

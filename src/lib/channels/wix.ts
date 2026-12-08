@@ -486,3 +486,53 @@ export function wixAdapter(creds: WixCreds, catalogVersion: string | null): Chan
     },
   }
 }
+
+/** A Wix site contact (Contacts v4), reduced to what the CRM keeps. */
+export interface WixContactRow {
+  id: string
+  name: string | null
+  email: string | null
+  /** International number with +, or the raw number when Wix had no E.164 form. */
+  phone: string | null
+  company: string | null
+}
+
+interface WixV4Contact {
+  id: string
+  primaryInfo?: { email?: string; phone?: string }
+  info?: {
+    name?: { first?: string; last?: string }
+    company?: string
+    emails?: { items?: { email?: string; primary?: boolean }[] }
+    phones?: { items?: { phone?: string; e164Phone?: string; countryCode?: string; primary?: boolean }[] }
+  }
+}
+
+export function mapWixContact(c: WixV4Contact): WixContactRow {
+  const phones = c.info?.phones?.items ?? []
+  const ph = phones.find((p) => p.primary) ?? phones[0]
+  const emails = c.info?.emails?.items ?? []
+  const email = (emails.find((e) => e.primary) ?? emails[0])?.email ?? c.primaryInfo?.email ?? null
+  const name = [c.info?.name?.first, c.info?.name?.last].map((x) => x?.trim()).filter(Boolean).join(' ') || null
+  return {
+    id: c.id,
+    name,
+    email: email ? email.trim().toLowerCase() : null,
+    phone: ph?.e164Phone?.trim() || ph?.phone?.trim() || c.primaryInfo?.phone?.trim() || null,
+    company: c.info?.company?.trim() || null,
+  }
+}
+
+/** One page (up to 1000) of the site's contacts, oldest first. */
+export async function listContactsPageWix(
+  creds: WixCreds,
+  offset: number,
+  limit = 1000,
+  f?: FetchLike,
+): Promise<{ contacts: WixContactRow[]; total: number; hasNext: boolean }> {
+  const q = `/contacts/v4/contacts?fieldsets=FULL&paging.limit=${limit}&paging.offset=${offset}&sort.fieldName=createdDate&sort.order=ASC`
+  const r = await wixCall<{ contacts?: WixV4Contact[]; pagingMetadata?: { total?: number; count?: number; hasNext?: boolean } }>(creds, 'GET', q, undefined, f)
+  const contacts = (r.contacts ?? []).map(mapWixContact)
+  const total = r.pagingMetadata?.total ?? offset + contacts.length
+  return { contacts, total, hasNext: r.pagingMetadata?.hasNext ?? offset + contacts.length < total }
+}
