@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseContactCsv, parseTagCell } from './parse-contact-csv';
+import { parseContactCsv, parseTagCell, withCountryCode } from './parse-contact-csv';
 
 describe('parseTagCell', () => {
   it('splits comma-separated tags and trims whitespace', () => {
@@ -89,3 +89,29 @@ describe('parseContactCsv', () => {
     });
   });
 });
+
+describe('parseContactCsv with Google Contacts exports', () => {
+  it('reads Phone 1 - Value, the name parts, email and labels', () => {
+    const csv = [
+      'First Name,Middle Name,Last Name,Organization Name,Notes,Labels,E-mail 1 - Value,Phone 1 - Label,Phone 1 - Value',
+      'Ama,,Mensah,Ama Hair,"line one\nline two, with comma",2022 ::: * myContacts ::: * starred,ama@x.com,Mobile,+233 20 123 4567 ::: +233 24 000 0000',
+      ',,,,,* myContacts,only@email.com,,',
+    ].join('\n')
+    const r = parseContactCsv(csv)
+    expect(r.hasPhoneColumn).toBe(true)
+    expect(r.rows).toHaveLength(2)
+    expect(r.rows[0]).toEqual({ phone: '+233 20 123 4567', name: 'Ama Mensah', email: 'ama@x.com', company: 'Ama Hair', tagNames: ['2022'] })
+    expect(r.rows[1].phone).toBe('')
+  })
+})
+
+describe('withCountryCode', () => {
+  it('fixes numbers saved without a plus', () => {
+    expect(withCountryCode('+1 718-807-1949', '91')).toBe('+1 718-807-1949')
+    expect(withCountryCode('17188071949', '91')).toBe('+17188071949')
+    expect(withCountryCode('98841 11108', '91')).toBe('+919884111108')
+    expect(withCountryCode('098841 11108', '91')).toBe('+919884111108')
+    expect(withCountryCode('0044 20 7946 0000', '91')).toBe('+442079460000')
+    expect(withCountryCode('123', '91')).toBe('123')
+  })
+})

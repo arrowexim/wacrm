@@ -10,8 +10,10 @@ import {
 } from '@/lib/contacts/dedupe';
 import {
   parseContactCsv,
+  withCountryCode,
   type ParsedContactRow,
 } from '@/lib/contacts/parse-contact-csv';
+import { fetchAllPages } from '@/lib/supabase/paged-query';
 import {
   assignImportedContactTags,
   resolveImportTagIds,
@@ -133,6 +135,7 @@ export function ImportModal({
 
   const [file, setFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<ParsedContactRow[]>([]);
+  const [dialCode, setDialCode] = useState('91');
   const [hasTagsColumn, setHasTagsColumn] = useState(false);
   const [hasCompanyColumn, setHasCompanyColumn] = useState(false);
   const [tagColorByKey, setTagColorByKey] = useState<Map<string, string>>(
@@ -234,15 +237,21 @@ export function ImportModal({
         unique,
         duplicates: inFileDupes,
         invalid: invalidPhone,
-      } = dedupeByPhone(parsedRows);
+      } = dedupeByPhone(
+        parsedRows.map((row) => ({ ...row, phone: withCountryCode(row.phone, dialCode) }))
+      );
       skipped += inFileDupes;
 
       // 2) Skip numbers already in this account. One read of the
       //    generated `phone_normalized` column (migration 022) → Set.
-      const { data: existingRows } = await supabase
-        .from('contacts')
-        .select('phone_normalized')
-        .eq('account_id', accountId);
+      const existingRows = await fetchAllPages<{ phone_normalized: string | null }>((f, to) =>
+        supabase
+          .from('contacts')
+          .select('id, phone_normalized')
+          .eq('account_id', accountId)
+          .order('id')
+          .range(f, to)
+      );
       const existing = new Set(
         (existingRows ?? [])
           .map(
@@ -477,6 +486,20 @@ export function ImportModal({
                 <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {t('rowsReady', { count: parsedRows.length })}
                 </span>
+                <label
+                  className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  Numbers without + get country code +
+                  <input
+                    value={dialCode}
+                    onChange={(e) => setDialCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    inputMode="numeric"
+                    aria-label="Country code for numbers without +"
+                    className="h-6 w-12 rounded-md border bg-background px-1.5 text-foreground"
+                  />
+                </label>
               </>
             ) : (
               <>
