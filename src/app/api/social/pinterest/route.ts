@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { createPinterestBoard, pinterestBoards, pinterestRedirectUri } from '@/lib/social/pinterest'
+import { sharedApp } from '@/lib/social/platform-apps'
 
 /** Pinterest status, and its boards when connected. Never returns the secret or token. */
 export async function GET() {
@@ -35,6 +36,7 @@ export async function GET() {
       last_error: data?.last_error ?? boardsError,
       boards,
       redirect_uri: pinterestRedirectUri(),
+      shared_app: !!sharedApp('pinterest'),
     })
   } catch (err) {
     return toErrorResponse(err)

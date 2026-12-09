@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { linkedinRedirectUri } from '@/lib/social/linkedin'
+import { sharedApp } from '@/lib/social/platform-apps'
 
 /** LinkedIn connection status. Never returns the secret or token. */
 export async function GET() {
@@ -26,6 +27,7 @@ export async function GET() {
       token_expires_at: data?.token_expires_at ?? null,
       last_error: data?.last_error ?? null,
       redirect_uri: linkedinRedirectUri(),
+      shared_app: !!sharedApp('linkedin'),
     })
   } catch (err) {
     return toErrorResponse(err)

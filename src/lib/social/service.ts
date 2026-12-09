@@ -14,9 +14,11 @@ import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type 
 import { publishThreads, refreshToken, resumeThreads } from './threads'
 import { publishLinkedin, refreshLinkedinToken } from './linkedin'
 import { publishPinterest, refreshPinterestToken } from './pinterest'
+import { googleAccessToken, publishGoogle } from './google-business'
+import { appFor } from './platform-apps'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest', 'google'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -177,6 +179,25 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
         : !pin.board_id
           ? { error: 'Pick a Pinterest board in Social → Settings' }
           : await publishPinterest(decrypt(pin.token_encrypted as string), pin.board_id as string, post.caption, post.media, pin.default_link as string | null)
+  }
+  if (post.networks.includes('google') && !results.google?.id) {
+    const { data: g } = await db
+      .from('social_google')
+      .select('client_id, client_secret_encrypted, refresh_encrypted, gbp_account, location_name, default_link, status')
+      .eq('account_id', post.account_id)
+      .maybeSingle()
+    if (!g?.refresh_encrypted || g.status !== 'connected') results.google = { error: 'Connect Google Business first (Social → Settings)' }
+    else if (!g.location_name || !g.gbp_account) results.google = { error: 'Pick your Google Business location in Social → Settings' }
+    else {
+      try {
+        const app = appFor('google', g.client_id as string | null, g.client_secret_encrypted as string | null)
+        if (!app) throw new Error('No Google app set up — reconnect in Settings')
+        const token = await googleAccessToken(app.id, app.secret, decrypt(g.refresh_encrypted as string))
+        results.google = await publishGoogle(token, g.gbp_account as string, g.location_name as string, post.caption, post.media, g.default_link as string | null)
+      } catch (err) {
+        results.google = { error: err instanceof Error ? err.message : 'Google sign-in failed — reconnect in Settings' }
+      }
+    }
   }
   const status = overallStatus(post.networks, results)
   const patch = {
@@ -443,8 +464,9 @@ export async function refreshLinkedinTokens(db: Db, now = new Date()): Promise<n
   for (const row of data ?? []) {
     const expired = !!row.token_expires_at && new Date(row.token_expires_at as string) <= now
     try {
-      if (!row.refresh_encrypted || !row.client_secret_encrypted) throw new Error('LinkedIn sign-in ends soon')
-      const t = await refreshLinkedinToken(row.client_id as string, decrypt(row.client_secret_encrypted as string), decrypt(row.refresh_encrypted as string))
+      const app = appFor('linkedin', row.client_id as string | null, row.client_secret_encrypted as string | null)
+      if (!row.refresh_encrypted || !app) throw new Error('LinkedIn sign-in ends soon')
+      const t = await refreshLinkedinToken(app.id, app.secret, decrypt(row.refresh_encrypted as string))
       await db
         .from('social_linkedin')
         .update({ token_encrypted: encrypt(t.token), ...(t.refresh ? { refresh_encrypted: encrypt(t.refresh) } : {}), token_expires_at: t.expiresAt, last_error: null, updated_at: now.toISOString() })
@@ -480,8 +502,9 @@ export async function refreshPinterestTokens(db: Db, now = new Date()): Promise<
   for (const row of data ?? []) {
     const expired = !!row.token_expires_at && new Date(row.token_expires_at as string) <= now
     try {
-      if (!row.refresh_encrypted || !row.app_secret_encrypted) throw new Error('Pinterest sign-in ends soon')
-      const t = await refreshPinterestToken(row.app_id as string, decrypt(row.app_secret_encrypted as string), decrypt(row.refresh_encrypted as string))
+      const app = appFor('pinterest', row.app_id as string | null, row.app_secret_encrypted as string | null)
+      if (!row.refresh_encrypted || !app) throw new Error('Pinterest sign-in ends soon')
+      const t = await refreshPinterestToken(app.id, app.secret, decrypt(row.refresh_encrypted as string))
       await db
         .from('social_pinterest')
         .update({

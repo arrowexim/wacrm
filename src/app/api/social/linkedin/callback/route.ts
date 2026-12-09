@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeLinkedinCode, linkedinMember, linkedinOrganizations, readLinkedinState } from '@/lib/social/linkedin'
 import { siteUrl } from '@/lib/social/threads'
+import { appFor } from '@/lib/social/platform-apps'
 
 /** LinkedIn sends the admin back here with ?code&state. */
 export async function GET(request: Request) {
@@ -21,8 +22,9 @@ export async function GET(request: Request) {
 
     const db = supabaseAdmin()
     const { data } = await db.from('social_linkedin').select('client_id, client_secret_encrypted, post_as').eq('account_id', st.accountId).maybeSingle()
-    if (!data?.client_id || !data.client_secret_encrypted) return back(false, 'Save the LinkedIn Client ID and secret first')
-    const t = await exchangeLinkedinCode(data.client_id as string, decrypt(data.client_secret_encrypted as string), code)
+    const app = appFor('linkedin', data?.client_id as string | null, data?.client_secret_encrypted as string | null)
+    if (!app) return back(false, 'Save the LinkedIn Client ID and secret first')
+    const t = await exchangeLinkedinCode(app.id, app.secret, code)
     const member = await linkedinMember(t.token)
     let org: { urn: string; name: string } | null = null
     if (/rw_organization_admin/.test(t.scopes)) {
@@ -34,11 +36,12 @@ export async function GET(request: Request) {
     }
     const { error } = await db
       .from('social_linkedin')
-      .update({
+      .upsert({
         member_urn: member.urn,
         member_name: member.name,
         org_urn: org?.urn ?? null,
         org_name: org?.name ?? null,
+        account_id: st.accountId,
         post_as: org ? 'organization' : 'member',
         scopes: t.scopes,
         token_encrypted: encrypt(t.token),
@@ -48,8 +51,7 @@ export async function GET(request: Request) {
         last_error: null,
         connected_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      })
-      .eq('account_id', st.accountId)
+      }, { onConflict: 'account_id' })
     if (error) throw error
     return back(true)
   } catch (err) {

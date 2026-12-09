@@ -119,3 +119,18 @@ describe('Pinterest', async () => {
     expect(r).toEqual({ id: '99', url: 'https://www.pinterest.com/pin/99/' })
   })
 })
+
+describe('Google Business and shared apps', async () => {
+  const { googlePostText } = await import('./google-business')
+  const { sharedApp, appFor } = await import('./platform-apps')
+  it('drops phone numbers and hashtags from Google posts', () => {
+    expect(googlePostText('Call +91 98841 11108 today #hair #wholesale\nhttps://a.com')).toBe('Call today\nhttps://a.com')
+  })
+  it('uses the shared app unless the business saved its own', () => {
+    delete process.env.LINKEDIN_CLIENT_ID
+    expect(sharedApp('linkedin')).toBeNull()
+    process.env.LINKEDIN_CLIENT_ID = 'abc'
+    process.env.LINKEDIN_CLIENT_SECRET = 'sec'
+    expect(appFor('linkedin', null, null)).toEqual({ id: 'abc', secret: 'sec', shared: true })
+  })
+})

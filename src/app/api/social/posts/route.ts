@@ -29,7 +29,9 @@ export async function GET(request: Request) {
     const linkedin = li?.status === 'connected' ? { name: ((li.post_as === 'organization' && li.org_name) || li.member_name) as string | null } : null
     const { data: pi } = await supabaseAdmin().from('social_pinterest').select('username, board_name, status').eq('account_id', accountId).maybeSingle()
     const pinterest = pi?.status === 'connected' ? { username: (pi.username as string | null) ?? null, board: (pi.board_name as string | null) ?? null } : null
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest })
+    const { data: gb } = await supabaseAdmin().from('social_google').select('location_title, status').eq('account_id', accountId).maybeSingle()
+    const google = gb?.status === 'connected' ? { location: (gb.location_title as string | null) ?? null } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest, google })
   } catch (err) {
     return toErrorResponse(err)
   }

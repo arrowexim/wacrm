@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { exchangePinterestCode, pinterestBoards, pinterestUser, readPinterestState } from '@/lib/social/pinterest'
 import { siteUrl } from '@/lib/social/threads'
+import { appFor } from '@/lib/social/platform-apps'
 
 export async function GET(request: Request) {
   const back = (ok: boolean, reason?: string) =>
@@ -20,11 +21,12 @@ export async function GET(request: Request) {
 
     const db = supabaseAdmin()
     const { data } = await db.from('social_pinterest').select('app_id, app_secret_encrypted, board_id').eq('account_id', accountId).maybeSingle()
-    if (!data?.app_id || !data.app_secret_encrypted) return back(false, 'Save the Pinterest App ID and secret key first')
-    const t = await exchangePinterestCode(data.app_id as string, decrypt(data.app_secret_encrypted as string), code)
+    const app = appFor('pinterest', data?.app_id as string | null, data?.app_secret_encrypted as string | null)
+    if (!app) return back(false, 'Save the Pinterest App ID and secret key first')
+    const t = await exchangePinterestCode(app.id, app.secret, code)
     const user = await pinterestUser(t.token)
     let board: { id: string; name: string } | null = null
-    if (!data.board_id) {
+    if (!data?.board_id) {
       try {
         board = (await pinterestBoards(t.token))[0] ?? null
       } catch {
@@ -33,7 +35,8 @@ export async function GET(request: Request) {
     }
     const { error } = await db
       .from('social_pinterest')
-      .update({
+      .upsert({
+        account_id: accountId,
         username: user.username,
         ...(board ? { board_id: board.id, board_name: board.name } : {}),
         token_encrypted: encrypt(t.token),
@@ -44,8 +47,7 @@ export async function GET(request: Request) {
         last_error: null,
         connected_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      })
-      .eq('account_id', accountId)
+      }, { onConflict: 'account_id' })
     if (error) throw error
     return back(true)
   } catch (err) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Image as ImageIcon, Link2, Loader2, Megaphone, PenLine, Send,
   Settings2, Sparkles, Trash2, Upload, Video, X, XCircle,
@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest";
+type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google";
+interface GoogleInfo { location: string | null }
 interface PinterestInfo { username: string | null; board: string | null }
 interface LinkedinInfo { name: string | null }
 interface ThreadsInfo { username: string | null }
@@ -27,11 +28,12 @@ interface Page { id: string; page_name: string | null; instagram_username: strin
 const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
+  google: { label: "Google Business", dot: "bg-gradient-to-tr from-[#4285F4] via-[#34A853] to-[#FBBC05]", chip: "bg-[#4285F4]/10 text-[#1A73E8]" },
   pinterest: { label: "Pinterest", dot: "bg-[#E60023]", chip: "bg-[#E60023]/10 text-[#E60023]" },
   linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
-const SOON = [ "Google Business", "TikTok", "YouTube"];
+const SOON = ["TikTok", "YouTube"];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -54,7 +56,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, linkedin, pinterest, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, pinterest, google, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -88,12 +90,14 @@ function Composer({ pages, threads, linkedin, pinterest, onDone, editing, clear 
     if (networks.includes("threads") && media.length > 20) out.push("Threads allows 20 photos or videos at most");
     if (networks.includes("threads") && !threads) out.push("Connect Threads in Settings first");
     if (networks.includes("linkedin") && !linkedin) out.push("Connect LinkedIn in Settings first");
+    if (networks.includes("google") && !google) out.push("Connect Google Business in Settings first");
+    if (networks.includes("google") && google && !google.location) out.push("Pick your Google Business location in Settings");
     if (networks.includes("pinterest") && !pinterest) out.push("Connect Pinterest in Settings first");
     if (networks.includes("pinterest") && pinterest && !pinterest.board) out.push("Pick a Pinterest board in Settings");
     if (networks.includes("pinterest") && !media.some((m) => m.type === "image")) out.push("Pinterest needs a photo");
     if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
     return out;
-  }, [networks, media, caption, threads, linkedin, pinterest]);
+  }, [networks, media, caption, threads, linkedin, pinterest, google]);
 
   const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
     if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
@@ -177,6 +181,7 @@ function Composer({ pages, threads, linkedin, pinterest, onDone, editing, clear 
                   className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-primary bg-primary/5 font-medium" : "opacity-60 hover:opacity-100"}`}>
                   <span className={`size-2.5 rounded-full ${NET[n].dot}`} />{NET[n].label}
                   {n === "instagram" && ig && <span className="text-xs text-muted-foreground">@{ig}</span>}
+                  {n === "google" && (google?.location ? <span className="text-xs text-muted-foreground">{google.location}</span> : !google && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "pinterest" && (pinterest?.board ? <span className="text-xs text-muted-foreground">{pinterest.board}</span> : !pinterest && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "linkedin" && (linkedin?.name ? <span className="text-xs text-muted-foreground">{linkedin.name}</span> : !linkedin && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "threads" && (threads?.username ? <span className="text-xs text-muted-foreground">@{threads.username}</span> : !threads && <span className="text-xs text-amber-600">connect</span>)}
@@ -483,9 +488,20 @@ function PostCard({ p, onChanged, onEdit }: { p: Post; onChanged: () => void; on
   );
 }
 
+/** With a shared app on the server, the developer-app steps are optional and folded away. */
+function OwnApp({ shared, children }: { shared: boolean; children: ReactNode }) {
+  if (!shared) return <>{children}</>;
+  return (
+    <details className="rounded-xl border border-dashed p-3 text-sm">
+      <summary className="cursor-pointer text-xs text-muted-foreground">Use your own developer app instead (optional)</summary>
+      <div className="mt-3 flex flex-col gap-3">{children}</div>
+    </details>
+  );
+}
+
 /* ---------------------------------------------------------------- threads */
 
-interface ThreadsStatus {
+interface ThreadsStatus { shared_app?: boolean;
   app_id: string; has_secret: boolean; username: string | null; status: "not_connected" | "connected" | "error";
   token_expires_at: string | null; last_error: string | null; redirect_uri: string; meta_callback_url: string;
 }
@@ -523,7 +539,8 @@ function ThreadsCard() {
     try { await api("/api/social/threads", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
   if (!st) return null;
-  const ready = !!st.app_id && st.has_secret;
+  const own = !!st.app_id && st.has_secret;
+  const ready = own || !!st.shared_app;
   return (
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div className="flex items-center gap-2">
@@ -548,7 +565,11 @@ function ThreadsCard() {
       ) : (
         <>
           {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
-          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+          {st.shared_app && !own && (
+            <a href="/api/social/threads/connect" className="self-start rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 px-4 py-2 text-sm font-medium">Connect Threads</a>
+          )}
+          <OwnApp shared={!!st.shared_app && !own}>
+                    <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
             <li>In your Meta app open <b>Use cases → Access the Threads API → Settings</b>. Add the three links below (Redirect callback, Uninstall callback, Delete callback) and save.</li>
             <li>Under <b>App roles → Roles</b>, add your Threads account as a <b>Threads Tester</b>, then accept it in the Threads app: Settings → Account → Website permissions → Invites.</li>
             <li>Copy the <b>Threads app ID</b> and <b>Threads app secret</b> from App settings → Basic and paste them here.</li>
@@ -576,6 +597,7 @@ function ThreadsCard() {
               Connect Threads
             </a>
           </div>
+          </OwnApp>
         </>
       )}
     </section>
@@ -584,7 +606,7 @@ function ThreadsCard() {
 
 /* ---------------------------------------------------------------- linkedin */
 
-interface LinkedinStatus {
+interface LinkedinStatus { shared_app?: boolean;
   client_id: string; has_secret: boolean; member_name: string | null; org_urn: string | null; org_name: string | null;
   post_as: "member" | "organization"; can_post_as_org: boolean; status: "not_connected" | "connected" | "error";
   token_expires_at: string | null; last_error: string | null; redirect_uri: string;
@@ -609,7 +631,8 @@ function LinkedinCard() {
     try { await api("/api/social/linkedin", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
   if (!st) return null;
-  const ready = !!st.client_id && st.has_secret;
+  const own = !!st.client_id && st.has_secret;
+  const ready = own || !!st.shared_app;
   const who = st.post_as === "organization" && st.org_name ? st.org_name : st.member_name;
   return (
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
@@ -646,6 +669,10 @@ function LinkedinCard() {
         </>
       ) : (
         <>
+          {st.shared_app && !own && (
+            <a href="/api/social/linkedin/connect" className="self-start rounded-xl bg-[#0A66C2] text-white px-4 py-2 text-sm font-medium">Connect LinkedIn</a>
+          )}
+          <OwnApp shared={!!st.shared_app && !own}>
           <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
             <li>At <b>linkedin.com/developers/apps</b> click <b>Create app</b>: name it, link your company Page, add a logo, accept the terms. Then on the Page, verify the app (Settings → Verify).</li>
             <li>In the app’s <b>Products</b> tab request <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b> (instant). For company Page posts also request <b>Community Management API</b>.</li>
@@ -669,6 +696,7 @@ function LinkedinCard() {
             <a href={ready ? "/api/social/linkedin/connect?org=1" : undefined} aria-disabled={!ready}
               className={`rounded-xl border px-3 py-1.5 text-sm ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect as company Page</a>
           </div>
+          </OwnApp>
         </>
       )}
     </section>
@@ -677,7 +705,7 @@ function LinkedinCard() {
 
 /* ---------------------------------------------------------------- pinterest */
 
-interface PinterestStatus {
+interface PinterestStatus { shared_app?: boolean;
   app_id: string; has_secret: boolean; username: string | null; board_id: string | null; board_name: string | null; default_link: string;
   status: "not_connected" | "connected" | "error"; token_expires_at: string | null; last_error: string | null;
   boards: { id: string; name: string }[]; redirect_uri: string;
@@ -703,7 +731,8 @@ function PinterestCard() {
     try { await api("/api/social/pinterest", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
   };
   if (!st) return null;
-  const ready = !!st.app_id && st.has_secret;
+  const own = !!st.app_id && st.has_secret;
+  const ready = own || !!st.shared_app;
   return (
     <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div className="flex items-center gap-2">
@@ -742,6 +771,10 @@ function PinterestCard() {
         </>
       ) : (
         <>
+          {st.shared_app && !own && (
+            <a href="/api/social/pinterest/connect" className="self-start rounded-xl bg-[#E60023] text-white px-4 py-2 text-sm font-medium">Connect Pinterest</a>
+          )}
+          <OwnApp shared={!!st.shared_app && !own}>
           <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
             <li>Use a <b>Pinterest business account</b> (free: Settings → Account management → Convert to business).</li>
             <li>At <b>developers.pinterest.com/apps</b> click <b>Connect app</b>, fill in the form and wait for approval (usually a day). New apps start with Trial access; ask for <b>Standard access</b> so Pins are public.</li>
@@ -763,6 +796,100 @@ function PinterestCard() {
             <a href={ready ? "/api/social/pinterest/connect" : undefined} aria-disabled={!ready}
               className={`rounded-xl bg-[#E60023] px-3 py-1.5 text-sm font-medium text-white ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect Pinterest</a>
           </div>
+          </OwnApp>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- google business */
+
+interface GoogleStatus { shared_app?: boolean;
+  client_id: string; has_secret: boolean; email: string | null; location_name: string | null; location_title: string | null; default_link: string;
+  status: "not_connected" | "connected" | "error"; last_error: string | null; locations: { name: string; title: string }[]; redirect_uri: string;
+}
+
+function GoogleCard() {
+  const [st, setSt] = useState<GoogleStatus | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<GoogleStatus>("/api/social/google"); setSt(j); setClientId(j.client_id); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = async (body: Record<string, unknown>, ok = "Saved") => {
+    setBusy(true);
+    try { await api("/api/social/google", { method: "PATCH", body: JSON.stringify(body) }); setSecret(""); toast.success(ok); await load(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect Google Business? Scheduled Google posts will fail until you connect again.")) return;
+    try { await api("/api/social/google", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  const own = !!st.client_id && st.has_secret;
+  const ready = own || !!st.shared_app;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-full bg-white text-base font-bold text-[#4285F4] ring-1 ring-border">G</span>
+        <h2 className="font-semibold">Google Business Profile</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected{st.location_title ? ` · ${st.location_title}` : ""}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+      {st.status === "connected" ? (
+        <>
+          <label className="text-sm">Business location posts go to
+            <select value={st.location_name ?? ""} disabled={busy || !st.locations.length} onChange={(e) => void patch({ location_name: e.target.value }, "Location saved")}
+              className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm">
+              <option value="" disabled>{st.locations.length ? "Pick a location" : "No locations yet (API access pending?)"}</option>
+              {st.locations.map((l) => <option key={l.name} value={l.name}>{l.title}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">“Learn more” link (when the caption has none)
+            <input defaultValue={st.default_link} placeholder="https://arrowexim.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
+              className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+          </label>
+          <p className="text-xs text-muted-foreground">Posts show in Google Search and Maps under “Updates”. One photo per post; phone numbers and hashtags are taken out (Google rejects them).{st.email ? ` Signed in as ${st.email}.` : ""}</p>
+          <div className="flex gap-2">
+            <a href="/api/social/google/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {st.shared_app && !own && (
+            <a href="/api/social/google/connect" className="self-start rounded-xl bg-[#1A73E8] text-white px-4 py-2 text-sm font-medium">Connect Google</a>
+          )}
+          <OwnApp shared={!!st.shared_app && !own}>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+            <li>At <b>console.cloud.google.com</b> make a project, then enable <b>My Business Account Management API</b>, <b>My Business Business Information API</b> and <b>Google My Business API</b>.</li>
+            <li>Ask Google for <b>Business Profile API access</b> (search “GBP API access request form”; approval takes a few days).</li>
+            <li>OAuth consent screen: External, add the scope <i>business.manage</i>, publish it (In production). Then Credentials → OAuth client ID → <b>Web application</b> with this redirect URI.</li>
+            <li>Paste the Client ID and secret here, Save, then Connect Google.</li>
+          </ol>
+          <CopyRow label="Authorized redirect URI" value={st.redirect_uri} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">Client ID
+              <input value={clientId} onChange={(e) => setClientId(e.target.value)} autoComplete="off" placeholder="….apps.googleusercontent.com" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+            <label className="text-sm">Client secret
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void patch({ client_id: clientId, ...(secret.trim() ? { client_secret: secret } : {}) })} disabled={busy || !clientId.trim()}
+              className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}</button>
+            <a href={ready ? "/api/social/google/connect" : undefined} aria-disabled={!ready}
+              className={`rounded-xl bg-[#1A73E8] px-3 py-1.5 text-sm font-medium text-white ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect Google</a>
+          </div>
+          </OwnApp>
         </>
       )}
     </section>
@@ -794,10 +921,11 @@ function SettingsTab() {
         <ThreadsCard />
         <LinkedinCard />
         <PinterestCard />
+        <GoogleCard />
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
+            TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
         </section>
@@ -870,25 +998,30 @@ export function SocialApp() {
     const th = q.get("threads");
     const li = q.get("linkedin");
     const pi = q.get("pinterest");
-    if (q.get("tab") === "settings" || th || li || pi) setTab("settings");
+    const go = q.get("google");
+    if (q.get("tab") === "settings" || th || li || pi || go) setTab("settings");
+    if (go === "connected") toast.success("Google Business connected 🎉");
+    if (go === "error") toast.error(q.get("reason") ?? "Could not connect Google Business");
     if (pi === "connected") toast.success("Pinterest connected 🎉");
     if (pi === "error") toast.error(q.get("reason") ?? "Could not connect Pinterest");
     if (th === "connected") toast.success("Threads connected 🎉");
     if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
     if (li === "connected") toast.success("LinkedIn connected 🎉");
     if (li === "error") toast.error(q.get("reason") ?? "Could not connect LinkedIn");
-    if (th || li || pi || q.get("tab")) window.history.replaceState(null, "", "/social");
+    if (th || li || pi || go || q.get("tab")) window.history.replaceState(null, "", "/social");
   }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [threads, setThreads] = useState<ThreadsInfo | null>(null);
   const [linkedin, setLinkedin] = useState<LinkedinInfo | null>(null);
   const [pinterest, setPinterest] = useState<PinterestInfo | null>(null);
+  const [google, setGoogle] = useState<GoogleInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null }>("/api/social/posts");
+      setGoogle(j.google);
       setThreads(j.threads);
       setLinkedin(j.linkedin);
       setPinterest(j.pinterest);
@@ -950,7 +1083,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">

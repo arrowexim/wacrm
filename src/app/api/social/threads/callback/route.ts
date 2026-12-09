@@ -4,6 +4,7 @@ import { hasMinRole } from '@/lib/auth/roles'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { exchangeCode, readState, siteUrl } from '@/lib/social/threads'
+import { appFor } from '@/lib/social/platform-apps'
 
 /** Threads sends the admin back here with ?code&state after approval. */
 export async function GET(request: Request) {
@@ -20,11 +21,13 @@ export async function GET(request: Request) {
 
     const db = supabaseAdmin()
     const { data } = await db.from('social_threads').select('app_id, app_secret_encrypted').eq('account_id', accountId).maybeSingle()
-    if (!data?.app_id || !data.app_secret_encrypted) return back(false, 'Save the Threads App ID and secret first')
-    const t = await exchangeCode(data.app_id as string, decrypt(data.app_secret_encrypted as string), code)
+    const app = appFor('threads', data?.app_id as string | null, data?.app_secret_encrypted as string | null)
+    if (!app) return back(false, 'Save the Threads App ID and secret first')
+    const t = await exchangeCode(app.id, app.secret, code)
     const { error } = await db
       .from('social_threads')
-      .update({
+      .upsert({
+        account_id: accountId,
         threads_user_id: t.userId,
         username: t.username,
         token_encrypted: encrypt(t.token),
@@ -33,8 +36,7 @@ export async function GET(request: Request) {
         last_error: null,
         connected_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      })
-      .eq('account_id', accountId)
+      }, { onConflict: 'account_id' })
     if (error) throw error
     return back(true)
   } catch (err) {

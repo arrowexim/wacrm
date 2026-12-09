@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { threadsMetaCallbackUrl, threadsRedirectUri } from '@/lib/social/threads'
+import { sharedApp } from '@/lib/social/platform-apps'
 
 /** Threads connection status. Never returns the secret or token. */
 export async function GET() {
@@ -23,6 +24,7 @@ export async function GET() {
       last_error: data?.last_error ?? null,
       redirect_uri: threadsRedirectUri(),
       meta_callback_url: threadsMetaCallbackUrl(),
+      shared_app: !!sharedApp('threads'),
     })
   } catch (err) {
     return toErrorResponse(err)
