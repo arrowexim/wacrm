@@ -171,10 +171,11 @@ describe('TikTok', async () => {
       .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array(10).buffer } as Response)
       .mockResolvedValueOnce(ok({ data: { publish_id: 'v_1', upload_url: 'https://up/x' }, error: { code: 'ok' } }))
       .mockResolvedValueOnce({ ok: true, status: 201 } as Response)
-    const r = await t.publishTiktok('tok', 'Hi', [{ url: 'https://a/v.mp4', type: 'video' }], { mode: 'direct' }, f as unknown as typeof fetch)
+    const r = await t.publishTiktok('tok', 'Hi', [{ url: 'https://a/v.mp4', type: 'video' }], { mode: 'direct', privacy: 'SELF_ONLY', allowComment: true }, f as unknown as typeof fetch)
     expect(r).toEqual({ pending: 'v_1' })
     const init = JSON.parse(f.mock.calls[2][1].body)
     expect(init.post_info.privacy_level).toBe('SELF_ONLY')
+    expect(init.post_info).toMatchObject({ disable_comment: false, disable_duet: true, disable_stitch: true, brand_content_toggle: false })
     expect(init.source_info).toEqual({ source: 'FILE_UPLOAD', video_size: 10, chunk_size: 10, total_chunk_count: 1 })
     expect(f.mock.calls[3][1].headers['Content-Range']).toBe('bytes 0-9/10')
   })
@@ -186,5 +187,20 @@ describe('TikTok', async () => {
     const bad = vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { code: 'unaudited_client_can_only_post_to_private_accounts' } }) } as Response)
     const r = await t.publishTiktok('tok', 'x', [{ url: 'https://a/1.jpg', type: 'image' }], { mode: 'direct' }, bad as unknown as typeof fetch)
     expect(r.error).toMatch(/private TikTok account/)
+  })
+  it('checks the choices TikTok requires for direct posts', async () => {
+    expect(t.tiktokChoiceProblems({ mode: 'inbox' })).toEqual([])
+    expect(t.tiktokChoiceProblems({ mode: 'direct' })).toEqual(['Choose who can see the TikTok post'])
+    expect(t.tiktokChoiceProblems({ mode: 'direct', privacy: 'PUBLIC_TO_EVERYONE', commercial: true })).toEqual([
+      'You need to indicate if your content promotes yourself, a third party, or both.',
+    ])
+    expect(t.tiktokChoiceProblems({ mode: 'direct', privacy: 'SELF_ONLY', commercial: true, brand_content: true })).toContain('Branded content visibility cannot be set to private.')
+    expect(t.cleanTiktokChoice({ mode: 'direct', privacy: 'NOPE', brand_content: true })).toEqual({
+      mode: 'direct', allow_comment: false, allow_duet: false, allow_stitch: false, commercial: false, brand_organic: false, brand_content: false,
+    })
+    const { tiktokOptions } = await import('./service')
+    expect(tiktokOptions({ source: 'auto', options: { tiktok: { mode: 'direct', privacy: 'PUBLIC_TO_EVERYONE' } } }, 'direct').mode).toBe('inbox')
+    expect(tiktokOptions({ source: 'manual', options: { tiktok: { mode: 'direct' } } }, 'direct').mode).toBe('inbox')
+    expect(tiktokOptions({ source: 'manual', options: { tiktok: { mode: 'direct', privacy: 'FOLLOWER_OF_CREATOR', allow_comment: true } } }, 'inbox')).toMatchObject({ mode: 'direct', privacy: 'FOLLOWER_OF_CREATOR', allowComment: true })
   })
 })

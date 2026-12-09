@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cleanMedia, cleanNetworks, postProblems, publishPost } from '@/lib/social/service'
+import { cleanTiktokChoice } from '@/lib/social/tiktok'
 
 export const maxDuration = 120
 
@@ -47,9 +48,11 @@ export async function POST(request: Request) {
     const caption = typeof b?.caption === 'string' ? b.caption.slice(0, 5000) : ''
     const media = cleanMedia(b?.media)
     const networks = cleanNetworks(b?.networks)
+    const tiktok = networks.includes('tiktok') ? cleanTiktokChoice((b?.options as Record<string, unknown> | undefined)?.tiktok) : null
+    const options = tiktok ? { tiktok } : {}
     const when = b?.when === 'schedule' || b?.when === 'draft' ? b.when : 'now'
     if (when !== 'draft') {
-      const problems = postProblems(caption, media, networks)
+      const problems = postProblems(caption, media, networks, options)
       if (problems.length) return NextResponse.json({ error: problems.join('. ') }, { status: 400 })
     }
     let scheduledAt: string | null = null
@@ -66,6 +69,7 @@ export async function POST(request: Request) {
         caption,
         media,
         networks: networks.length ? networks : ['facebook', 'instagram'],
+        options,
         status: when === 'draft' ? 'draft' : 'scheduled',
         scheduled_at: when === 'now' ? new Date().toISOString() : scheduledAt,
         product_id: typeof b?.product_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.product_id) ? b.product_id : null,

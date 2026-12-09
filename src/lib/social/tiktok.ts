@@ -180,6 +180,8 @@ export interface CreatorInfo {
   creator_nickname?: string
   privacy_level_options?: string[]
   comment_disabled?: boolean
+  duet_disabled?: boolean
+  stitch_disabled?: boolean
   max_video_post_duration_sec?: number
 }
 
@@ -208,8 +210,51 @@ export function pickPrivacy(wanted: string | null | undefined, options: string[]
 export interface TiktokPostOptions {
   mode: TiktokMode
   privacy?: string | null
+  allowComment?: boolean
+  allowDuet?: boolean
+  allowStitch?: boolean
+  /** Promotes the creator's own business ("Your brand"). */
+  brandOrganic?: boolean
+  /** Paid partnership ("Branded content"). */
+  brandContent?: boolean
   /** Override for tests. */
   mediaUrl?: (url: string) => string
+}
+
+/** What the person chose for TikTok when writing the post (stored in social_posts.options.tiktok). */
+export interface TiktokChoice {
+  mode?: TiktokMode
+  privacy?: string
+  allow_comment?: boolean
+  allow_duet?: boolean
+  allow_stitch?: boolean
+  commercial?: boolean
+  brand_organic?: boolean
+  brand_content?: boolean
+}
+
+export function cleanTiktokChoice(v: unknown): TiktokChoice | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const c: TiktokChoice = {}
+  if (o.mode === 'inbox' || o.mode === 'direct') c.mode = o.mode
+  if (typeof o.privacy === 'string' && (PRIVACY as readonly string[]).includes(o.privacy)) c.privacy = o.privacy
+  for (const k of ['allow_comment', 'allow_duet', 'allow_stitch', 'commercial', 'brand_organic', 'brand_content'] as const) c[k] = o[k] === true
+  if (!c.commercial) {
+    c.brand_organic = false
+    c.brand_content = false
+  }
+  return c
+}
+
+/** Problems TikTok's posting rules would reject, in TikTok's own wording where it has one. */
+export function tiktokChoiceProblems(c: TiktokChoice | null | undefined): string[] {
+  if (!c || c.mode !== 'direct') return []
+  const out: string[] = []
+  if (!c.privacy) out.push('Choose who can see the TikTok post')
+  if (c.commercial && !c.brand_organic && !c.brand_content) out.push('You need to indicate if your content promotes yourself, a third party, or both.')
+  if (c.brand_content && c.privacy === 'SELF_ONLY') out.push('Branded content visibility cannot be set to private.')
+  return out
 }
 
 /**
@@ -227,7 +272,14 @@ export async function publishTiktok(token: string, caption: string, media: Media
     let info: CreatorInfo = {}
     if (opts.mode === 'direct') {
       info = await tiktokCreatorInfo(token, f)
-      privacy = pickPrivacy(opts.privacy, info.privacy_level_options)
+      if (!opts.privacy) return { error: 'Choose who can see the TikTok post, then publish again' }
+      if (!(info.privacy_level_options ?? []).includes(opts.privacy)) return { error: 'That TikTok audience is no longer allowed for this account — choose it again' }
+      privacy = opts.privacy
+    }
+    const interactions = {
+      disable_comment: !!info.comment_disabled || !opts.allowComment,
+      brand_organic_toggle: !!opts.brandOrganic,
+      brand_content_toggle: !!opts.brandContent,
     }
 
     if (video) {
@@ -239,7 +291,13 @@ export async function publishTiktok(token: string, caption: string, media: Media
       const init =
         opts.mode === 'direct'
           ? await api<{ publish_id: string; upload_url: string }>('/post/publish/video/init/', token, {
-              post_info: { title: text.video, privacy_level: privacy, disable_comment: !!info.comment_disabled, disable_duet: false, disable_stitch: false },
+              post_info: {
+                title: text.video,
+                privacy_level: privacy,
+                ...interactions,
+                disable_duet: !!info.duet_disabled || !opts.allowDuet,
+                disable_stitch: !!info.stitch_disabled || !opts.allowStitch,
+              },
               source_info,
             }, f)
           : await api<{ publish_id: string; upload_url: string }>('/post/publish/inbox/video/init/', token, { source_info }, f)
@@ -265,7 +323,7 @@ export async function publishTiktok(token: string, caption: string, media: Media
       post_info: {
         title: text.title,
         description: text.description,
-        ...(opts.mode === 'direct' ? { privacy_level: privacy, disable_comment: !!info.comment_disabled } : {}),
+        ...(opts.mode === 'direct' ? { privacy_level: privacy, ...interactions } : {}),
         auto_add_music: true,
       },
       source_info: { source: 'PULL_FROM_URL', photo_cover_index: 0, photo_images: photos.map((p) => wrap(p.url)) },

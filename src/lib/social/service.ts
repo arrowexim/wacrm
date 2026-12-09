@@ -14,7 +14,7 @@ import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type 
 import { publishThreads, refreshToken, resumeThreads } from './threads'
 import { publishLinkedin, refreshLinkedinToken } from './linkedin'
 import { publishPinterest, refreshPinterestToken } from './pinterest'
-import { publishTiktok, refreshTiktokToken, resumeTiktok, type TiktokMode } from './tiktok'
+import { publishTiktok, refreshTiktokToken, resumeTiktok, tiktokChoiceProblems, type TiktokChoice, type TiktokMode } from './tiktok'
 import { googleAccessToken, publishGoogle } from './google-business'
 import { appFor } from './platform-apps'
 
@@ -35,6 +35,7 @@ export interface SocialPost {
   results: Partial<Record<Network, NetworkResult>>
   source: 'manual' | 'auto'
   product_id: string | null
+  options?: { tiktok?: TiktokChoice } | null
 }
 
 export interface SocialSettings {
@@ -80,8 +81,9 @@ export function cleanNetworks(v: unknown): Network[] {
 }
 
 /** What a post can't do, so the composer can warn before saving. */
-export function postProblems(caption: string, media: Media[], networks: Network[]): string[] {
+export function postProblems(caption: string, media: Media[], networks: Network[], options?: SocialPost['options']): string[] {
   const out: string[] = []
+  if (networks.includes('tiktok')) out.push(...tiktokChoiceProblems(options?.tiktok))
   if (!networks.length) out.push('Pick at least one network')
   if (networks.includes('instagram') && !media.length) out.push('Instagram needs a photo or video')
   if (networks.includes('instagram') && caption.length > 2200) out.push('Instagram captions are limited to 2,200 characters')
@@ -208,7 +210,7 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
       else
         results.tiktok = results.tiktok?.pending
           ? await resumeTiktok(tt.token, results.tiktok.pending)
-          : await publishTiktok(tt.token, post.caption, post.media, { mode: tt.mode, privacy: tt.privacy })
+          : await publishTiktok(tt.token, post.caption, post.media, tiktokOptions(post, tt.mode))
     } catch (err) {
       results.tiktok = { error: err instanceof Error ? err.message : 'TikTok sign-in failed — reconnect in Settings' }
     }
@@ -539,6 +541,25 @@ export async function refreshPinterestTokens(db: Db, now = new Date()): Promise<
     }
   }
   return n
+}
+
+/**
+ * TikTok settings for one post. Direct posts need the person's own choices
+ * (audience, interactions, disclosure) made when writing it; anything else,
+ * including automatic daily posts, goes to the TikTok inbox.
+ */
+export function tiktokOptions(post: Pick<SocialPost, 'source' | 'options'>, accountMode: TiktokMode) {
+  const c = post.options?.tiktok
+  const mode: TiktokMode = post.source === 'manual' && (c?.mode ?? accountMode) === 'direct' && c?.privacy ? 'direct' : 'inbox'
+  return {
+    mode,
+    privacy: c?.privacy ?? null,
+    allowComment: !!c?.allow_comment,
+    allowDuet: !!c?.allow_duet,
+    allowStitch: !!c?.allow_stitch,
+    brandOrganic: !!c?.brand_organic,
+    brandContent: !!c?.brand_content,
+  }
 }
 
 /** A fresh TikTok token for posting (TikTok tokens last only 24 hours). */

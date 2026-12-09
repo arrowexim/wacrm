@@ -13,6 +13,15 @@ import { SocialPagesCard } from "@/components/sales/social-pages-card";
 type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google" | "tiktok";
 interface GoogleInfo { location: string | null }
 interface TiktokInfo { name: string | null; mode: string }
+interface TiktokChoice {
+  mode?: "inbox" | "direct"; privacy?: string; allow_comment?: boolean; allow_duet?: boolean; allow_stitch?: boolean;
+  commercial?: boolean; brand_organic?: boolean; brand_content?: boolean;
+}
+interface TiktokCreator {
+  connected: boolean; mode?: "inbox" | "direct"; nickname?: string | null; username?: string | null; avatar?: string | null;
+  privacy_options?: string[]; comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean;
+  max_video_post_duration_sec?: number | null; error?: string;
+}
 interface PinterestInfo { username: string | null; board: string | null }
 interface LinkedinInfo { name: string | null }
 interface ThreadsInfo { username: string | null }
@@ -22,7 +31,7 @@ interface Post {
   id: string; caption: string; media: Media[]; networks: Network[];
   status: "draft" | "scheduled" | "publishing" | "published" | "partial" | "failed";
   scheduled_at: string | null; published_at: string | null; results: Partial<Record<Network, Result>>;
-  source: "manual" | "auto"; created_at: string;
+  source: "manual" | "auto"; created_at: string; options?: { tiktok?: TiktokChoice } | null;
 }
 interface Page { id: string; page_name: string | null; instagram_username: string | null; status: string }
 
@@ -68,6 +77,9 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
   const [productId, setProductId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [tk, setTk] = useState<TiktokChoice>({});
+  const [tkCreator, setTkCreator] = useState<TiktokCreator | null>(null);
+  const [videoSec, setVideoSec] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -75,12 +87,13 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
     setCaption(editing.caption);
     setMedia(editing.media);
     setNetworks(editing.networks);
+    setTk(editing.options?.tiktok ?? {});
     setMode(editing.scheduled_at && new Date(editing.scheduled_at) > new Date() ? "schedule" : "draft");
     if (editing.scheduled_at) setAt(localInput(new Date(editing.scheduled_at)));
   }, [editing]);
 
   const reset = () => {
-    setCaption(""); setMedia([]); setTopic(""); setProductId(null); setMode("now"); clear();
+    setCaption(""); setMedia([]); setTopic(""); setProductId(null); setMode("now"); setTk({}); clear();
   };
 
   const problems = useMemo(() => {
@@ -100,8 +113,17 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
     if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
     if (networks.includes("tiktok") && !tiktok) out.push("Connect TikTok in Settings first");
     if (networks.includes("tiktok") && !media.length) out.push("TikTok needs a video or photos");
+    if (networks.includes("tiktok") && tiktok) {
+      const direct = (tk.mode ?? tkCreator?.mode ?? "inbox") === "direct";
+      if (direct && !tk.privacy) out.push("Choose who can see the TikTok post");
+      if (direct && tk.commercial && !tk.brand_organic && !tk.brand_content) out.push("You need to indicate if your content promotes yourself, a third party, or both.");
+      if (direct && tk.brand_content && tk.privacy === "SELF_ONLY") out.push("Branded content visibility cannot be set to private.");
+      const max = tkCreator?.max_video_post_duration_sec;
+      if (max && videoSec && videoSec > max) out.push(`This TikTok account can post videos up to ${max} seconds`);
+      if (tkCreator?.error) out.push(`TikTok: ${tkCreator.error}`);
+    }
     return out;
-  }, [networks, media, caption, threads, linkedin, pinterest, google, tiktok]);
+  }, [networks, media, caption, threads, linkedin, pinterest, google, tiktok, tk, tkCreator, videoSec]);
 
   const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
     if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
@@ -135,24 +157,25 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
     setMedia((m) => [...m, { url, type: /\.(mp4|mov|m4v)(\?|$)/i.test(url) ? "video" : "image" }]);
   };
 
+  const tkMode = tk.mode ?? tkCreator?.mode ?? "inbox";
   const save = async () => {
     setBusy("save");
     try {
       if (editing) {
         await api(`/api/social/posts/${editing.id}`, {
           method: "PATCH",
-          body: JSON.stringify({ caption, media, networks, scheduled_at: new Date(at).toISOString(), status: mode === "draft" ? "draft" : "scheduled" }),
+          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk } }, scheduled_at: new Date(at).toISOString(), status: mode === "draft" ? "draft" : "scheduled" }),
         });
         if (mode === "now") await api(`/api/social/posts/${editing.id}/publish`, { method: "POST" });
         toast.success(mode === "now" ? "Posted" : "Saved");
       } else {
         const j = await api<{ post: Post }>("/api/social/posts", {
           method: "POST",
-          body: JSON.stringify({ caption, media, networks, when: mode, scheduled_at: new Date(at).toISOString(), product_id: productId }),
+          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk } }, when: mode, scheduled_at: new Date(at).toISOString(), product_id: productId }),
         });
         const s = j.post.status;
         if (s === "published") toast.success("Posted 🎉");
-        else if (s === "publishing") toast.success("Meta is processing the video — it will go live in a few minutes");
+        else if (s === "publishing") toast.success(networks.includes("tiktok") ? "Sent — TikTok can take a few minutes to process it; the status shows in Posts" : "Meta is processing the video — it will go live in a few minutes");
         else if (s === "scheduled") toast.success(`Scheduled for ${fmt(new Date(at))}`);
         else if (s === "draft") toast.success("Draft saved");
         else toast.error("Some networks failed — see Posts");
@@ -272,6 +295,10 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
           <p className="mt-1.5 text-xs text-muted-foreground">JPG/PNG photos or MP4 video up to 16 MB. 2–10 photos make a carousel.</p>
         </div>
 
+        {networks.includes("tiktok") && tiktok && (
+          <TiktokPanel choice={tk} setChoice={setTk} creator={tkCreator} setCreator={setTkCreator} media={media} onVideoSec={setVideoSec} />
+        )}
+
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           {(["now", "schedule", "draft"] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
@@ -282,7 +309,7 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
           {mode === "schedule" && (
             <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-9 rounded-xl border bg-background px-2 text-sm" />
           )}
-          <button type="button" onClick={() => void save()} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || (!connected && networks.some((n) => n !== "threads"))))}
+          <button type="button" onClick={() => void save()} title={mode !== "draft" && problems.length ? problems[0] : undefined} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || (!connected && networks.some((n) => n !== "threads"))))}
             className="ml-auto flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-fuchsia-600 px-5 text-sm font-semibold text-white shadow disabled:opacity-50">
             {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : mode === "schedule" ? <Clock className="size-4" /> : mode === "draft" ? <PenLine className="size-4" /> : <Send className="size-4" />}
             {mode === "now" ? "Publish" : mode === "schedule" ? "Schedule" : "Save draft"}
@@ -807,6 +834,105 @@ function PinterestCard() {
   );
 }
 
+/* ---------------------------------------------------------------- tiktok post options */
+
+const MUSIC_URL = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
+const BRANDED_URL = "https://www.tiktok.com/legal/page/global/bc-policy/en";
+
+function TiktokPanel({ choice, setChoice, creator, setCreator, media, onVideoSec }: {
+  choice: TiktokChoice; setChoice: (f: (c: TiktokChoice) => TiktokChoice) => void;
+  creator: TiktokCreator | null; setCreator: (c: TiktokCreator | null) => void;
+  media: Media[]; onVideoSec: (s: number | null) => void;
+}) {
+  useEffect(() => {
+    // TikTok asks for fresh creator info every time this shows.
+    let live = true;
+    void api<TiktokCreator>("/api/social/tiktok/creator").then((j) => { if (live) setCreator(j); }).catch((e) => { if (live) setCreator({ connected: true, error: e instanceof Error ? e.message : "TikTok is not available" }); });
+    return () => { live = false; };
+  }, [setCreator]);
+  const video = media.find((m) => m.type === "video");
+  useEffect(() => {
+    if (!video) { onVideoSec(null); return; }
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => onVideoSec(Number.isFinite(v.duration) ? v.duration : null);
+    v.src = video.url;
+  }, [video, onVideoSec]);
+  const set = (p: Partial<TiktokChoice>) => setChoice((c) => ({ ...c, ...p }));
+  const mode = choice.mode ?? creator?.mode ?? "inbox";
+  const photo = !video;
+  const c = creator;
+  const label = choice.brand_content ? "Paid partnership" : choice.brand_organic ? "Promotional content" : null;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-full bg-black text-xs font-bold text-white">♪</span>
+        <p className="font-medium">TikTok</p>
+        {c?.nickname || c?.username ? (
+          <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {c.avatar && <img src={c.avatar} alt="" className="size-5 rounded-full" />}
+            Posting to <b className="text-foreground">{c.nickname ?? c.username}</b>{c.username && c.nickname ? ` @${c.username}` : ""}
+          </span>
+        ) : !c ? <Loader2 className="ml-auto size-4 animate-spin text-muted-foreground" /> : null}
+      </div>
+      {c?.error && <p className="text-xs text-red-600">{c.error}</p>}
+      <div className="flex flex-wrap gap-2">
+        {(["inbox", "direct"] as const).map((m) => (
+          <button key={m} type="button" onClick={() => set({ mode: m })}
+            className={`rounded-full border px-3 py-1 text-xs ${mode === m ? "border-primary bg-primary/5 font-medium" : "opacity-70"}`}>
+            {m === "inbox" ? "Send to my TikTok inbox" : "Post directly"}
+          </button>
+        ))}
+      </div>
+      {mode === "inbox" ? (
+        <p className="text-xs text-muted-foreground">It arrives in your TikTok app’s inbox; open it there, edit and post.</p>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1">Who can see this video
+            <select value={choice.privacy ?? ""} onChange={(e) => set({ privacy: e.target.value || undefined })} className="h-9 rounded-xl border bg-background px-2">
+              <option value="" disabled>Choose…</option>
+              {(c?.privacy_options ?? []).map((p) => {
+                const blocked = p === "SELF_ONLY" && !!choice.brand_content;
+                return <option key={p} value={p} disabled={blocked} title={blocked ? "Branded content visibility cannot be set to private." : undefined}>{AUDIENCE[p] ?? p}</option>;
+              })}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {([["allow_comment", "Allow comment", c?.comment_disabled], ...(photo ? [] : [["allow_duet", "Allow Duet", c?.duet_disabled], ["allow_stitch", "Allow Stitch", c?.stitch_disabled]])] as [keyof TiktokChoice, string, boolean | undefined][]).map(([k, l, off]) => (
+              <label key={k} className={`flex items-center gap-1.5 ${off ? "opacity-40" : ""}`} title={off ? "Turned off in your TikTok settings" : undefined}>
+                <input type="checkbox" disabled={!!off} checked={!off && !!choice[k]} onChange={(e) => set({ [k]: e.target.checked })} />{l}
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1.5 rounded-xl bg-muted/50 p-2.5">
+            <label className="flex items-center justify-between gap-2">
+              <span><b>Disclose video content</b><br /><span className="text-xs text-muted-foreground">Turn on if this promotes yourself, a brand, product or service.</span></span>
+              <Switch checked={!!choice.commercial} onCheckedChange={(v) => set({ commercial: v, ...(v ? {} : { brand_organic: false, brand_content: false }) })} />
+            </label>
+            {choice.commercial && (
+              <>
+                <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={!!choice.brand_organic} onChange={(e) => set({ brand_organic: e.target.checked })} />
+                  <span><b>Your brand</b><br /><span className="text-xs text-muted-foreground">You are promoting yourself or your own business.</span></span></label>
+                <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={!!choice.brand_content} disabled={choice.privacy === "SELF_ONLY"}
+                    onChange={(e) => set({ brand_content: e.target.checked })} title={choice.privacy === "SELF_ONLY" ? "Branded content visibility cannot be set to private." : undefined} />
+                  <span><b>Branded content</b><br /><span className="text-xs text-muted-foreground">You are promoting another brand or a third party.</span></span></label>
+                {label && <p className="text-xs text-muted-foreground">Your {photo ? "photo" : "video"} will be labeled as ‘{label}’</p>}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {choice.brand_content
+              ? <>By posting, you agree to TikTok’s <a className="underline" href={BRANDED_URL} target="_blank" rel="noreferrer">Branded Content Policy</a> and <a className="underline" href={MUSIC_URL} target="_blank" rel="noreferrer">Music Usage Confirmation</a>.</>
+              : <>By posting, you agree to TikTok’s <a className="underline" href={MUSIC_URL} target="_blank" rel="noreferrer">Music Usage Confirmation</a>.</>}
+            {" "}After you publish, TikTok can take a few minutes to process it before it shows on your profile.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- tiktok */
 
 interface TiktokStatus { shared_app?: boolean;
@@ -862,20 +988,11 @@ function TiktokCard() {
                 <input type="radio" name="tiktok-mode" checked={st.post_mode === m} disabled={busy} onChange={() => void patch({ post_mode: m })} className="mt-1" />
                 <span>{m === "inbox"
                   ? <><b>Send to my TikTok inbox</b> — open TikTok, add a sound if you like, tap Post. Works right away.</>
-                  : <><b>Post directly</b> — goes live by itself. Until TikTok reviews the app, this only works for a private TikTok account.</>}</span>
+                  : <><b>Post directly</b> — goes live by itself; you choose who can see it on each post. Until TikTok reviews the app, this only works for a private TikTok account.</>}</span>
               </label>
             ))}
           </div>
-          {st.post_mode === "direct" && (
-            <label className="text-sm">Who can see direct posts
-              <select value={st.privacy_level ?? ""} disabled={busy} onChange={(e) => void patch({ privacy_level: e.target.value })}
-                className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm">
-                <option value="">Everyone if allowed</option>
-                {st.privacy_options.map((p) => <option key={p} value={p}>{AUDIENCE[p] ?? p}</option>)}
-              </select>
-            </label>
-          )}
-          <p className="text-xs text-muted-foreground">TikTok takes one video, or up to 35 photos as a photo post. Videos work straight away; photo posts need the website check below once.</p>
+          <p className="text-xs text-muted-foreground">This is the default for new posts; you can change it on each post. TikTok takes one video, or up to 35 photos as a photo post.</p>
           <div className="flex gap-2">
             <a href="/api/social/tiktok/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
             <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
