@@ -81,7 +81,7 @@ function LoginPageInner() {
       ? `/join/${encodeURIComponent(inviteToken)}`
       : navigator.userAgent.includes("ArrowEximApp")
         ? "/app" // the Android app's own home screen
-        : "/dashboard";
+        : "/home";
     window.location.href = destination;
   };
 

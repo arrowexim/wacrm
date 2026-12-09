@@ -76,7 +76,8 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
-    "emailCampaigns": "Campañas de email"
+    "emailCampaigns": "Campañas de email",
+    "apps": "Aplicaciones"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

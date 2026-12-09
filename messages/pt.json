@@ -76,7 +76,8 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
-    "emailCampaigns": "Campanhas de e-mail"
+    "emailCampaigns": "Campanhas de e-mail",
+    "apps": "Aplicativos"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"

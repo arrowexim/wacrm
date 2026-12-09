@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, Settings as SettingsIcon, User } from "lucide-react";
+import { LogOut, Menu, Settings as SettingsIcon, User, LayoutGrid } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
@@ -20,6 +20,7 @@ import { ModeToggle } from "@/components/layout/mode-toggle";
 import { AskAiButton } from "@/components/ai/ask-ai";
 
 const pageTitles: Record<string, string> = {
+  "/home": "apps",
   "/dashboard": "dashboard",
   "/inbox": "inbox",
   "/notifications": "notifications",
@@ -75,6 +76,9 @@ export function Header({ onOpenSidebar }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
+        <Link href="/home" aria-label="All apps" title="All apps" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+          <LayoutGrid className="size-5" />
+        </Link>
         <AskAiButton />
         <ModeToggle />
 

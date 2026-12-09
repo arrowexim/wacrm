@@ -76,7 +76,8 @@
     "menuProfile": "프로필",
     "menuSettings": "설정",
     "menuSignOut": "로그아웃",
-    "emailCampaigns": "이메일 캠페인"
+    "emailCampaigns": "이메일 캠페인",
+    "apps": "앱"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"

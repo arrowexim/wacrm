@@ -76,7 +76,8 @@
     "menuProfile": "Profile",
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
-    "emailCampaigns": "Email campaigns"
+    "emailCampaigns": "Email campaigns",
+    "apps": "Apps"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"

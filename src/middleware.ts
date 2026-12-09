@@ -65,7 +65,7 @@ export async function middleware(request: NextRequest) {
     } else {
       // The Android app (user agent tag set in mobile/capacitor.config.json)
       // has its own home screen.
-      url.pathname = (request.headers.get('user-agent') ?? '').includes('ArrowEximApp') ? '/app' : '/dashboard'
+      url.pathname = (request.headers.get('user-agent') ?? '').includes('ArrowEximApp') ? '/app' : '/home'
       url.search = ''
     }
     return withRefreshedCookies(NextResponse.redirect(url))
@@ -74,7 +74,7 @@ export async function middleware(request: NextRequest) {
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/broadcasts', '/email-campaigns', '/automations', '/agents', '/notifications', '/settings', '/export', '/app', '/products', '/leads', '/tasks', '/channels', '/invoices', '/finance', '/buyers', '/analytics', '/brief', '/share', '/outbox']
+  const protectedPaths = ['/home', '/dashboard', '/inbox', '/contacts', '/broadcasts', '/email-campaigns', '/automations', '/agents', '/notifications', '/settings', '/export', '/app', '/products', '/leads', '/tasks', '/channels', '/invoices', '/finance', '/buyers', '/analytics', '/brief', '/share', '/outbox']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
