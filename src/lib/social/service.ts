@@ -14,11 +14,12 @@ import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type 
 import { publishThreads, refreshToken, resumeThreads } from './threads'
 import { publishLinkedin, refreshLinkedinToken } from './linkedin'
 import { publishPinterest, refreshPinterestToken } from './pinterest'
+import { publishTiktok, refreshTiktokToken, resumeTiktok, type TiktokMode } from './tiktok'
 import { googleAccessToken, publishGoogle } from './google-business'
 import { appFor } from './platform-apps'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest', 'google'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest', 'google', 'tiktok'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -86,6 +87,7 @@ export function postProblems(caption: string, media: Media[], networks: Network[
   if (networks.includes('instagram') && caption.length > 2200) out.push('Instagram captions are limited to 2,200 characters')
   if (networks.includes('instagram') && (caption.match(/#/g) ?? []).length > 30) out.push('Instagram allows at most 30 hashtags')
   if (networks.includes('pinterest') && !media.some((m) => m.type === 'image')) out.push('Pinterest needs a photo')
+  if (networks.includes('tiktok') && !media.length) out.push('TikTok needs a video or photos')
   if (networks.includes('threads') && media.length > 20) out.push('Threads allows at most 20 photos or videos')
   if (!caption.trim() && !media.length) out.push('Write something or add a photo')
   return out
@@ -197,6 +199,18 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
       } catch (err) {
         results.google = { error: err instanceof Error ? err.message : 'Google sign-in failed — reconnect in Settings' }
       }
+    }
+  }
+  if (post.networks.includes('tiktok') && !results.tiktok?.id) {
+    try {
+      const tt = await tiktokFor(db, post.account_id)
+      if (!tt) results.tiktok = { error: 'Connect TikTok first (Social → Settings)' }
+      else
+        results.tiktok = results.tiktok?.pending
+          ? await resumeTiktok(tt.token, results.tiktok.pending)
+          : await publishTiktok(tt.token, post.caption, post.media, { mode: tt.mode, privacy: tt.privacy })
+    } catch (err) {
+      results.tiktok = { error: err instanceof Error ? err.message : 'TikTok sign-in failed — reconnect in Settings' }
     }
   }
   const status = overallStatus(post.networks, results)
@@ -363,6 +377,7 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
   await refreshThreadsTokens(db, now)
   await refreshLinkedinTokens(db, now)
   await refreshPinterestTokens(db, now)
+  await refreshTiktokTokens(db, now)
   return { published, auto }
 }
 
@@ -521,6 +536,58 @@ export async function refreshPinterestTokens(db: Db, now = new Date()): Promise<
       if (row.last_error === msg && !expired) continue
       await db.from('social_pinterest').update({ last_error: msg, ...(expired ? { status: 'error' } : {}), updated_at: now.toISOString() }).eq('account_id', row.account_id)
       await alertOwner({ accountId: row.account_id as string, kind: 'system', priority: expired ? 'high' : 'default', title: 'Reconnect Pinterest', message: 'Click Reconnect in Social → Settings → Pinterest.', click: '/social' })
+    }
+  }
+  return n
+}
+
+/** A fresh TikTok token for posting (TikTok tokens last only 24 hours). */
+export async function tiktokFor(db: Db, accountId: string, now = new Date()): Promise<{ token: string; mode: TiktokMode; privacy: string | null } | null> {
+  const { data: row } = await db
+    .from('social_tiktok')
+    .select('client_key, client_secret_encrypted, token_encrypted, refresh_encrypted, token_expires_at, post_mode, privacy_level, status')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!row?.token_encrypted || row.status !== 'connected') return null
+  const mode = (row.post_mode === 'direct' ? 'direct' : 'inbox') as TiktokMode
+  const privacy = (row.privacy_level as string | null) ?? null
+  if (row.token_expires_at && new Date(row.token_expires_at as string).getTime() > now.getTime() + 30 * 60_000) {
+    return { token: decrypt(row.token_encrypted as string), mode, privacy }
+  }
+  const app = appFor('tiktok', row.client_key as string | null, row.client_secret_encrypted as string | null)
+  if (!app || !row.refresh_encrypted) throw new Error('TikTok sign-in ended — click Reconnect in Social → Settings')
+  const t = await refreshTiktokToken(app.id, app.secret, decrypt(row.refresh_encrypted as string))
+  await db
+    .from('social_tiktok')
+    .update({
+      token_encrypted: encrypt(t.token),
+      ...(t.refresh ? { refresh_encrypted: encrypt(t.refresh), refresh_expires_at: t.refreshExpiresAt } : {}),
+      token_expires_at: t.expiresAt,
+      last_error: null,
+      updated_at: now.toISOString(),
+    })
+    .eq('account_id', accountId)
+  return { token: t.token, mode, privacy }
+}
+
+/** Keeps TikTok sign-ins alive: refresh tokens last a year but only if used, so renew any token that has run out. */
+export async function refreshTiktokTokens(db: Db, now = new Date()): Promise<number> {
+  const { data } = await db
+    .from('social_tiktok')
+    .select('account_id, last_error, refresh_expires_at')
+    .eq('status', 'connected')
+    .lte('token_expires_at', new Date(now.getTime() + 30 * 60_000).toISOString())
+    .limit(100)
+  let n = 0
+  for (const row of data ?? []) {
+    try {
+      if (await tiktokFor(db, row.account_id as string, now)) n++
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.slice(0, 300) : 'Refresh failed'
+      const expired = !!row.refresh_expires_at && new Date(row.refresh_expires_at as string) <= now
+      if (row.last_error === msg && !expired) continue
+      await db.from('social_tiktok').update({ last_error: msg, ...(expired ? { status: 'error' } : {}), updated_at: now.toISOString() }).eq('account_id', row.account_id)
+      await alertOwner({ accountId: row.account_id as string, kind: 'system', priority: expired ? 'high' : 'default', title: 'Reconnect TikTok', message: 'Click Reconnect in Social → Settings → TikTok.', click: '/social' })
     }
   }
   return n

@@ -134,3 +134,57 @@ describe('Google Business and shared apps', async () => {
     expect(appFor('linkedin', null, null)).toEqual({ id: 'abc', secret: 'sec', shared: true })
   })
 })
+
+describe('TikTok', async () => {
+  process.env.ENCRYPTION_KEY ||= 'test-key-0123456789abcdef0123456789abcdef'
+  const t = await import('./tiktok')
+  it('signs state and photo links', () => {
+    const id = '11111111-2222-3333-4444-555555555555'
+    expect(t.readTiktokState(t.makeTiktokState(id))).toBe(id)
+    expect(t.readTiktokState(t.makeTiktokState(id, 0))).toBeNull()
+    const link = t.tiktokMediaUrl('https://x.supabase.co/a.jpg')
+    const token = link.split('/m/')[1]
+    expect(link.endsWith('.jpg')).toBe(true)
+    expect(t.readTiktokMediaToken(token)).toBe('https://x.supabase.co/a.jpg')
+    expect(t.readTiktokMediaToken(token.replace(/^./, 'Z'))).toBeNull()
+  })
+  it('splits big files into chunks and picks an allowed audience', () => {
+    expect(t.tiktokChunks(3_000_000)).toEqual({ chunkSize: 3_000_000, count: 1 })
+    expect(t.tiktokChunks(100 * 1024 * 1024)).toEqual({ chunkSize: 10 * 1024 * 1024, count: 10 })
+    expect(t.pickPrivacy(null, ['SELF_ONLY', 'PUBLIC_TO_EVERYONE'])).toBe('PUBLIC_TO_EVERYONE')
+    expect(t.pickPrivacy('PUBLIC_TO_EVERYONE', ['SELF_ONLY'])).toBe('SELF_ONLY')
+    expect(t.pickPrivacy('FOLLOWER_OF_CREATOR', ['FOLLOWER_OF_CREATOR', 'SELF_ONLY'])).toBe('FOLLOWER_OF_CREATOR')
+  })
+  it('sends photos to the inbox through the CRM link', async () => {
+    const f = vi.fn().mockResolvedValue(ok({ data: { publish_id: 'p_1' }, error: { code: 'ok' } }))
+    const r = await t.publishTiktok('tok', 'Raw hair #hair\nmore', [{ url: 'https://a/1.jpg', type: 'image' }], { mode: 'inbox', mediaUrl: (u) => `wrapped:${u}` }, f as unknown as typeof fetch)
+    expect(r).toEqual({ pending: 'p_1' })
+    const body = JSON.parse(f.mock.calls[0][1].body)
+    expect(f.mock.calls[0][0]).toContain('/post/publish/content/init/')
+    expect(body.post_mode).toBe('MEDIA_UPLOAD')
+    expect(body.post_info.title).toBe('Raw hair')
+    expect(body.source_info.photo_images).toEqual(['wrapped:https://a/1.jpg'])
+  })
+  it('uploads a video directly with an allowed audience', async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(ok({ data: { privacy_level_options: ['SELF_ONLY'] }, error: { code: 'ok' } }))
+      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array(10).buffer } as Response)
+      .mockResolvedValueOnce(ok({ data: { publish_id: 'v_1', upload_url: 'https://up/x' }, error: { code: 'ok' } }))
+      .mockResolvedValueOnce({ ok: true, status: 201 } as Response)
+    const r = await t.publishTiktok('tok', 'Hi', [{ url: 'https://a/v.mp4', type: 'video' }], { mode: 'direct' }, f as unknown as typeof fetch)
+    expect(r).toEqual({ pending: 'v_1' })
+    const init = JSON.parse(f.mock.calls[2][1].body)
+    expect(init.post_info.privacy_level).toBe('SELF_ONLY')
+    expect(init.source_info).toEqual({ source: 'FILE_UPLOAD', video_size: 10, chunk_size: 10, total_chunk_count: 1 })
+    expect(f.mock.calls[3][1].headers['Content-Range']).toBe('bytes 0-9/10')
+  })
+  it('reads post status and explains common errors', async () => {
+    const done = vi.fn().mockResolvedValue(ok({ data: { status: 'PUBLISH_COMPLETE', publicaly_available_post_id: [7123] }, error: { code: 'ok' } }))
+    expect(await t.resumeTiktok('tok', 'p', done as unknown as typeof fetch)).toEqual({ id: '7123', url: 'https://www.tiktok.com/video/7123' })
+    const wait = vi.fn().mockResolvedValue(ok({ data: { status: 'PROCESSING_DOWNLOAD' }, error: { code: 'ok' } }))
+    expect(await t.resumeTiktok('tok', 'p', wait as unknown as typeof fetch)).toEqual({ pending: 'p' })
+    const bad = vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { code: 'unaudited_client_can_only_post_to_private_accounts' } }) } as Response)
+    const r = await t.publishTiktok('tok', 'x', [{ url: 'https://a/1.jpg', type: 'image' }], { mode: 'direct' }, bad as unknown as typeof fetch)
+    expect(r.error).toMatch(/private TikTok account/)
+  })
+})

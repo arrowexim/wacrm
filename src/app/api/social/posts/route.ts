@@ -31,7 +31,9 @@ export async function GET(request: Request) {
     const pinterest = pi?.status === 'connected' ? { username: (pi.username as string | null) ?? null, board: (pi.board_name as string | null) ?? null } : null
     const { data: gb } = await supabaseAdmin().from('social_google').select('location_title, status').eq('account_id', accountId).maybeSingle()
     const google = gb?.status === 'connected' ? { location: (gb.location_title as string | null) ?? null } : null
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest, google })
+    const { data: tk } = await supabaseAdmin().from('social_tiktok').select('display_name, post_mode, status').eq('account_id', accountId).maybeSingle()
+    const tiktok = tk?.status === 'connected' ? { name: (tk.display_name as string | null) ?? null, mode: (tk.post_mode as string) ?? 'inbox' } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest, google, tiktok })
   } catch (err) {
     return toErrorResponse(err)
   }

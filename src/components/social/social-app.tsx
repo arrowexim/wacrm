@@ -10,8 +10,9 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google";
+type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google" | "tiktok";
 interface GoogleInfo { location: string | null }
+interface TiktokInfo { name: string | null; mode: string }
 interface PinterestInfo { username: string | null; board: string | null }
 interface LinkedinInfo { name: string | null }
 interface ThreadsInfo { username: string | null }
@@ -29,11 +30,12 @@ const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
   google: { label: "Google Business", dot: "bg-gradient-to-tr from-[#4285F4] via-[#34A853] to-[#FBBC05]", chip: "bg-[#4285F4]/10 text-[#1A73E8]" },
+  tiktok: { label: "TikTok", dot: "bg-black dark:bg-white", chip: "bg-black/10 text-black dark:bg-white/10 dark:text-white" },
   pinterest: { label: "Pinterest", dot: "bg-[#E60023]", chip: "bg-[#E60023]/10 text-[#E60023]" },
   linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
-const SOON = ["TikTok", "YouTube"];
+const SOON = ["YouTube"];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -56,7 +58,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, linkedin, pinterest, google, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -96,8 +98,10 @@ function Composer({ pages, threads, linkedin, pinterest, google, onDone, editing
     if (networks.includes("pinterest") && pinterest && !pinterest.board) out.push("Pick a Pinterest board in Settings");
     if (networks.includes("pinterest") && !media.some((m) => m.type === "image")) out.push("Pinterest needs a photo");
     if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
+    if (networks.includes("tiktok") && !tiktok) out.push("Connect TikTok in Settings first");
+    if (networks.includes("tiktok") && !media.length) out.push("TikTok needs a video or photos");
     return out;
-  }, [networks, media, caption, threads, linkedin, pinterest, google]);
+  }, [networks, media, caption, threads, linkedin, pinterest, google, tiktok]);
 
   const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
     if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
@@ -803,6 +807,129 @@ function PinterestCard() {
   );
 }
 
+/* ---------------------------------------------------------------- tiktok */
+
+interface TiktokStatus { shared_app?: boolean;
+  client_key: string; has_secret: boolean; name: string | null; username: string | null; post_mode: "inbox" | "direct";
+  privacy_level: string | null; privacy_options: string[]; verify_file: string;
+  status: "not_connected" | "connected" | "error"; last_error: string | null; redirect_uri: string; media_prefix: string;
+}
+const AUDIENCE: Record<string, string> = {
+  PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me",
+};
+
+function TiktokCard() {
+  const [st, setSt] = useState<TiktokStatus | null>(null);
+  const [key, setKey] = useState("");
+  const [secret, setSecret] = useState("");
+  const [vFile, setVFile] = useState("");
+  const [vText, setVText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<TiktokStatus>("/api/social/tiktok"); setSt(j); setKey(j.client_key); setVFile(j.verify_file); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = async (body: Record<string, unknown>, ok = "Saved") => {
+    setBusy(true);
+    try { await api("/api/social/tiktok", { method: "PATCH", body: JSON.stringify(body) }); setSecret(""); setVText(""); toast.success(ok); await load(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect TikTok? Scheduled TikTok posts will fail until you connect again.")) return;
+    try { await api("/api/social/tiktok", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  const own = !!st.client_key && st.has_secret;
+  const ready = own || !!st.shared_app;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-full bg-black text-sm font-bold text-white">♪</span>
+        <h2 className="font-semibold">TikTok</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected · {st.username ? `@${st.username}` : st.name}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+      {st.status === "connected" ? (
+        <>
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span>How posts go to TikTok</span>
+            {(["inbox", "direct"] as const).map((m) => (
+              <label key={m} className="flex items-start gap-2">
+                <input type="radio" name="tiktok-mode" checked={st.post_mode === m} disabled={busy} onChange={() => void patch({ post_mode: m })} className="mt-1" />
+                <span>{m === "inbox"
+                  ? <><b>Send to my TikTok inbox</b> — open TikTok, add a sound if you like, tap Post. Works right away.</>
+                  : <><b>Post directly</b> — goes live by itself. Until TikTok reviews the app, this only works for a private TikTok account.</>}</span>
+              </label>
+            ))}
+          </div>
+          {st.post_mode === "direct" && (
+            <label className="text-sm">Who can see direct posts
+              <select value={st.privacy_level ?? ""} disabled={busy} onChange={(e) => void patch({ privacy_level: e.target.value })}
+                className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm">
+                <option value="">Everyone if allowed</option>
+                {st.privacy_options.map((p) => <option key={p} value={p}>{AUDIENCE[p] ?? p}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="text-xs text-muted-foreground">TikTok takes one video, or up to 35 photos as a photo post. Videos work straight away; photo posts need the link check below once.</p>
+          <details className="rounded-xl border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Photo posts: verify this CRM’s link with TikTok {st.verify_file ? "✓ file saved" : ""}</summary>
+            <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 text-muted-foreground">
+              <li>In your TikTok developer app open <b>URL properties</b> → Add → <b>URL prefix</b> and enter the link below.</li>
+              <li>TikTok gives you a file like <b>tiktokXXXX.txt</b>. Paste its name and the text inside it here, then Save.</li>
+              <li>Back in TikTok, click <b>Verify</b>.</li>
+            </ol>
+            <CopyRow label="URL prefix" value={st.media_prefix} />
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <input value={vFile} onChange={(e) => setVFile(e.target.value)} placeholder="tiktokXXXX.txt" className="h-10 rounded-xl border bg-background px-3 text-sm" />
+              <input value={vText} onChange={(e) => setVText(e.target.value)} placeholder="Text inside the file" className="h-10 rounded-xl border bg-background px-3 text-sm" />
+            </div>
+            <button type="button" disabled={busy || !vFile.trim() || !vText.trim()} onClick={() => void patch({ verify_file: vFile, verify_content: vText }, "Saved — now click Verify in TikTok")}
+              className="mt-2 rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">Save</button>
+          </details>
+          <div className="flex gap-2">
+            <a href="/api/social/tiktok/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {st.shared_app && !own && (
+            <a href="/api/social/tiktok/connect" className="self-start rounded-xl bg-black px-4 py-2 text-sm font-medium text-white">Connect TikTok</a>
+          )}
+          <OwnApp shared={!!st.shared_app && !own}>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+            <li>At <b>developers.tiktok.com</b> → Manage apps → <b>Connect an app</b> (or create one).</li>
+            <li>Add the products <b>Login Kit</b> and <b>Content Posting API</b> (turn on Direct Post). Scopes: user.info.basic, video.upload, video.publish.</li>
+            <li>In Login Kit add this <b>Redirect URI</b>, then copy the <b>Client key</b> and <b>Client secret</b>.</li>
+            <li>Paste them here, Save, then Connect TikTok.</li>
+          </ol>
+          <CopyRow label="Redirect URI" value={st.redirect_uri} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">Client key
+              <input value={key} onChange={(e) => setKey(e.target.value)} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+            <label className="text-sm">Client secret
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void patch({ client_key: key, ...(secret.trim() ? { client_secret: secret } : {}) })} disabled={busy || !key.trim()}
+              className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}</button>
+            <a href={ready ? "/api/social/tiktok/connect" : undefined} aria-disabled={!ready}
+              className={`rounded-xl bg-black px-3 py-1.5 text-sm font-medium text-white ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect TikTok</a>
+          </div>
+          </OwnApp>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- google business */
 
 interface GoogleStatus { shared_app?: boolean;
@@ -922,10 +1049,11 @@ function SettingsTab() {
         <LinkedinCard />
         <PinterestCard />
         <GoogleCard />
+        <TiktokCard />
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
+            YouTube needs its own developer app and approval before any CRM can post for you. It is next on the list.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
         </section>
@@ -999,7 +1127,10 @@ export function SocialApp() {
     const li = q.get("linkedin");
     const pi = q.get("pinterest");
     const go = q.get("google");
-    if (q.get("tab") === "settings" || th || li || pi || go) setTab("settings");
+    const tk = q.get("tiktok");
+    if (q.get("tab") === "settings" || th || li || pi || go || tk) setTab("settings");
+    if (tk === "connected") toast.success("TikTok connected 🎉");
+    if (tk === "error") toast.error(q.get("reason") ?? "Could not connect TikTok");
     if (go === "connected") toast.success("Google Business connected 🎉");
     if (go === "error") toast.error(q.get("reason") ?? "Could not connect Google Business");
     if (pi === "connected") toast.success("Pinterest connected 🎉");
@@ -1008,7 +1139,7 @@ export function SocialApp() {
     if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
     if (li === "connected") toast.success("LinkedIn connected 🎉");
     if (li === "error") toast.error(q.get("reason") ?? "Could not connect LinkedIn");
-    if (th || li || pi || go || q.get("tab")) window.history.replaceState(null, "", "/social");
+    if (th || li || pi || go || tk || q.get("tab")) window.history.replaceState(null, "", "/social");
   }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -1016,12 +1147,14 @@ export function SocialApp() {
   const [linkedin, setLinkedin] = useState<LinkedinInfo | null>(null);
   const [pinterest, setPinterest] = useState<PinterestInfo | null>(null);
   const [google, setGoogle] = useState<GoogleInfo | null>(null);
+  const [tiktok, setTiktok] = useState<TiktokInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null }>("/api/social/posts");
       setGoogle(j.google);
+      setTiktok(j.tiktok);
       setThreads(j.threads);
       setLinkedin(j.linkedin);
       setPinterest(j.pinterest);
@@ -1083,7 +1216,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} tiktok={tiktok} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">
