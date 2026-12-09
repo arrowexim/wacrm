@@ -25,7 +25,9 @@ export async function GET(request: Request) {
     const { data: pages } = await supabase.from('social_pages').select('id, page_name, instagram_username, status').eq('account_id', accountId)
     const { data: th } = await supabaseAdmin().from('social_threads').select('username, status').eq('account_id', accountId).maybeSingle()
     const threads = th?.status === 'connected' ? { username: (th.username as string | null) ?? null } : null
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads })
+    const { data: li } = await supabaseAdmin().from('social_linkedin').select('member_name, org_name, post_as, status').eq('account_id', accountId).maybeSingle()
+    const linkedin = li?.status === 'connected' ? { name: ((li.post_as === 'organization' && li.org_name) || li.member_name) as string | null } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin })
   } catch (err) {
     return toErrorResponse(err)
   }

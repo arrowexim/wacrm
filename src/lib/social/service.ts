@@ -12,9 +12,10 @@ import { alertOwner } from '@/lib/sales/owner-alert'
 import { logActivity } from '@/lib/leads/workflow'
 import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type Media, type NetworkResult } from './meta-publish'
 import { publishThreads, refreshToken, resumeThreads } from './threads'
+import { publishLinkedin, refreshLinkedinToken } from './linkedin'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram', 'threads'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -118,13 +119,25 @@ export async function threadsFor(db: Db, accountId: string): Promise<ThreadsAcco
   return data as ThreadsAccount
 }
 
+/** The LinkedIn author (member or company Page) and a live token. */
+export async function linkedinFor(db: Db, accountId: string): Promise<{ author: string; token: string } | null> {
+  const { data } = await db
+    .from('social_linkedin')
+    .select('member_urn, org_urn, post_as, token_encrypted, status')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!data?.token_encrypted || data.status !== 'connected') return null
+  const author = data.post_as === 'organization' && data.org_urn ? (data.org_urn as string) : (data.member_urn as string | null)
+  return author ? { author, token: decrypt(data.token_encrypted as string) } : null
+}
+
 /** Publish one post now (or finish one Meta was still processing). */
 export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
   const { data } = await db.from('social_posts').select('*').eq('id', postId).maybeSingle()
   if (!data) throw new Error('Post not found')
   const post = data as SocialPost
   const results: SocialPost['results'] = { ...(post.results ?? {}) }
-  const metaNets = post.networks.filter((n) => n !== 'threads' && !results[n]?.id)
+  const metaNets = post.networks.filter((n) => (n === 'facebook' || n === 'instagram') && !results[n]?.id)
   const page = metaNets.length ? await pageFor(db, post.account_id, post.page_id) : null
   await db.from('social_posts').update({ status: 'publishing', ...(page ? { page_id: page.id } : {}), updated_at: new Date().toISOString() }).eq('id', post.id)
   if (metaNets.length && !page) {
@@ -150,6 +163,10 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
         : await publishThreads(th.threads_user_id, token, post.caption, post.media)
     }
   }
+  if (post.networks.includes('linkedin') && !results.linkedin?.id) {
+    const li = await linkedinFor(db, post.account_id)
+    results.linkedin = li ? await publishLinkedin(li.author, li.token, post.caption, post.media) : { error: 'Connect LinkedIn first (Social → Settings)' }
+  }
   const status = overallStatus(post.networks, results)
   const patch = {
     results,
@@ -169,7 +186,7 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
 export async function writeCaption(
   db: Db,
   accountId: string,
-  input: { topic?: string; product?: { name: string; description?: string | null; price?: number | null; currency?: string | null; url?: string | null } | null; settings?: Partial<SocialSettings> | null; network?: string },
+  input: { topic?: string; draft?: string; action?: 'write' | 'improve' | 'shorter' | 'hashtags'; product?: { name: string; description?: string | null; price?: number | null; currency?: string | null; url?: string | null } | null; settings?: Partial<SocialSettings> | null; network?: string },
 ): Promise<string> {
   const config = await loadAiConfig(db, accountId, { requireActive: false })
   if (!config) throw new Error('Set up AI in Settings → AI first')
@@ -193,7 +210,16 @@ export async function writeCaption(
   ]
     .filter(Boolean)
     .join('\n')
-  const r = await generateReply({ config, systemPrompt: system, messages: [{ role: 'user', content: brief || 'Write a post about our business.' }] })
+  const draft = input.draft?.trim().slice(0, 3000)
+  const ask =
+    draft && input.action === 'improve'
+      ? `Rewrite this caption to sell better: stronger first line, clearer benefits, same facts, keep the call to action and hashtags.\n\n${draft}`
+      : draft && input.action === 'shorter'
+        ? `Make this caption about half as long. Keep the hook, the key facts, the call to action and 5–8 of the best hashtags.\n\n${draft}`
+        : draft && input.action === 'hashtags'
+          ? `Keep this caption word for word, and replace its hashtags with 12–15 better ones buyers search for, on the last line.\n\n${draft}`
+          : [brief, draft ? `Notes from the owner:\n${draft}` : ''].filter(Boolean).join('\n\n')
+  const r = await generateReply({ config, systemPrompt: system, messages: [{ role: 'user', content: ask || 'Write a post about our business.' }] })
   return r.text.trim().replace(/^["“]|["”]$/g, '')
 }
 
@@ -303,6 +329,7 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
     }
   }
   await refreshThreadsTokens(db, now)
+  await refreshLinkedinTokens(db, now)
   return { published, auto }
 }
 
@@ -389,4 +416,41 @@ export async function handleComment(
   }
   await db.from('social_comments').update({ lead_id: leadId, replied }).eq('comment_id', c.id)
   return 'lead'
+}
+
+/** LinkedIn tokens last 60 days: renew with the refresh token, else warn a week ahead. */
+export async function refreshLinkedinTokens(db: Db, now = new Date()): Promise<number> {
+  const soon = new Date(now.getTime() + 7 * 864e5).toISOString()
+  const { data } = await db
+    .from('social_linkedin')
+    .select('account_id, client_id, client_secret_encrypted, refresh_encrypted, token_expires_at, last_error')
+    .eq('status', 'connected')
+    .lte('token_expires_at', soon)
+    .limit(100)
+  let n = 0
+  for (const row of data ?? []) {
+    const expired = !!row.token_expires_at && new Date(row.token_expires_at as string) <= now
+    try {
+      if (!row.refresh_encrypted || !row.client_secret_encrypted) throw new Error('LinkedIn sign-in ends soon')
+      const t = await refreshLinkedinToken(row.client_id as string, decrypt(row.client_secret_encrypted as string), decrypt(row.refresh_encrypted as string))
+      await db
+        .from('social_linkedin')
+        .update({ token_encrypted: encrypt(t.token), ...(t.refresh ? { refresh_encrypted: encrypt(t.refresh) } : {}), token_expires_at: t.expiresAt, last_error: null, updated_at: now.toISOString() })
+        .eq('account_id', row.account_id)
+      n++
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.slice(0, 300) : 'Refresh failed'
+      if (row.last_error === msg && !expired) continue // already warned
+      await db.from('social_linkedin').update({ last_error: msg, ...(expired ? { status: 'error' } : {}), updated_at: now.toISOString() }).eq('account_id', row.account_id)
+      await alertOwner({
+        accountId: row.account_id as string,
+        kind: 'system',
+        priority: expired ? 'high' : 'default',
+        title: expired ? 'LinkedIn disconnected' : 'Reconnect LinkedIn this week',
+        message: 'LinkedIn sign-ins last 60 days. Click Reconnect in Social → Settings → LinkedIn.',
+        click: '/social',
+      })
+    }
+  }
+  return n
 }

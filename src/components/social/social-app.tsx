@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram" | "threads";
+type Network = "facebook" | "instagram" | "threads" | "linkedin";
+interface LinkedinInfo { name: string | null }
 interface ThreadsInfo { username: string | null }
 interface Media { url: string; type: "image" | "video" }
 interface Result { id?: string; url?: string; error?: string; pending?: string }
@@ -25,9 +26,10 @@ interface Page { id: string; page_name: string | null; instagram_username: strin
 const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
+  linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
-const SOON = ["LinkedIn", "Pinterest", "Google Business", "TikTok", "YouTube"];
+const SOON = ["Pinterest", "Google Business", "TikTok", "YouTube"];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -50,7 +52,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -83,14 +85,20 @@ function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; t
     if (networks.includes("instagram") && (caption.match(/#/g) ?? []).length > 30) out.push("Instagram allows 30 hashtags at most");
     if (networks.includes("threads") && media.length > 20) out.push("Threads allows 20 photos or videos at most");
     if (networks.includes("threads") && !threads) out.push("Connect Threads in Settings first");
+    if (networks.includes("linkedin") && !linkedin) out.push("Connect LinkedIn in Settings first");
+    if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
     return out;
-  }, [networks, media, caption, threads]);
+  }, [networks, media, caption, threads, linkedin]);
 
-  const ai = async () => {
-    if (!topic.trim() && !productId) { toast.error("Type what the post is about, or pick a product photo"); return; }
-    setBusy("ai");
+  const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
+    if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
+    if (action !== "write" && !caption.trim()) { toast.error("Write or generate a caption first"); return; }
+    setBusy(`ai-${action}`);
     try {
-      const j = await api<{ caption: string }>("/api/social/caption", { method: "POST", body: JSON.stringify({ topic, product_id: productId }) });
+      const j = await api<{ caption: string }>("/api/social/caption", {
+        method: "POST",
+        body: JSON.stringify({ topic: t, product_id: pid, draft: caption, action }),
+      });
       setCaption(j.caption);
     } catch (e) { toast.error(e instanceof Error ? e.message : "AI failed"); } finally { setBusy(null); }
   };
@@ -164,6 +172,7 @@ function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; t
                   className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-primary bg-primary/5 font-medium" : "opacity-60 hover:opacity-100"}`}>
                   <span className={`size-2.5 rounded-full ${NET[n].dot}`} />{NET[n].label}
                   {n === "instagram" && ig && <span className="text-xs text-muted-foreground">@{ig}</span>}
+                  {n === "linkedin" && (linkedin?.name ? <span className="text-xs text-muted-foreground">{linkedin.name}</span> : !linkedin && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "threads" && (threads?.username ? <span className="text-xs text-muted-foreground">@{threads.username}</span> : !threads && <span className="text-xs text-amber-600">connect</span>)}
                 </button>
               );
@@ -185,19 +194,27 @@ function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; t
           <div className="flex gap-2">
             <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What's the post about? e.g. New curly bundles in stock, 20% off this week"
               className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
-            <button type="button" onClick={() => void ai()} disabled={busy === "ai"}
+            <button type="button" onClick={() => void ai()} disabled={!!busy}
               className="flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60">
-              {busy === "ai" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Write
+              {busy === "ai-write" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Write
             </button>
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">Adds a hook, details, your call to action and hashtags. Pick a product photo below and AI uses its details too.</p>
         </div>
 
         <div>
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} placeholder="Caption…"
+          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} placeholder="Caption… (or type a few words and press Write — AI turns them into a full caption)"
             className="w-full resize-y rounded-2xl border bg-background p-3 text-sm leading-relaxed" />
           <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-            <span>{(caption.match(/#/g) ?? []).length} hashtags</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              {([["improve", "Improve"], ["shorter", "Shorter"], ["hashtags", "Better hashtags"]] as const).map(([a, label]) => (
+                <button key={a} type="button" onClick={() => void ai(a)} disabled={!!busy || !caption.trim()}
+                  className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/5 disabled:opacity-40">
+                  {busy === `ai-${a}` ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3" />}{label}
+                </button>
+              ))}
+              <span>{(caption.match(/#/g) ?? []).length} hashtags</span>
+            </span>
             <span className={caption.length > 2200 ? "text-red-600" : ""}>{caption.length.toLocaleString()} / 2,200</span>
           </div>
         </div>
@@ -269,6 +286,7 @@ function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; t
             setProductId(p.id);
             if (!topic) setTopic(p.name);
             setPicker(false);
+            if (!caption.trim()) void ai("write", p.id, topic || p.name);
           }}
         />
       )}
@@ -558,6 +576,99 @@ function ThreadsCard() {
   );
 }
 
+/* ---------------------------------------------------------------- linkedin */
+
+interface LinkedinStatus {
+  client_id: string; has_secret: boolean; member_name: string | null; org_urn: string | null; org_name: string | null;
+  post_as: "member" | "organization"; can_post_as_org: boolean; status: "not_connected" | "connected" | "error";
+  token_expires_at: string | null; last_error: string | null; redirect_uri: string;
+}
+
+function LinkedinCard() {
+  const [st, setSt] = useState<LinkedinStatus | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<LinkedinStatus>("/api/social/linkedin"); setSt(j); setClientId(j.client_id); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = async (body: Record<string, unknown>, ok = "Saved") => {
+    setBusy(true);
+    try { await api("/api/social/linkedin", { method: "PATCH", body: JSON.stringify(body) }); setSecret(""); toast.success(ok); await load(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect LinkedIn? Scheduled LinkedIn posts will fail until you connect again.")) return;
+    try { await api("/api/social/linkedin", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  const ready = !!st.client_id && st.has_secret;
+  const who = st.post_as === "organization" && st.org_name ? st.org_name : st.member_name;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-lg bg-[#0A66C2] text-sm font-bold text-white">in</span>
+        <h2 className="font-semibold">LinkedIn</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected · {who}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+      {st.status === "connected" ? (
+        <>
+          {st.org_name && (
+            <div className="flex flex-wrap gap-2 text-sm">
+              <span className="self-center text-muted-foreground">Post as:</span>
+              {([["organization", st.org_name], ["member", st.member_name ?? "Me"]] as const).map(([v, label]) => (
+                <button key={v} type="button" disabled={busy} onClick={() => void patch({ post_as: v }, "Updated")}
+                  className={`rounded-full border px-3 py-1 ${st.post_as === v ? "border-primary bg-primary/5 font-medium" : "opacity-60"}`}>{label}</button>
+              ))}
+            </div>
+          )}
+          {!st.can_post_as_org && (
+            <p className="text-xs text-muted-foreground">Posting as your personal profile. To post as the company Page, add the <b>Community Management API</b> product to your LinkedIn app (LinkedIn reviews it), then click Reconnect as company.</p>
+          )}
+          <p className="text-xs text-muted-foreground">LinkedIn sign-ins last 60 days{st.token_expires_at ? ` (this one until ${new Date(st.token_expires_at).toLocaleDateString()})` : ""}; you get an alert a week before.</p>
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/social/linkedin/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <a href="/api/social/linkedin/connect?org=1" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect as company</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+            <li>At <b>linkedin.com/developers/apps</b> click <b>Create app</b>: name it, link your company Page, add a logo, accept the terms. Then on the Page, verify the app (Settings → Verify).</li>
+            <li>In the app’s <b>Products</b> tab request <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b> (instant). For company Page posts also request <b>Community Management API</b>.</li>
+            <li>In the <b>Auth</b> tab add this redirect URL, then copy the <b>Client ID</b> and <b>Primary Client Secret</b>.</li>
+            <li>Paste them here, Save, then Connect LinkedIn.</li>
+          </ol>
+          <CopyRow label="Authorized redirect URL" value={st.redirect_uri} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">Client ID
+              <input value={clientId} onChange={(e) => setClientId(e.target.value)} autoComplete="off" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+            <label className="text-sm">Client Secret
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void patch({ client_id: clientId, ...(secret.trim() ? { client_secret: secret } : {}) })} disabled={busy || !clientId.trim()}
+              className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}</button>
+            <a href={ready ? "/api/social/linkedin/connect" : undefined} aria-disabled={!ready}
+              className={`rounded-xl bg-[#0A66C2] px-3 py-1.5 text-sm font-medium text-white ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect LinkedIn</a>
+            <a href={ready ? "/api/social/linkedin/connect?org=1" : undefined} aria-disabled={!ready}
+              className={`rounded-xl border px-3 py-1.5 text-sm ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect as company Page</a>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- settings */
 
 interface Settings {
@@ -581,10 +692,11 @@ function SettingsTab() {
       <div className="flex flex-col gap-5">
         <SocialPagesCard />
         <ThreadsCard />
+        <LinkedinCard />
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            LinkedIn, Pinterest, Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
+            Pinterest, Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
         </section>
@@ -655,20 +767,25 @@ export function SocialApp() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const th = q.get("threads");
-    if (q.get("tab") === "settings" || th) setTab("settings");
+    const li = q.get("linkedin");
+    if (q.get("tab") === "settings" || th || li) setTab("settings");
     if (th === "connected") toast.success("Threads connected 🎉");
     if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
-    if (th || q.get("tab")) window.history.replaceState(null, "", "/social");
+    if (li === "connected") toast.success("LinkedIn connected 🎉");
+    if (li === "error") toast.error(q.get("reason") ?? "Could not connect LinkedIn");
+    if (th || li || q.get("tab")) window.history.replaceState(null, "", "/social");
   }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [threads, setThreads] = useState<ThreadsInfo | null>(null);
+  const [linkedin, setLinkedin] = useState<LinkedinInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null }>("/api/social/posts");
       setThreads(j.threads);
+      setLinkedin(j.linkedin);
       setPosts(j.posts);
       setPages(j.pages);
     } catch { setPosts([]); }
@@ -727,7 +844,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">

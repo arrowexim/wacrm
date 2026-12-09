@@ -86,3 +86,20 @@ describe('Threads', async () => {
     expect(String(init.body)).toContain('media_type=TEXT')
   })
 })
+
+describe('LinkedIn', async () => {
+  const { linkedinText, makeLinkedinState, readLinkedinState, publishLinkedin } = await import('./linkedin')
+  it('escapes reserved characters and keeps hashtags', () => {
+    expect(linkedinText('Hair (raw) #rawhair @us')).toBe('Hair \\(raw\\) {hashtag|\\#|rawhair} \\@us')
+  })
+  it('signs the sign-in state', () => {
+    process.env.ENCRYPTION_KEY ||= 'test-key-for-threads-state-1234567890'
+    const id = '11111111-2222-3333-4444-555555555555'
+    expect(readLinkedinState(makeLinkedinState(id, true, 1_000), 2_000)).toEqual({ accountId: id, org: true })
+  })
+  it('posts text and reads the post id from the header', async () => {
+    const f = vi.fn(async () => ({ ok: true, status: 201, text: async () => '', headers: new Headers({ 'x-restli-id': 'urn:li:share:9' }) }) as unknown as Response)
+    const r = await publishLinkedin('urn:li:person:a', 'tok', 'Hello', [], f as never)
+    expect(r).toEqual({ id: 'urn:li:share:9', url: 'https://www.linkedin.com/feed/update/urn:li:share:9/' })
+  })
+})
