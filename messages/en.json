@@ -58,7 +58,8 @@
     "menuProfile": "Profile",
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
-    "emailCampaigns": "Email campaigns"
+    "emailCampaigns": "Email campaigns",
+    "social": "Social"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -77,7 +78,8 @@
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
     "emailCampaigns": "Email campaigns",
-    "apps": "Apps"
+    "apps": "Apps",
+    "social": "Social"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"

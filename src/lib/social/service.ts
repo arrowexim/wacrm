@@ -1,0 +1,335 @@
+// ============================================================
+// Social marketing: publish posts, write captions with AI, run the
+// schedule and the daily auto post, and turn buying comments into
+// leads with a private reply.
+// ============================================================
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { decrypt } from '@/lib/whatsapp/encryption'
+import { loadAiConfig } from '@/lib/ai/config'
+import { generateReply } from '@/lib/ai/generate'
+import { alertOwner } from '@/lib/sales/owner-alert'
+import { logActivity } from '@/lib/leads/workflow'
+import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type Media, type NetworkResult } from './meta-publish'
+
+type Db = SupabaseClient
+export const NETWORKS = ['facebook', 'instagram'] as const
+export type Network = (typeof NETWORKS)[number]
+
+export interface SocialPost {
+  id: string
+  account_id: string
+  page_id: string | null
+  caption: string
+  media: Media[]
+  networks: Network[]
+  status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'failed'
+  scheduled_at: string | null
+  published_at: string | null
+  results: Partial<Record<Network, NetworkResult>>
+  source: 'manual' | 'auto'
+  product_id: string | null
+}
+
+export interface SocialSettings {
+  auto_enabled: boolean
+  auto_time: string
+  auto_timezone: string
+  auto_networks: Network[]
+  auto_review: boolean
+  auto_last_on: string | null
+  brand_voice: string | null
+  cta: string | null
+  comment_leads: boolean
+  comment_reply: string | null
+}
+
+export const DEFAULT_SETTINGS: SocialSettings = {
+  auto_enabled: false,
+  auto_time: '18:00',
+  auto_timezone: 'Asia/Kolkata',
+  auto_networks: ['facebook', 'instagram'],
+  auto_review: false,
+  auto_last_on: null,
+  brand_voice: null,
+  cta: null,
+  comment_leads: true,
+  comment_reply: null,
+}
+
+export const DEFAULT_COMMENT_REPLY =
+  "Hi! Thanks for your interest 🙏 We've sent you the details here. Tell us what you're looking for and we'll share prices and photos."
+
+export function cleanMedia(v: unknown): Media[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .filter((m): m is Media => !!m && typeof m === 'object' && typeof (m as Media).url === 'string' && /^https:\/\//.test((m as Media).url))
+    .map((m): Media => ({ url: m.url.slice(0, 1000), type: m.type === 'video' ? 'video' : 'image' }))
+    .slice(0, 10)
+}
+
+export function cleanNetworks(v: unknown): Network[] {
+  const list = Array.isArray(v) ? v.filter((n): n is Network => (NETWORKS as readonly string[]).includes(String(n))) : []
+  return [...new Set(list)]
+}
+
+/** What a post can't do, so the composer can warn before saving. */
+export function postProblems(caption: string, media: Media[], networks: Network[]): string[] {
+  const out: string[] = []
+  if (!networks.length) out.push('Pick at least one network')
+  if (networks.includes('instagram') && !media.length) out.push('Instagram needs a photo or video')
+  if (networks.includes('instagram') && caption.length > 2200) out.push('Instagram captions are limited to 2,200 characters')
+  if (networks.includes('instagram') && (caption.match(/#/g) ?? []).length > 30) out.push('Instagram allows at most 30 hashtags')
+  if (!caption.trim() && !media.length) out.push('Write something or add a photo')
+  return out
+}
+
+async function pageFor(db: Db, accountId: string, pageRowId: string | null) {
+  let q = db.from('social_pages').select('id, page_id, instagram_id, token_encrypted, status').eq('account_id', accountId)
+  if (pageRowId) q = q.eq('id', pageRowId)
+  const { data } = await q.order('created_at').limit(1).maybeSingle()
+  return data as { id: string; page_id: string; instagram_id: string | null; token_encrypted: string } | null
+}
+
+function overallStatus(networks: Network[], results: SocialPost['results']): SocialPost['status'] {
+  const done = networks.filter((n) => results[n]?.id).length
+  const pending = networks.some((n) => results[n]?.pending)
+  if (pending) return 'publishing'
+  if (done === networks.length) return 'published'
+  return done > 0 ? 'partial' : 'failed'
+}
+
+/** Publish one post now (or finish one Meta was still processing). */
+export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
+  const { data } = await db.from('social_posts').select('*').eq('id', postId).maybeSingle()
+  if (!data) throw new Error('Post not found')
+  const post = data as SocialPost
+  const page = await pageFor(db, post.account_id, post.page_id)
+  const results: SocialPost['results'] = { ...(post.results ?? {}) }
+  if (!page) {
+    for (const n of post.networks) if (!results[n]?.id) results[n] = { error: 'Connect your Facebook Page first (Social → Settings)' }
+  } else {
+    await db.from('social_posts').update({ status: 'publishing', page_id: page.id, updated_at: new Date().toISOString() }).eq('id', post.id)
+    const token = decrypt(page.token_encrypted)
+    for (const n of post.networks) {
+      if (results[n]?.id) continue
+      if (n === 'facebook') results.facebook = await publishFacebook(page.page_id, token, post.caption, post.media)
+      if (n === 'instagram') {
+        if (!page.instagram_id) results.instagram = { error: 'No Instagram account is linked to this Facebook Page' }
+        else if (results.instagram?.pending) results.instagram = await resumeInstagram(page.instagram_id, token, results.instagram.pending)
+        else results.instagram = await publishInstagram(page.instagram_id, token, post.caption, post.media)
+      }
+    }
+  }
+  const status = overallStatus(post.networks, results)
+  const patch = {
+    results,
+    status,
+    published_at: status === 'published' || status === 'partial' ? new Date().toISOString() : post.published_at,
+    updated_at: new Date().toISOString(),
+  }
+  await db.from('social_posts').update(patch).eq('id', post.id)
+  if (status === 'failed' || status === 'partial') {
+    const why = post.networks.map((n) => results[n]?.error && `${n}: ${results[n]?.error}`).filter(Boolean).join(' · ')
+    await alertOwner({ accountId: post.account_id, kind: 'system', priority: 'high', title: 'A social post did not publish', message: why.slice(0, 300), click: '/social' })
+  }
+  return { ...post, ...patch } as SocialPost
+}
+
+/** AI caption: hook, short details, call to action, hashtags. */
+export async function writeCaption(
+  db: Db,
+  accountId: string,
+  input: { topic?: string; product?: { name: string; description?: string | null; price?: number | null; currency?: string | null; url?: string | null } | null; settings?: Partial<SocialSettings> | null; network?: string },
+): Promise<string> {
+  const config = await loadAiConfig(db, accountId, { requireActive: false })
+  if (!config) throw new Error('Set up AI in Settings → AI first')
+  const { data: acct } = await db.from('accounts').select('name').eq('id', accountId).maybeSingle()
+  const p = input.product
+  const brief = [
+    p ? `Product: ${p.name}` : '',
+    p?.description ? `Details: ${p.description.slice(0, 800)}` : '',
+    p?.price ? `Price: ${p.currency ?? ''} ${p.price}` : '',
+    p?.url ? `Link: ${p.url}` : '',
+    input.topic ? `Post idea: ${input.topic.slice(0, 600)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const system = [
+    `You write social media captions for ${acct?.name ?? 'a business'}.`,
+    'Write ONE ready-to-post caption for Instagram and Facebook: a strong first line hook, 2–4 short lines of real benefits (no made-up claims, prices or facts beyond what you are given), a clear call to action, then 8–15 relevant hashtags on the last line.',
+    'Use a few fitting emojis. Keep it under 1,500 characters. Reply with the caption only — no quotes, no notes.',
+    input.settings?.brand_voice ? `Brand voice: ${input.settings.brand_voice}` : '',
+    input.settings?.cta ? `Always end the text (before the hashtags) with this call to action: ${input.settings.cta}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const r = await generateReply({ config, systemPrompt: system, messages: [{ role: 'user', content: brief || 'Write a post about our business.' }] })
+  return r.text.trim().replace(/^["“]|["”]$/g, '')
+}
+
+export async function loadSettings(db: Db, accountId: string): Promise<SocialSettings> {
+  const { data } = await db.from('social_settings').select('*').eq('account_id', accountId).maybeSingle()
+  return { ...DEFAULT_SETTINGS, ...(data ?? {}) } as SocialSettings
+}
+
+/** Local date + minutes-of-day in a time zone. */
+export function localNow(timeZone: string, now = new Date()): { date: string; minutes: number } {
+  let tz = timeZone
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz })
+  } catch {
+    tz = 'UTC'
+  }
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  )
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) }
+}
+
+/** Daily auto post for one account, if it's due. Returns what happened. */
+export async function runAutoPost(db: Db, accountId: string, s: SocialSettings, now = new Date()): Promise<string> {
+  const { date, minutes } = localNow(s.auto_timezone, now)
+  const [h, m] = s.auto_time.split(':').map(Number)
+  if (s.auto_last_on === date || minutes < (h || 0) * 60 + (m || 0)) return 'not due'
+  // Claim today first so two cron runs can't both post.
+  const { data: claimed } = await db
+    .from('social_settings')
+    .update({ auto_last_on: date })
+    .eq('account_id', accountId)
+    .or(`auto_last_on.is.null,auto_last_on.neq.${date}`)
+    .select('account_id')
+  if (!claimed?.length) return 'already done'
+
+  // A product with a photo that wasn't auto-posted in the last 45 days.
+  const since = new Date(now.getTime() - 45 * 864e5).toISOString()
+  const { data: recent } = await db.from('social_posts').select('product_id').eq('account_id', accountId).not('product_id', 'is', null).gte('created_at', since).limit(1000)
+  const used = new Set((recent ?? []).map((r) => r.product_id as string))
+  const { data: products } = await db
+    .from('products')
+    .select('id, name, description, image_url, price, price_currency, page_url')
+    .eq('account_id', accountId)
+    .eq('active', true)
+    .not('image_url', 'is', null)
+    .limit(500)
+  const pool = (products ?? []).filter((p) => /^https:\/\//.test(String(p.image_url)) && !used.has(p.id as string))
+  const pick = (pool.length ? pool : (products ?? []).filter((p) => /^https:\/\//.test(String(p.image_url))))
+  if (!pick.length) return 'no product photos'
+  const product = pick[Math.floor(Math.random() * pick.length)]
+
+  const caption = await writeCaption(db, accountId, {
+    product: { name: product.name as string, description: product.description as string | null, price: product.price as number | null, currency: product.price_currency as string | null, url: product.page_url as string | null },
+    settings: s,
+  })
+  const { data: post, error } = await db
+    .from('social_posts')
+    .insert({
+      account_id: accountId,
+      caption,
+      media: [{ url: product.image_url, type: 'image' }],
+      networks: s.auto_networks.length ? s.auto_networks : ['facebook', 'instagram'],
+      status: s.auto_review ? 'draft' : 'scheduled',
+      scheduled_at: now.toISOString(),
+      source: 'auto',
+      product_id: product.id,
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(error.message)
+  if (s.auto_review) {
+    await alertOwner({ accountId, kind: 'system', title: "Today's post is ready for your OK", message: `${product.name}: tap to review and publish.`, click: '/social' })
+    return 'draft ready'
+  }
+  const done = await publishPost(db, post.id as string)
+  return done.status
+}
+
+/** Cron: publish due posts, finish Instagram videos, run daily auto posts. */
+export async function runSocialCron(db: Db, now = new Date()): Promise<{ published: number; auto: number }> {
+  let published = 0
+  const { data: due } = await db
+    .from('social_posts')
+    .select('id')
+    .or(`and(status.eq.scheduled,scheduled_at.lte.${now.toISOString()}),status.eq.publishing`)
+    .order('scheduled_at')
+    .limit(25)
+  for (const p of due ?? []) {
+    try {
+      await publishPost(db, p.id as string)
+      published++
+    } catch (err) {
+      console.warn('[social] publish failed', err)
+    }
+  }
+  let auto = 0
+  const { data: autos } = await db.from('social_settings').select('*').eq('auto_enabled', true).limit(200)
+  for (const s of autos ?? []) {
+    try {
+      const r = await runAutoPost(db, s.account_id as string, { ...DEFAULT_SETTINGS, ...s } as SocialSettings, now)
+      if (r !== 'not due' && r !== 'already done') auto++
+    } catch (err) {
+      console.warn('[social] auto post failed', err)
+    }
+  }
+  return { published, auto }
+}
+
+const INTENT = /\b(price|prices|pricing|cost|how much|rate|rates|wholesale|bulk|moq|order|buy|interested|available|availability|ship|shipping|deliver|dm|inbox|whatsapp|details|info|catalog|catalogue|sample|quote|contact|number)\b|\?|💰|💲|📩/i
+
+/** Does this comment sound like a buyer? */
+export function isBuyingComment(text: string): boolean {
+  return INTENT.test(text)
+}
+
+/** A comment on a post: buyers become a lead and get a private reply. */
+export async function handleComment(
+  db: Db,
+  page: { id: string; account_id: string; page_id: string; instagram_id: string | null; token_encrypted: string },
+  network: 'facebook' | 'instagram',
+  c: { id: string; text: string; fromId?: string; fromName?: string },
+): Promise<'ignored' | 'lead'> {
+  if (!c.id || !c.text.trim() || c.fromId === page.page_id || c.fromId === page.instagram_id) return 'ignored'
+  const s = await loadSettings(db, page.account_id)
+  if (!s.comment_leads || !isBuyingComment(c.text)) return 'ignored'
+  const { error: dup } = await db.from('social_comments').insert({ comment_id: c.id, account_id: page.account_id, network })
+  if (dup) return 'ignored'
+
+  const externalId = `${network === 'instagram' ? 'igc' : 'fbc'}:${c.fromId ?? c.id}`
+  const { data: existing } = await db.from('leads').select('id, status').eq('account_id', page.account_id).eq('external_id', externalId).maybeSingle()
+  let leadId = existing && existing.status !== 'won' && existing.status !== 'lost' ? (existing.id as string) : null
+  const where = network === 'instagram' ? 'Instagram comment' : 'Facebook comment'
+  if (!leadId) {
+    const name = (c.fromName ? (network === 'instagram' ? `@${c.fromName}` : c.fromName) : `${network === 'instagram' ? 'Instagram' : 'Facebook'} buyer`).slice(0, 120)
+    const { data, error } = await db
+      .from('leads')
+      .insert({
+        account_id: page.account_id,
+        name,
+        source: network,
+        source_detail: where,
+        external_id: externalId,
+        status: 'new',
+        score: 'warm',
+        interest: c.text.slice(0, 500),
+        notes: `Reply in Meta Business Suite: https://business.facebook.com/latest/inbox/all?asset_id=${page.page_id}`,
+        last_reply_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+    if (error) throw new Error(error.message)
+    leadId = data.id as string
+    await alertOwner({ accountId: page.account_id, kind: 'buyer', priority: 'high', title: `New buyer from a ${where.toLowerCase()}`, message: `${name}: ${c.text.slice(0, 160)}`, click: `/leads/${leadId}` })
+  }
+  await logActivity(db as never, { accountId: page.account_id, leadId, kind: 'reply', body: `${where}: ${c.text.slice(0, 1000)}` })
+  let replied = false
+  try {
+    await privateReply(network, { pageId: page.page_id, igId: page.instagram_id }, decrypt(page.token_encrypted), c.id, s.comment_reply?.trim() || DEFAULT_COMMENT_REPLY)
+    replied = true
+  } catch (err) {
+    console.warn('[social] private reply failed', err instanceof Error ? err.message : err)
+  }
+  await db.from('social_comments').update({ lead_id: leadId, replied }).eq('comment_id', c.id)
+  return 'lead'
+}

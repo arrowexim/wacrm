@@ -9,7 +9,7 @@
 // ============================================================
 
 import {
-  BarChart3, Bell, Bot, Boxes, LayoutDashboard, ListChecks, Mail, MessageSquare, Package, Radio, Receipt, Send, Share2, Store, Sun, Target, Users, UsersRound, Wallet, Zap, type LucideIcon,
+  BarChart3, Bell, Megaphone, Bot, Boxes, LayoutDashboard, ListChecks, Mail, MessageSquare, Package, Radio, Receipt, Send, Share2, Store, Sun, Target, Users, UsersRound, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
 
 export type ModuleGroup = "today" | "sell" | "marketing" | "stock" | "money";
@@ -55,6 +55,7 @@ export const MODULES: Module[] = [
   { id: "agents", labelKey: "aiAgents", label: "AI agents", hint: "The AI that answers buyers", icon: Bot, href: "/agents", group: "sell" },
 
   { id: "broadcasts", labelKey: "broadcasts", label: "Broadcasts", hint: "Send one message to many buyers", icon: Radio, href: "/broadcasts", group: "marketing" },
+  { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Instagram and Facebook", icon: Megaphone, href: "/social", group: "marketing" },
   { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" },
   { id: "share", labelKey: "share", label: "Catalogue & website", hint: "Share links, photos, website chat", icon: Share2, href: "/share", appHref: "/app/share", group: "marketing" },
   { id: "automations", labelKey: "automations", label: "Automations", hint: "If this happens, do that", icon: Zap, href: "/automations", group: "marketing" },

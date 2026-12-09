@@ -20,6 +20,7 @@ const COLORS: Record<string, string> = {
   agents: "from-purple-500 to-indigo-700",
   broadcasts: "from-orange-500 to-red-500",
   "email-campaigns": "from-blue-500 to-indigo-600",
+  social: "from-pink-500 via-fuchsia-500 to-violet-600",
   share: "from-pink-500 to-rose-600",
   automations: "from-yellow-400 to-amber-600",
   products: "from-lime-500 to-green-600",

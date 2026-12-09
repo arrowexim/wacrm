@@ -1,0 +1,624 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Image as ImageIcon, Link2, Loader2, Megaphone, PenLine, Send,
+  Settings2, Sparkles, Trash2, Upload, Video, X, XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
+import { uploadAccountMedia } from "@/lib/storage/upload-media";
+import { SocialPagesCard } from "@/components/sales/social-pages-card";
+
+type Network = "facebook" | "instagram";
+interface Media { url: string; type: "image" | "video" }
+interface Result { id?: string; url?: string; error?: string; pending?: string }
+interface Post {
+  id: string; caption: string; media: Media[]; networks: Network[];
+  status: "draft" | "scheduled" | "publishing" | "published" | "partial" | "failed";
+  scheduled_at: string | null; published_at: string | null; results: Partial<Record<Network, Result>>;
+  source: "manual" | "auto"; created_at: string;
+}
+interface Page { id: string; page_name: string | null; instagram_username: string | null; status: string }
+
+const NET: Record<Network, { label: string; dot: string; chip: string }> = {
+  facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
+  instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
+};
+const SOON = ["LinkedIn", "Pinterest", "Google Business", "TikTok", "YouTube"];
+const STATUS: Record<Post["status"], { label: string; cls: string }> = {
+  draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
+  scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
+  publishing: { label: "Publishing", cls: "bg-amber-500/10 text-amber-600" },
+  published: { label: "Published", cls: "bg-emerald-500/10 text-emerald-600" },
+  partial: { label: "Partly posted", cls: "bg-orange-500/10 text-orange-600" },
+  failed: { label: "Failed", cls: "bg-red-500/10 text-red-600" },
+};
+
+const when = (p: Post) => new Date(p.published_at ?? p.scheduled_at ?? p.created_at);
+const fmt = (d: Date) => d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new Error(j.error ?? "Something went wrong");
+  return j;
+}
+
+/* ---------------------------------------------------------------- composer */
+
+function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: () => void; editing: Post | null; clear: () => void }) {
+  const [caption, setCaption] = useState("");
+  const [media, setMedia] = useState<Media[]>([]);
+  const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
+  const [mode, setMode] = useState<"now" | "schedule" | "draft">("now");
+  const [at, setAt] = useState(() => localInput(new Date(Date.now() + 3600_000)));
+  const [topic, setTopic] = useState("");
+  const [productId, setProductId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    setCaption(editing.caption);
+    setMedia(editing.media);
+    setNetworks(editing.networks);
+    setMode(editing.scheduled_at && new Date(editing.scheduled_at) > new Date() ? "schedule" : "draft");
+    if (editing.scheduled_at) setAt(localInput(new Date(editing.scheduled_at)));
+  }, [editing]);
+
+  const reset = () => {
+    setCaption(""); setMedia([]); setTopic(""); setProductId(null); setMode("now"); clear();
+  };
+
+  const problems = useMemo(() => {
+    const out: string[] = [];
+    if (!networks.length) out.push("Pick a network");
+    if (networks.includes("instagram") && !media.length) out.push("Instagram needs a photo or video");
+    if (networks.includes("instagram") && caption.length > 2200) out.push("Instagram caption is over 2,200 characters");
+    if ((caption.match(/#/g) ?? []).length > 30) out.push("Instagram allows 30 hashtags at most");
+    return out;
+  }, [networks, media, caption]);
+
+  const ai = async () => {
+    if (!topic.trim() && !productId) { toast.error("Type what the post is about, or pick a product photo"); return; }
+    setBusy("ai");
+    try {
+      const j = await api<{ caption: string }>("/api/social/caption", { method: "POST", body: JSON.stringify({ topic, product_id: productId }) });
+      setCaption(j.caption);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "AI failed"); } finally { setBusy(null); }
+  };
+
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy("upload");
+    try {
+      for (const f of Array.from(files).slice(0, 10 - media.length)) {
+        const type = f.type.startsWith("video") ? "video" : "image";
+        if (f.size > 16 * 1024 * 1024) { toast.error(`${f.name} is over 16 MB`); continue; }
+        const { publicUrl } = await uploadAccountMedia("chat-media", f);
+        setMedia((m) => [...m, { url: publicUrl, type }]);
+      }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); } finally { setBusy(null); if (fileRef.current) fileRef.current.value = ""; }
+  };
+
+  const addUrl = () => {
+    const url = window.prompt("Paste a link to a photo or video (https://…)");
+    if (!url || !/^https:\/\//.test(url)) return;
+    setMedia((m) => [...m, { url, type: /\.(mp4|mov|m4v)(\?|$)/i.test(url) ? "video" : "image" }]);
+  };
+
+  const save = async () => {
+    setBusy("save");
+    try {
+      if (editing) {
+        await api(`/api/social/posts/${editing.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ caption, media, networks, scheduled_at: new Date(at).toISOString(), status: mode === "draft" ? "draft" : "scheduled" }),
+        });
+        if (mode === "now") await api(`/api/social/posts/${editing.id}/publish`, { method: "POST" });
+        toast.success(mode === "now" ? "Posted" : "Saved");
+      } else {
+        const j = await api<{ post: Post }>("/api/social/posts", {
+          method: "POST",
+          body: JSON.stringify({ caption, media, networks, when: mode, scheduled_at: new Date(at).toISOString(), product_id: productId }),
+        });
+        const s = j.post.status;
+        if (s === "published") toast.success("Posted 🎉");
+        else if (s === "publishing") toast.success("Meta is processing the video — it will go live in a few minutes");
+        else if (s === "scheduled") toast.success(`Scheduled for ${fmt(new Date(at))}`);
+        else if (s === "draft") toast.success("Draft saved");
+        else toast.error("Some networks failed — see Posts");
+      }
+      reset();
+      onDone();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(null); }
+  };
+
+  const connected = pages.length > 0;
+  const ig = pages[0]?.instagram_username;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+      <div className="flex flex-col gap-4 rounded-3xl border bg-card p-5 shadow-sm">
+        {editing && (
+          <div className="flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm text-primary">
+            <PenLine className="size-4" /> Editing a {STATUS[editing.status].label.toLowerCase()} post
+            <button type="button" onClick={reset} className="ml-auto text-xs underline">New post instead</button>
+          </div>
+        )}
+
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Post to</p>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(NET) as Network[]).map((n) => {
+              const on = networks.includes(n);
+              return (
+                <button key={n} type="button" onClick={() => setNetworks((v) => (on ? v.filter((x) => x !== n) : [...v, n]))}
+                  className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-primary bg-primary/5 font-medium" : "opacity-60 hover:opacity-100"}`}>
+                  <span className={`size-2.5 rounded-full ${NET[n].dot}`} />{NET[n].label}
+                  {n === "instagram" && ig && <span className="text-xs text-muted-foreground">@{ig}</span>}
+                </button>
+              );
+            })}
+            {SOON.map((s) => (
+              <span key={s} title="Coming next — needs that network's app approval" className="flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
+                {s} · soon
+              </span>
+            ))}
+          </div>
+          {!connected && <p className="mt-2 text-xs text-amber-600">Connect your Facebook Page in the Settings tab to publish.</p>}
+        </div>
+
+        <div className="rounded-2xl border bg-gradient-to-br from-primary/5 to-fuchsia-500/5 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-medium"><Sparkles className="size-4 text-primary" /> Write with AI</p>
+          <div className="flex gap-2">
+            <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What's the post about? e.g. New curly bundles in stock, 20% off this week"
+              className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
+            <button type="button" onClick={() => void ai()} disabled={busy === "ai"}
+              className="flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60">
+              {busy === "ai" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Write
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">Adds a hook, details, your call to action and hashtags. Pick a product photo below and AI uses its details too.</p>
+        </div>
+
+        <div>
+          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} placeholder="Caption…"
+            className="w-full resize-y rounded-2xl border bg-background p-3 text-sm leading-relaxed" />
+          <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+            <span>{(caption.match(/#/g) ?? []).length} hashtags</span>
+            <span className={caption.length > 2200 ? "text-red-600" : ""}>{caption.length.toLocaleString()} / 2,200</span>
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Photos & video ({media.length}/10)</p>
+          <div className="flex flex-wrap gap-2">
+            {media.map((m, i) => (
+              <div key={m.url + i} className="group relative size-24 overflow-hidden rounded-xl border bg-muted">
+                {m.type === "video" ? (
+                  <div className="flex size-full items-center justify-center"><Video className="size-6 text-muted-foreground" /></div>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.url} alt="" className="size-full object-cover" />
+                )}
+                <button type="button" aria-label="Remove" onClick={() => setMedia((v) => v.filter((_, j) => j !== i))}
+                  className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100">
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+            {media.length < 10 && (
+              <>
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy === "upload"}
+                  className="flex size-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs text-muted-foreground hover:bg-muted">
+                  {busy === "upload" ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />} Upload
+                </button>
+                <button type="button" onClick={() => setPicker(true)}
+                  className="flex size-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs text-muted-foreground hover:bg-muted">
+                  <ImageIcon className="size-5" /> Product photo
+                </button>
+                <button type="button" onClick={addUrl}
+                  className="flex size-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs text-muted-foreground hover:bg-muted">
+                  <Link2 className="size-5" /> From link
+                </button>
+              </>
+            )}
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,video/mp4,video/quicktime" multiple hidden onChange={(e) => void upload(e.target.files)} />
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">JPG/PNG photos or MP4 video up to 16 MB. 2–10 photos make a carousel.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+          {(["now", "schedule", "draft"] as const).map((m) => (
+            <button key={m} type="button" onClick={() => setMode(m)}
+              className={`rounded-full px-3.5 py-1.5 text-sm ${mode === m ? "bg-foreground text-background" : "bg-muted"}`}>
+              {m === "now" ? "Post now" : m === "schedule" ? "Schedule" : "Save draft"}
+            </button>
+          ))}
+          {mode === "schedule" && (
+            <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-9 rounded-xl border bg-background px-2 text-sm" />
+          )}
+          <button type="button" onClick={() => void save()} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || !connected))}
+            className="ml-auto flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-fuchsia-600 px-5 text-sm font-semibold text-white shadow disabled:opacity-50">
+            {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : mode === "schedule" ? <Clock className="size-4" /> : mode === "draft" ? <PenLine className="size-4" /> : <Send className="size-4" />}
+            {mode === "now" ? "Publish" : mode === "schedule" ? "Schedule" : "Save draft"}
+          </button>
+        </div>
+        {mode !== "draft" && problems.length > 0 && <p className="-mt-2 text-xs text-amber-600">{problems.join(" · ")}</p>}
+      </div>
+
+      <Preview caption={caption} media={media} name={pages[0]?.instagram_username ?? pages[0]?.page_name ?? "your_business"} />
+
+      {picker && (
+        <ProductPicker
+          onClose={() => setPicker(false)}
+          onPick={(p) => {
+            setMedia((m) => [...m, { url: p.image_url, type: "image" }]);
+            setProductId(p.id);
+            if (!topic) setTopic(p.name);
+            setPicker(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Preview({ caption, media, name }: { caption: string; media: Media[]; name: string }) {
+  const first = media[0];
+  return (
+    <div className="lg:sticky lg:top-4 lg:self-start">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Preview</p>
+      <div className="overflow-hidden rounded-3xl border bg-card shadow-sm">
+        <div className="flex items-center gap-2 px-3 py-2.5">
+          <span className="size-8 rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 p-[2px]"><span className="block size-full rounded-full bg-card" /></span>
+          <span className="text-sm font-semibold">{name}</span>
+        </div>
+        <div className="relative aspect-square bg-muted">
+          {first ? (
+            first.type === "video" ? (
+              <video src={first.url} className="size-full object-cover" muted playsInline />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={first.url} alt="" className="size-full object-cover" />
+            )
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"><ImageIcon className="size-8" /><span className="text-xs">Your photo appears here</span></div>
+          )}
+          {media.length > 1 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">1/{media.length}</span>}
+        </div>
+        <div className="max-h-60 overflow-y-auto px-3 py-3 text-sm">
+          <span className="font-semibold">{name} </span>
+          <span className="whitespace-pre-wrap">{caption || <span className="text-muted-foreground">Your caption…</span>}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductPicker({ onClose, onPick }: { onClose: () => void; onPick: (p: { id: string; name: string; image_url: string }) => void }) {
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<{ id: string; name: string; image_url: string }[] | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void api<{ products: { id: string; name: string; image_url: string }[] }>(`/api/social/products?q=${encodeURIComponent(q)}`)
+        .then((j) => setItems(j.products))
+        .catch(() => setItems([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6" onClick={onClose}>
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-t-3xl bg-card p-4 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center gap-2">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products…" className="h-10 flex-1 rounded-xl border bg-background px-3 text-sm" />
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 hover:bg-muted"><X className="size-4" /></button>
+        </div>
+        <div className="grid grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+          {items === null && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
+          {items?.length === 0 && <p className="col-span-full text-sm text-muted-foreground">No products with photos found.</p>}
+          {items?.map((p) => (
+            <button key={p.id} type="button" onClick={() => onPick(p)} className="overflow-hidden rounded-xl border text-left hover:ring-2 hover:ring-primary">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.image_url} alt="" className="aspect-square w-full object-cover" />
+              <p className="line-clamp-2 p-1.5 text-xs">{p.name}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- calendar */
+
+function Calendar({ posts, onOpen }: { posts: Post[]; onOpen: (p: Post) => void }) {
+  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const days = useMemo(() => {
+    const start = new Date(month);
+    start.setDate(1 - ((start.getDay() + 6) % 7));
+    return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  }, [month]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, Post[]>();
+    for (const p of posts) {
+      const k = when(p).toDateString();
+      m.set(k, [...(m.get(k) ?? []), p]);
+    }
+    return m;
+  }, [posts]);
+  const today = new Date().toDateString();
+  return (
+    <div className="rounded-3xl border bg-card p-4 shadow-sm">
+      <div className="mb-3 flex items-center gap-2">
+        <h3 className="text-lg font-semibold">{month.toLocaleString(undefined, { month: "long", year: "numeric" })}</h3>
+        <div className="ml-auto flex gap-1">
+          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronLeft className="size-4" /></button>
+          <button type="button" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }} className="rounded-lg border px-2.5 text-sm hover:bg-muted">Today</button>
+          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronRight className="size-4" /></button>
+        </div>
+      </div>
+      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border bg-border text-xs">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="bg-muted/60 px-2 py-1.5 font-medium text-muted-foreground">{d}</div>)}
+        {days.map((d) => {
+          const list = byDay.get(d.toDateString()) ?? [];
+          const other = d.getMonth() !== month.getMonth();
+          return (
+            <div key={d.toISOString()} className={`min-h-24 bg-card p-1.5 ${other ? "opacity-40" : ""}`}>
+              <span className={`inline-flex size-6 items-center justify-center rounded-full ${d.toDateString() === today ? "bg-primary font-semibold text-primary-foreground" : ""}`}>{d.getDate()}</span>
+              <div className="mt-1 flex flex-col gap-1">
+                {list.slice(0, 3).map((p) => (
+                  <button key={p.id} type="button" onClick={() => onOpen(p)} className={`flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-left ${STATUS[p.status].cls}`}>
+                    {p.media[0]?.type === "image" && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.media[0].url} alt="" className="size-4 shrink-0 rounded object-cover" />
+                    )}
+                    <span className="truncate">{when(p).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} {p.caption.slice(0, 30)}</span>
+                  </button>
+                ))}
+                {list.length > 3 && <span className="px-1 text-muted-foreground">+{list.length - 3} more</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- posts */
+
+function PostCard({ p, onChanged, onEdit }: { p: Post; onChanged: () => void; onEdit: (p: Post) => void }) {
+  const [busy, setBusy] = useState(false);
+  const publish = async () => {
+    setBusy(true);
+    try { await api(`/api/social/posts/${p.id}/publish`, { method: "POST" }); toast.success("Posted"); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } finally { setBusy(false); onChanged(); }
+  };
+  const remove = async () => {
+    if (!window.confirm("Remove this post from the CRM? Nothing is deleted on Facebook or Instagram.")) return;
+    try { await api(`/api/social/posts/${p.id}`, { method: "DELETE" }); onChanged(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  const editable = ["draft", "scheduled", "failed"].includes(p.status);
+  return (
+    <div className="flex gap-3 rounded-2xl border bg-card p-3 shadow-sm">
+      <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+        {p.media[0]?.type === "image" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.media[0].url} alt="" className="size-full object-cover" />
+        ) : (
+          <div className="flex size-full items-center justify-center">{p.media[0] ? <Video className="size-5" /> : <Megaphone className="size-5 text-muted-foreground" />}</div>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className={`rounded-full px-2 py-0.5 font-medium ${STATUS[p.status].cls}`}>{STATUS[p.status].label}</span>
+          {p.source === "auto" && <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-violet-600">Auto</span>}
+          <span className="text-muted-foreground">{fmt(when(p))}</span>
+        </div>
+        <p className="mt-1 line-clamp-2 text-sm">{p.caption || <span className="text-muted-foreground">No caption</span>}</p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+          {p.networks.map((n) => {
+            const r = p.results?.[n];
+            return (
+              <span key={n} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${NET[n].chip}`} title={r?.error}>
+                {r?.id ? <CheckCircle2 className="size-3" /> : r?.error ? <XCircle className="size-3" /> : <Clock className="size-3" />}
+                {NET[n].label}
+                {r?.url && <a href={r.url} target="_blank" rel="noreferrer" className="underline"><ExternalLink className="size-3" /></a>}
+              </span>
+            );
+          })}
+        </div>
+        {p.networks.some((n) => p.results?.[n]?.error) && (
+          <p className="mt-1 text-xs text-red-600">{p.networks.map((n) => p.results?.[n]?.error && `${NET[n].label}: ${p.results?.[n]?.error}`).filter(Boolean).join(" · ")}</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        {editable && (
+          <>
+            <button type="button" onClick={() => void publish()} disabled={busy} className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground disabled:opacity-60">
+              {busy ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />} Post now
+            </button>
+            <button type="button" onClick={() => onEdit(p)} className="rounded-lg border px-2.5 py-1 text-xs">Edit</button>
+            <button type="button" onClick={() => void remove()} aria-label="Remove" className="flex justify-center rounded-lg px-2.5 py-1 text-xs text-muted-foreground hover:text-red-600"><Trash2 className="size-3.5" /></button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- settings */
+
+interface Settings {
+  auto_enabled: boolean; auto_time: string; auto_timezone: string; auto_networks: Network[]; auto_review: boolean;
+  brand_voice: string | null; cta: string | null; comment_leads: boolean; comment_reply: string | null;
+}
+
+function SettingsTab() {
+  const [s, setS] = useState<Settings | null>(null);
+  const [defReply, setDefReply] = useState("");
+  useEffect(() => {
+    void api<{ settings: Settings; defaultCommentReply: string }>("/api/social/settings").then((j) => { setS(j.settings); setDefReply(j.defaultCommentReply); });
+  }, []);
+  const save = async (patch: Partial<Settings>) => {
+    setS((v) => (v ? { ...v, ...patch } : v));
+    try { await api("/api/social/settings", { method: "PATCH", body: JSON.stringify(patch) }); toast.success("Saved"); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); }
+  };
+  if (!s) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <div className="flex flex-col gap-5">
+        <SocialPagesCard />
+        <section className="rounded-2xl border bg-card p-4">
+          <h2 className="font-semibold">More networks</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            LinkedIn, Pinterest, Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
+        </section>
+      </div>
+      <div className="flex flex-col gap-5">
+        <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold">Auto daily post</h2>
+            <Switch className="ml-auto" checked={s.auto_enabled} onCheckedChange={(v: boolean) => void save({ auto_enabled: v })} />
+          </div>
+          <p className="text-sm text-muted-foreground">Every day AI picks a product photo (not posted in the last 45 days), writes the caption and posts it.</p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>Post at</span>
+            <input type="time" value={s.auto_time} onChange={(e) => void save({ auto_time: e.target.value })} className="h-9 rounded-xl border bg-background px-2" />
+            <select value={s.auto_timezone} onChange={(e) => void save({ auto_timezone: e.target.value })} className="h-9 rounded-xl border bg-background px-2">
+              {Array.from(new Set([s.auto_timezone, "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/London", "Africa/Lagos", "Asia/Dubai", "UTC"])).map((z) => <option key={z}>{z}</option>)}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            {(Object.keys(NET) as Network[]).map((n) => {
+              const on = s.auto_networks.includes(n);
+              return (
+                <button key={n} type="button" onClick={() => void save({ auto_networks: on ? s.auto_networks.filter((x) => x !== n) : [...s.auto_networks, n] })}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${on ? "border-primary bg-primary/5" : "opacity-60"}`}>
+                  <span className={`size-2 rounded-full ${NET[n].dot}`} />{NET[n].label}
+                </button>
+              );
+            })}
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={s.auto_review} onCheckedChange={(v: boolean) => void save({ auto_review: v })} />
+            Ask me before posting (makes a draft and alerts you)
+          </label>
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+          <h2 className="font-semibold">Caption style</h2>
+          <label className="text-sm">
+            Brand voice
+            <textarea defaultValue={s.brand_voice ?? ""} onBlur={(e) => e.target.value !== (s.brand_voice ?? "") && void save({ brand_voice: e.target.value })} rows={2}
+              placeholder="e.g. Premium, confident, factory-direct. Talk to salon owners and resellers." className="mt-1 w-full rounded-xl border bg-background p-2 text-sm" />
+          </label>
+          <label className="text-sm">
+            Call to action added to every caption
+            <input defaultValue={s.cta ?? ""} onBlur={(e) => e.target.value !== (s.cta ?? "") && void save({ cta: e.target.value })}
+              placeholder="e.g. DM us or WhatsApp +91 98841 11108 for the wholesale price list" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+          </label>
+        </section>
+
+        <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold">Comments to leads</h2>
+            <Switch className="ml-auto" checked={s.comment_leads} onCheckedChange={(v: boolean) => void save({ comment_leads: v })} />
+          </div>
+          <p className="text-sm text-muted-foreground">When someone comments &quot;price?&quot;, &quot;wholesale&quot;, &quot;how much&quot; and similar, they become a lead, you get an alert, and they get this private reply:</p>
+          <textarea defaultValue={s.comment_reply ?? ""} placeholder={defReply} onBlur={(e) => e.target.value !== (s.comment_reply ?? "") && void save({ comment_reply: e.target.value })} rows={3}
+            className="w-full rounded-xl border bg-background p-2 text-sm" />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- app */
+
+export function SocialApp() {
+  const [tab, setTab] = useState<"create" | "calendar" | "posts" | "settings">("create");
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [editing, setEditing] = useState<Post | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const j = await api<{ posts: Post[]; pages: Page[] }>("/api/social/posts");
+      setPosts(j.posts);
+      setPages(j.pages);
+    } catch { setPosts([]); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const [loadedAt] = useState(() => Date.now());
+  const stats = useMemo(() => {
+    const list = posts ?? [];
+    const monthAgo = loadedAt - 30 * 864e5;
+    return {
+      scheduled: list.filter((p) => p.status === "scheduled").length,
+      published: list.filter((p) => (p.status === "published" || p.status === "partial") && when(p).getTime() > monthAgo).length,
+      drafts: list.filter((p) => p.status === "draft").length,
+      failed: list.filter((p) => p.status === "failed").length,
+    };
+  }, [posts, loadedAt]);
+
+  const edit = (p: Post) => { setEditing(p); setTab("create"); };
+  const TABS = [
+    { id: "create", label: "Create", icon: PenLine },
+    { id: "calendar", label: "Calendar", icon: CalendarDays },
+    { id: "posts", label: "Posts", icon: Megaphone },
+    { id: "settings", label: "Settings", icon: Settings2 },
+  ] as const;
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-500 p-5 text-white shadow-lg sm:p-6">
+        <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative flex flex-wrap items-end gap-4">
+          <div>
+            <p className="flex items-center gap-2 text-sm/none opacity-90"><Megaphone className="size-4" /> Social marketing</p>
+            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Post, schedule and grow</h1>
+            <p className="mt-1 text-sm opacity-90">
+              {pages.length ? `Connected: ${pages[0].page_name ?? "Facebook Page"}${pages[0].instagram_username ? ` · @${pages[0].instagram_username}` : ""}` : "Connect your Facebook Page and Instagram in Settings"}
+            </p>
+          </div>
+          <div className="ml-auto grid grid-cols-4 gap-2 text-center">
+            {[["Scheduled", stats.scheduled], ["Posted (30d)", stats.published], ["Drafts", stats.drafts], ["Failed", stats.failed]].map(([l, v]) => (
+              <div key={l as string} className="rounded-2xl bg-white/15 px-3 py-2 backdrop-blur">
+                <p className="text-xl font-bold">{v as number}</p>
+                <p className="text-[11px] opacity-90">{l as string}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" onClick={() => setTab(t.id)}
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${tab === t.id ? "bg-primary font-medium text-primary-foreground shadow" : "text-muted-foreground hover:bg-muted"}`}>
+            <t.icon className="size-4" />{t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "create" && <Composer pages={pages} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
+      {tab === "posts" && (
+        <div className="flex flex-col gap-2">
+          {posts === null && <Loader2 className="size-5 animate-spin" />}
+          {posts?.length === 0 && <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No posts yet. Create your first one.</p>}
+          {posts?.map((p) => <PostCard key={p.id} p={p} onChanged={() => void load()} onEdit={edit} />)}
+        </div>
+      )}
+      {tab === "settings" && <SettingsTab />}
+    </div>
+  );
+}

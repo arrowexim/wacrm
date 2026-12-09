@@ -58,7 +58,8 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
-    "emailCampaigns": "Campanhas de e-mail"
+    "emailCampaigns": "Campanhas de e-mail",
+    "social": "Redes sociais"
   },
   "Header": {
     "dashboard": "Painel",
@@ -77,7 +78,8 @@
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
     "emailCampaigns": "Campanhas de e-mail",
-    "apps": "Aplicativos"
+    "apps": "Aplicativos",
+    "social": "Redes sociais"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"

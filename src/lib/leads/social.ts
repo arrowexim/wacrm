@@ -18,6 +18,7 @@ import { countryFromPhone } from './index'
 import { logActivity } from './workflow'
 import { cleanEmail, cleanPhone, sendFirstReply, type CaptureSettings } from './capture'
 import { alertOwner } from '@/lib/sales/owner-alert'
+import { handleComment } from '@/lib/social/service'
 
 type Db = SupabaseClient
 const GRAPH = 'https://graph.facebook.com/v21.0'
@@ -54,7 +55,7 @@ export async function connectSocialPage(db: Db, accountId: string, rawToken: str
     { params: { fields: 'id,name,category,instagram_business_account{id,username}' } },
   )
   if (!me.category) throw new Error('This is a personal (user) token. Paste the token of your Facebook Page instead')
-  await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen' } })
+  await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen,feed' } })
   const ig = me.instagram_business_account ?? null
   const { data: other } = await db.from('social_pages').select('account_id').eq('page_id', me.id).maybeSingle()
   if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another Sellora account')
@@ -246,7 +247,22 @@ async function handleDm(db: Db, page: SocialPage, channel: 'instagram' | 'facebo
 interface MetaEntry {
   id: string
   messaging?: { sender?: { id?: string }; recipient?: { id?: string }; message?: { text?: string; is_echo?: boolean; attachments?: unknown[] } }[]
-  changes?: { field?: string; value?: { leadgen_id?: string; page_id?: string; form_id?: string } }[]
+  changes?: {
+    field?: string
+    value?: {
+      leadgen_id?: string
+      page_id?: string
+      form_id?: string
+      // feed (Facebook comment) / comments (Instagram)
+      item?: string
+      verb?: string
+      comment_id?: string
+      message?: string
+      id?: string
+      text?: string
+      from?: { id?: string; name?: string; username?: string }
+    }
+  }[]
 }
 
 /** Handle one verified webhook body for object `page` or `instagram`. */
@@ -270,6 +286,15 @@ export async function handleSocialWebhook(db: Db, body: { object?: string; entry
         handled++
       }
       for (const c of entry.changes ?? []) {
+        const v = c.value
+        if (c.field === 'feed' && v?.item === 'comment' && v.verb === 'add' && v.comment_id) {
+          if ((await handleComment(db, p, 'facebook', { id: v.comment_id, text: v.message ?? '', fromId: v.from?.id, fromName: v.from?.name })) === 'lead') handled++
+          continue
+        }
+        if (c.field === 'comments' && ig && v?.id) {
+          if ((await handleComment(db, p, 'instagram', { id: v.id, text: v.text ?? '', fromId: v.from?.id, fromName: v.from?.username })) === 'lead') handled++
+          continue
+        }
         if (c.field !== 'leadgen' || !p.lead_ads_on || !c.value?.leadgen_id) continue
         await handleLeadgen(db, p, c.value.leadgen_id, c.value.form_id)
         handled++

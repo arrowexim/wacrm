@@ -121,12 +121,12 @@ export function SocialPagesCard() {
               <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
                 <li>
                   In your Meta app (developers.facebook.com → your app → Webhooks), pick <b>Page</b>, add this callback URL and verify token, and subscribe to
-                  <b> messages</b> and <b>leadgen</b>. Do the same for <b>Instagram</b> with <b>messages</b>.
+                  <b> messages</b>, <b>leadgen</b> and <b>feed</b>. Do the same for <b>Instagram</b> with <b>messages</b> and <b>comments</b>.
                 </li>
                 <li>Make sure your Instagram professional account is linked to the Facebook Page.</li>
                 <li>
-                  In Graph API Explorer pick your app, add pages_show_list, pages_manage_metadata, pages_messaging, pages_read_engagement, leads_retrieval,
-                  instagram_basic and instagram_manage_messages, then under &quot;User or Page&quot; choose your Page and copy its token. Paste it below yourself.
+                  In Graph API Explorer pick your app, add pages_show_list, pages_manage_metadata, pages_messaging, pages_read_engagement, pages_manage_posts, pages_manage_engagement,
+                  leads_retrieval, instagram_basic, instagram_manage_messages, instagram_content_publish and instagram_manage_comments, then under &quot;User or Page&quot; choose your Page and copy its token. Paste it below yourself.
                 </li>
               </ol>
               <div className="mt-2 flex flex-col gap-1.5">

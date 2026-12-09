@@ -44,4 +44,22 @@ export function startInternalCron() {
   // First run shortly after start, then every 30 minutes.
   setTimeout(() => void run(), 2 * 60_000).unref?.()
   setInterval(() => void run(), EVERY_MS).unref?.()
+
+  // Social posts are scheduled to the minute, so they get their own
+  // 5-minute timer (scheduled posts go out within 5 minutes of their time).
+  let socialBusy = false
+  const social = async () => {
+    if (socialBusy) return
+    socialBusy = true
+    try {
+      const { GET } = await import('@/app/api/social/cron/route')
+      const res = await GET(new Request('http://internal/api/social/cron', { headers: { 'x-cron-secret': secret } }))
+      if (res.status !== 200) console.warn(`[cron] /api/social/cron -> ${res.status}`)
+    } catch (err) {
+      console.warn('[cron] /api/social/cron failed:', err instanceof Error ? err.message : err)
+    } finally {
+      socialBusy = false
+    }
+  }
+  setInterval(() => void social(), 5 * 60_000).unref?.()
 }

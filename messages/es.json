@@ -58,7 +58,8 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
-    "emailCampaigns": "Campañas de email"
+    "emailCampaigns": "Campañas de email",
+    "social": "Redes sociales"
   },
   "Header": {
     "dashboard": "Panel",
@@ -77,7 +78,8 @@
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
     "emailCampaigns": "Campañas de email",
-    "apps": "Aplicaciones"
+    "apps": "Aplicaciones",
+    "social": "Redes sociales"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

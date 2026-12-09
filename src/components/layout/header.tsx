@@ -21,6 +21,7 @@ import { AskAiButton } from "@/components/ai/ask-ai";
 
 const pageTitles: Record<string, string> = {
   "/home": "apps",
+  "/social": "social",
   "/dashboard": "dashboard",
   "/inbox": "inbox",
   "/notifications": "notifications",
