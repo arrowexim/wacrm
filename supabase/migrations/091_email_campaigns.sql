@@ -1,6 +1,6 @@
 -- ============================================================
 -- 091_email_campaigns.sql — bulk email campaigns (Amazon SES)
---
+-- (renumbered from 089: two migrations shared that number)
 --   email_sender_configs     one per account: the account's own SES keys
 --                            (secret AES-256-GCM-encrypted, never returned),
 --                            from address, reply-to, footer address.
