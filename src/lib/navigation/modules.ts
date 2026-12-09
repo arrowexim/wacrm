@@ -55,7 +55,7 @@ export const MODULES: Module[] = [
   { id: "agents", labelKey: "aiAgents", label: "AI agents", hint: "The AI that answers buyers", icon: Bot, href: "/agents", group: "sell" },
 
   { id: "broadcasts", labelKey: "broadcasts", label: "Broadcasts", hint: "Send one message to many buyers", icon: Radio, href: "/broadcasts", group: "marketing" },
-  { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Instagram, Facebook and Threads", icon: Megaphone, href: "/social", group: "marketing" },
+  { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Facebook, Instagram, Threads, LinkedIn, Pinterest, TikTok and Google", icon: Megaphone, href: "/social", group: "marketing" },
   { id: "ads", labelKey: "ads", label: "Ads", hint: "Run ads on Meta, Google and Apple", icon: Rocket, href: "/ads", group: "marketing" },
   { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" },
   { id: "share", labelKey: "share", label: "Catalogue & website", hint: "Share links, photos, website chat", icon: Share2, href: "/share", appHref: "/app/share", group: "marketing" },

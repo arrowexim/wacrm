@@ -39,7 +39,7 @@ const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
   google: { label: "Google Business", dot: "bg-gradient-to-tr from-[#4285F4] via-[#34A853] to-[#FBBC05]", chip: "bg-[#4285F4]/10 text-[#1A73E8]" },
-  tiktok: { label: "TikTok", dot: "bg-black dark:bg-white", chip: "bg-black/10 text-black dark:bg-white/10 dark:text-white" },
+  tiktok: { label: "TikTok", dot: "bg-gradient-to-tr from-cyan-400 to-rose-500", chip: "bg-cyan-500/10 text-cyan-600" },
   pinterest: { label: "Pinterest", dot: "bg-[#E60023]", chip: "bg-[#E60023]/10 text-[#E60023]" },
   linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
