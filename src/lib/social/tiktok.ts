@@ -161,6 +161,8 @@ function friendly(code?: string, message?: string, status?: number): string {
     case 'scope_not_authorized':
       return 'TikTok sign-in expired or is missing a permission — click Reconnect in Settings.'
   }
+  if (message && /latest version/i.test(message))
+    return 'TikTok says the TikTok app on your phone is too old to receive posts in its inbox. Update the TikTok app, or switch TikTok to "Post directly" in Settings.'
   return message || code || `TikTok returned ${status}`
 }
 
