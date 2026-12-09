@@ -46,16 +46,58 @@ export interface SocialPage {
 }
 
 /** Check a pasted Page token, subscribe the Page to our app and save it. */
+type PageNode = { id: string; name?: string; category?: string; access_token?: string; instagram_business_account?: { id: string; username?: string } }
+const PAGE_FIELDS = 'id,name,category,instagram_business_account{id,username}'
+
+/** Swap a short-lived user token for a 60-day one (needs this server's Meta app). */
+async function longLivedUserToken(token: string): Promise<string> {
+  const appId = process.env.META_APP_ID?.trim()
+  const secrets = (process.env.META_APP_SECRET ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  if (!appId) return token
+  for (const secret of secrets) {
+    try {
+      const r = await graph<{ access_token?: string }>('oauth/access_token', token, {
+        params: { grant_type: 'fb_exchange_token', client_id: appId, client_secret: secret, fb_exchange_token: token },
+      })
+      if (r.access_token) return r.access_token
+    } catch {
+      /* try the next secret, else keep the token as it is */
+    }
+  }
+  return token
+}
+
+/**
+ * Accepts a Page token, or a user token from the Graph API Explorer: then
+ * it is made long-lived and swapped for the Page's own token (a Page token
+ * from a long-lived user token does not expire).
+ */
+async function resolvePageToken(rawToken: string): Promise<{ token: string; me: PageNode }> {
+  try {
+    const me = await graph<PageNode>('me', rawToken, { params: { fields: PAGE_FIELDS } })
+    if (me.category) return { token: rawToken, me }
+  } catch (err) {
+    if (!/nonexisting field|category/i.test(err instanceof Error ? err.message : '')) throw err
+  }
+  const userToken = await longLivedUserToken(rawToken)
+  const pages = await graph<{ data: PageNode[] }>('me/accounts', userToken, { params: { fields: `${PAGE_FIELDS},access_token`, limit: '50' } })
+  const list = (pages.data ?? []).filter((p) => p.access_token)
+  if (!list.length) throw new Error('This token cannot see any Facebook Page. When generating it, select your Page and allow pages_show_list')
+  const page = list.find((p) => p.instagram_business_account) ?? list[0]
+  const { access_token, ...me } = page
+  return { token: access_token!, me }
+}
+
 export async function connectSocialPage(db: Db, accountId: string, rawToken: string): Promise<{ pageName: string; instagram: string | null }> {
-  const token = rawToken.trim()
-  if (token.length < 30) throw new Error('That does not look like a Page access token')
-  const me = await graph<{ id: string; name?: string; category?: string; instagram_business_account?: { id: string; username?: string } }>(
-    'me',
-    token,
-    { params: { fields: 'id,name,category,instagram_business_account{id,username}' } },
-  )
-  if (!me.category) throw new Error('This is a personal (user) token. Paste the token of your Facebook Page instead')
-  await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen,feed' } })
+  const raw = rawToken.trim().replace(/\s+/g, '')
+  if (raw.length < 30) throw new Error('That does not look like an access token')
+  const { token, me } = await resolvePageToken(raw)
+  try {
+    await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen,feed' } })
+  } catch (err) {
+    // Posting still works; DMs, comments and Lead Ads need pages_manage_metadata.
+    console.warn('[social] could not subscribe the Page to webhooks', err instanceof Error ? err.message : err)
+  }
   const ig = me.instagram_business_account ?? null
   const { data: other } = await db.from('social_pages').select('account_id').eq('page_id', me.id).maybeSingle()
   if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another Orchidra account')
