@@ -812,7 +812,7 @@ function PinterestCard() {
 interface TiktokStatus { shared_app?: boolean;
   client_key: string; has_secret: boolean; name: string | null; username: string | null; post_mode: "inbox" | "direct";
   privacy_level: string | null; privacy_options: string[]; verify_file: string;
-  status: "not_connected" | "connected" | "error"; last_error: string | null; redirect_uri: string; media_prefix: string;
+  status: "not_connected" | "connected" | "error"; last_error: string | null; redirect_uri: string; media_prefix: string; site_prefix: string;
 }
 const AUDIENCE: Record<string, string> = {
   PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me",
@@ -875,22 +875,7 @@ function TiktokCard() {
               </select>
             </label>
           )}
-          <p className="text-xs text-muted-foreground">TikTok takes one video, or up to 35 photos as a photo post. Videos work straight away; photo posts need the link check below once.</p>
-          <details className="rounded-xl border p-3 text-sm">
-            <summary className="cursor-pointer font-medium">Photo posts: verify this CRM’s link with TikTok {st.verify_file ? "✓ file saved" : ""}</summary>
-            <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 text-muted-foreground">
-              <li>In your TikTok developer app open <b>URL properties</b> → Add → <b>URL prefix</b> and enter the link below.</li>
-              <li>TikTok gives you a file like <b>tiktokXXXX.txt</b>. Paste its name and the text inside it here, then Save.</li>
-              <li>Back in TikTok, click <b>Verify</b>.</li>
-            </ol>
-            <CopyRow label="URL prefix" value={st.media_prefix} />
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <input value={vFile} onChange={(e) => setVFile(e.target.value)} placeholder="tiktokXXXX.txt" className="h-10 rounded-xl border bg-background px-3 text-sm" />
-              <input value={vText} onChange={(e) => setVText(e.target.value)} placeholder="Text inside the file" className="h-10 rounded-xl border bg-background px-3 text-sm" />
-            </div>
-            <button type="button" disabled={busy || !vFile.trim() || !vText.trim()} onClick={() => void patch({ verify_file: vFile, verify_content: vText }, "Saved — now click Verify in TikTok")}
-              className="mt-2 rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">Save</button>
-          </details>
+          <p className="text-xs text-muted-foreground">TikTok takes one video, or up to 35 photos as a photo post. Videos work straight away; photo posts need the website check below once.</p>
           <div className="flex gap-2">
             <a href="/api/social/tiktok/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
             <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
@@ -926,6 +911,22 @@ function TiktokCard() {
           </OwnApp>
         </>
       )}
+      <details className="rounded-xl border p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Verify this CRM’s website with TikTok {st.verify_file ? "✓ file saved" : ""}</summary>
+        <p className="mt-2 text-muted-foreground">TikTok asks once to check you own this site (needed for the app review and for photo posts).</p>
+        <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 text-muted-foreground">
+          <li>In your TikTok developer app open <b>URL properties</b> → Add → <b>URL prefix</b> and enter the link below.</li>
+          <li>TikTok gives you a file like <b>tiktokXXXX.txt</b>. Paste its name and the text inside it here, then Save.</li>
+          <li>Back in TikTok, click <b>Verify</b>.</li>
+        </ol>
+        <CopyRow label="URL prefix" value={st.site_prefix} />
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <input value={vFile} onChange={(e) => setVFile(e.target.value)} placeholder="tiktokXXXX.txt" className="h-10 rounded-xl border bg-background px-3 text-sm" />
+          <input value={vText} onChange={(e) => setVText(e.target.value)} placeholder="Text inside the file" className="h-10 rounded-xl border bg-background px-3 text-sm" />
+        </div>
+        <button type="button" disabled={busy || !vFile.trim() || !vText.trim()} onClick={() => void patch({ verify_file: vFile, verify_content: vText }, "Saved — now click Verify in TikTok")}
+          className="mt-2 rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">Save</button>
+      </details>
     </section>
   );
 }

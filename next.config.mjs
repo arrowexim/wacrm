@@ -155,6 +155,11 @@ const nextConfig = {
    * they apply to every response regardless of which cache rule
    * matched.
    */
+  // TikTok checks site ownership with a file at the site root
+  // (tiktokXXXX.txt); the text comes from Social → Settings → TikTok.
+  async rewrites() {
+    return [{ source: "/:file(tiktok[A-Za-z0-9_\\-]+\\.txt)", destination: "/api/social/tiktok/m/:file" }];
+  },
   async headers() {
     return [
       {

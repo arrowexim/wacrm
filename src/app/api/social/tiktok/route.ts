@@ -5,6 +5,7 @@ import { encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { PRIVACY, tiktokCreatorInfo, tiktokMediaPrefix, tiktokRedirectUri } from '@/lib/social/tiktok'
 import { sharedApp } from '@/lib/social/platform-apps'
+import { siteUrl } from '@/lib/social/threads'
 import { tiktokFor } from '@/lib/social/service'
 
 /** TikTok status, and the audiences the account allows. Never returns the secret or token. */
@@ -45,6 +46,7 @@ export async function GET() {
       last_error: data?.last_error ?? infoError,
       redirect_uri: tiktokRedirectUri(),
       media_prefix: tiktokMediaPrefix(),
+      site_prefix: `${siteUrl()}/`,
       shared_app: !!sharedApp('tiktok'),
     })
   } catch (err) {
