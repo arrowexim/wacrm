@@ -69,7 +69,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     if (!loading && !user) router.push("/login");
   }, [user, loading, router]);
 
-  // Inside the Sellora Android app, the phone's back button goes back a
+  // Inside the Orchidra Android app, the phone's back button goes back a
   // screen instead of closing the app (exits only from the first screen).
   useEffect(() => {
     const cap = (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor;

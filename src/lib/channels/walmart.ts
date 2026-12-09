@@ -2,8 +2,8 @@
 // Walmart Marketplace (US) connector: orders, items and stock.
 //
 // The owner creates API keys in Walmart Seller Center → Settings →
-// API Key Management (Developer Portal) and gives Sellora the Client ID
-// and Client Secret. Sellora swaps them for a 15-minute access token.
+// API Key Management (Developer Portal) and gives Orchidra the Client ID
+// and Client Secret. Orchidra swaps them for a 15-minute access token.
 //
 // Walmart collects the buyer's payment, so every order that isn't
 // cancelled counts as paid. Each Walmart SKU becomes one product with

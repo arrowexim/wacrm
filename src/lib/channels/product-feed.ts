@@ -4,7 +4,7 @@
 //
 // One RSS 2.0 file in Google's product format; Meta reads the same
 // format. Every product option is one item, grouped by product, with
-// Sellora's own price and stock. Google and Meta fetch the private
+// Orchidra's own price and stock. Google and Meta fetch the private
 // feed link on a schedule, so no keys are stored.
 // ============================================================
 

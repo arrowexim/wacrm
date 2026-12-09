@@ -86,7 +86,7 @@ export function CaptureSettings() {
       <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
         <h2 className="font-semibold">Get leads from your website and links</h2>
         <p className="text-sm text-muted-foreground">
-          Sellora makes two pages for you: an <b>enquiry form</b> and a <b>get-a-quote page</b> where buyers pick products and see prices. Put them on
+          Orchidra makes two pages for you: an <b>enquiry form</b> and a <b>get-a-quote page</b> where buyers pick products and see prices. Put them on
           your website, Instagram bio, WhatsApp status or emails. Every message lands here as a lead, and you get an alert.
         </p>
         <button disabled={busy} onClick={() => run(() => call("POST"), "Your links are ready")} className="h-10 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50">
@@ -144,7 +144,7 @@ export function CaptureSettings() {
           <Switch className="ml-auto" checked={c.reply_enabled} disabled={busy || !d.templates.length} onCheckedChange={(v: boolean) => void patch({ reply_enabled: v }, v ? "Instant reply is on" : "Instant reply is off")} />
         </div>
         <p className="text-sm text-muted-foreground">
-          When someone sends the form or a quote request with a WhatsApp number, Sellora sends them your message within a minute. WhatsApp only allows an
+          When someone sends the form or a quote request with a WhatsApp number, Orchidra sends them your message within a minute. WhatsApp only allows an
           approved template for a first message. If it has {"{{1}}"}, the buyer&apos;s first name goes there. When they reply, your AI agent takes over the
           chat.
         </p>
@@ -205,7 +205,7 @@ export function CaptureSettings() {
           <Switch className="ml-auto" checked={c.cart_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ cart_enabled: v }, v ? "Cart recovery is on" : "Cart recovery is off")} />
         </div>
         <p className="text-sm text-muted-foreground">
-          When someone leaves a cart at checkout on your connected store (Wix), Sellora makes a hot lead with what they picked and sends one WhatsApp
+          When someone leaves a cart at checkout on your connected store (Wix), Orchidra makes a hot lead with what they picked and sends one WhatsApp
           reminder. In the template, {"{{1}}"} is their first name and {"{{2}}"} the link back to their checkout. If they pay later, the lead is marked won.
         </p>
         {c.cart_enabled && (

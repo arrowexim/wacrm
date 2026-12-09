@@ -222,7 +222,7 @@ export interface Notification {
   body?: string;
   read_at?: string;
   created_at: string;
-  /** Sellora alerts: buyer, order, payment, lead, followup, system. */
+  /** Orchidra alerts: buyer, order, payment, lead, followup, system. */
   kind?: string | null;
   /** Where tapping the alert goes (in-app path or full URL). */
   link?: string | null;

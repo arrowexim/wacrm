@@ -37,7 +37,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return toErrorResponse(err)
   }
   const { id } = await params
-  // Products and stock created from the store stay in Sellora.
+  // Products and stock created from the store stay in Orchidra.
   const { error } = await supabaseAdmin().from('sales_channels').delete().eq('id', id).eq('account_id', ctx.accountId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })

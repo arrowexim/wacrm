@@ -1,7 +1,7 @@
 "use client";
 
 // ============================================================
-// Phone alerts inside the Sellora Android app.
+// Phone alerts inside the Orchidra Android app.
 //
 // The app is a Capacitor shell that loads this site, so the native
 // PushNotifications plugin is reached through window.Capacitor.Plugins.
@@ -29,12 +29,12 @@ function plugin(): PushPlugin | null {
   return (cap.Plugins?.PushNotifications as PushPlugin | undefined) ?? null
 }
 
-/** True inside a Sellora app build that can receive phone alerts. */
+/** True inside a Orchidra app build that can receive phone alerts. */
 export function phonePushSupported(): boolean {
   return typeof navigator !== 'undefined' && /SelloraPush/.test(navigator.userAgent) && plugin() !== null
 }
 
-/** True inside the Sellora app at all (old builds included). */
+/** True inside the Orchidra app at all (old builds included). */
 export function inSelloraApp(): boolean {
   return typeof navigator !== 'undefined' && /SelloraApp/.test(navigator.userAgent)
 }
@@ -76,7 +76,7 @@ export async function startPhonePush(opts: { ask: boolean; onForeground?: (title
         if (link) window.location.href = toLocal(link)
       })
       await p.addListener('pushNotificationReceived', (n) => {
-        opts.onForeground?.(n.title ?? 'Sellora', n.body ?? '', toLocal(n.data?.link ?? ''))
+        opts.onForeground?.(n.title ?? 'Orchidra', n.body ?? '', toLocal(n.data?.link ?? ''))
       })
     }
     await p.register()

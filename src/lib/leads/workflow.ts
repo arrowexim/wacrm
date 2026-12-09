@@ -1,7 +1,7 @@
 // ============================================================
 // Leads v2: timeline, AI read and follow-up schedule.
 //
-// Follow-ups: after you contact a lead, Sellora reminds you again after
+// Follow-ups: after you contact a lead, Orchidra reminds you again after
 // 2, 5 and 10 days until the buyer replies, the lead is won/lost, or you
 // stop it. Each reminder is a task + a "Follow up today" mark with a
 // ready reply the AI wrote; sending is one tap (WhatsApp or email).

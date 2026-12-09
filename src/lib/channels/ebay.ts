@@ -4,12 +4,12 @@
 //
 // The owner makes a keyset at developer.ebay.com (Application Keys,
 // Production) and a User Token with the sell.inventory and
-// sell.fulfillment scopes, then gives Sellora the App ID (Client ID),
+// sell.fulfillment scopes, then gives Orchidra the App ID (Client ID),
 // Cert ID (Client Secret) and the refresh token (valid 18 months).
 //
 // eBay's Inventory API only lists items created through it; listings
 // made by hand in Seller Hub still sync their orders, but their stock
-// isn't set from Sellora.
+// isn't set from Orchidra.
 // ============================================================
 
 import {

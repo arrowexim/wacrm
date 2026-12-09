@@ -75,7 +75,7 @@ export function ProductFeedCard() {
         <h2 className="font-semibold">Show your products on Google, WhatsApp and Instagram</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Sellora keeps one live product list (a feed) with your photos, prices and stock. Google and Meta read it every day, so buyers find
+        Orchidra keeps one live product list (a feed) with your photos, prices and stock. Google and Meta read it every day, so buyers find
         your products on Google Search, Shopping and Lens, and in your WhatsApp, Instagram and Facebook shop. Each item links to its page on
         your website.
       </p>
@@ -162,7 +162,7 @@ export function ProductFeedCard() {
               <>Open <a className="text-primary underline" href="https://business.facebook.com/commerce" target="_blank" rel="noreferrer">Commerce Manager</a> and choose your business. Create a catalog (type <b>E-commerce</b>) if you have none.</>,
               <>In the catalog: <b>Catalog → Data sources → Add items → Data feed</b>. Choose <b>Scheduled feed</b>, paste the feed link above, and set it to update <b>every hour</b>.</>,
               <>Then in <b>WhatsApp Manager → Catalog</b>, connect this catalog to your WhatsApp number. For Instagram and Facebook, set up a Shop with the same catalog.</>,
-              <>Buyers can now open your catalog in WhatsApp and send you a cart; it arrives in Sellora&apos;s inbox.</>,
+              <>Buyers can now open your catalog in WhatsApp and send you a cart; it arrives in Orchidra&apos;s inbox.</>,
             ]}
           />
           <button disabled={busy} onClick={() => run(() => call("POST"), "New feed link made. Paste it into Google and Meta again.")} className="flex h-9 items-center justify-center gap-1.5 self-start rounded-xl border px-3 text-xs font-semibold">

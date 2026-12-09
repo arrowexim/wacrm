@@ -33,7 +33,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <!-- Sellora alerts (Firebase push): status-bar icon, colour and default channel. -->
+        <!-- Orchidra alerts (Firebase push): status-bar icon, colour and default channel. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_sellora" />

@@ -1,13 +1,13 @@
 // ============================================================
 // Alerts to the business owner and team.
 //
-// Every alert lands in the Sellora bell (notifications table) for the
-// people who should get it, and rings their phone through the Sellora
+// Every alert lands in the Orchidra bell (notifications table) for the
+// people who should get it, and rings their phone through the Orchidra
 // app (Firebase push) unless they turned that kind off or it is their
 // quiet hours. Rules: src/lib/notifications/alert-rules.ts.
 //
 // The old ntfy route still works while OWNER_ALERT_NTFY_TOPIC is set,
-// so nothing is lost while phones move over to the Sellora app.
+// so nothing is lost while phones move over to the Orchidra app.
 // Best-effort: never throws, never blocks the customer reply.
 // ============================================================
 

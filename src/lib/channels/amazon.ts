@@ -3,7 +3,7 @@
 // listings and seller-fulfilled stock.
 //
 // The owner registers a private app in Seller Central (Apps & Services
-// → Develop Apps), self-authorizes it and gives Sellora the LWA Client
+// → Develop Apps), self-authorizes it and gives Orchidra the LWA Client
 // ID, Client Secret and Refresh Token, plus their Seller ID (Settings →
 // Account Info → Merchant Token) and the marketplace they sell in.
 //
@@ -42,7 +42,7 @@ export class AmazonError extends Error {
 
 type FetchLike = typeof fetch
 
-/** Marketplaces Sellora offers, with their SP-API region. */
+/** Marketplaces Orchidra offers, with their SP-API region. */
 export const AMAZON_MARKETPLACES: Record<string, { label: string; region: 'na' | 'eu' | 'fe'; currency: string }> = {
   ATVPDKIKX0DER: { label: 'United States', region: 'na', currency: 'USD' },
   A2EUQ1WTGCTBG2: { label: 'Canada', region: 'na', currency: 'CAD' },
@@ -209,7 +209,7 @@ export function mapAmazonListings(items: AListing[], marketplaceId: string): Imp
           name: 'Default',
           sku,
           price: toMoney(offer?.price?.amount),
-          // Only seller-fulfilled listings take stock from Sellora.
+          // Only seller-fulfilled listings take stock from Orchidra.
           inventoryItemId: merchant ? amazonStockId(sku, productType) : null,
           revision: null,
           tracked: merchant ? true : false,

@@ -5,7 +5,7 @@
 // The owner makes an app at etsy.com/developers (callback
 // https://<crm>/api/channels/etsy/callback), pastes its keystring and
 // shared secret, and signs in to Etsy once to allow access. Etsy gives a
-// new refresh token every time Sellora renews access, so the adapter
+// new refresh token every time Orchidra renews access, so the adapter
 // hands each new one back to be saved.
 // ============================================================
 

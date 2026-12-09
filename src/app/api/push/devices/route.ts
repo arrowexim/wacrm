@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 
-/** The Sellora app registers this phone for push alerts. */
+/** The Orchidra app registers this phone for push alerts. */
 export async function POST(request: Request) {
   try {
     const ctx = await requireRole('viewer')

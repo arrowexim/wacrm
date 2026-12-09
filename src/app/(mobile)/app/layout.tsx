@@ -4,7 +4,7 @@ import { MobileShell } from "@/components/mobile/mobile-shell";
 // The phone app (Android wrapper opens /app). Own shell: bottom tabs,
 // no sidebar. Same auth and data as the desktop CRM.
 export const metadata: Metadata = {
-  title: "Sellora",
+  title: "Orchidra",
   robots: { index: false, follow: false, nocache: true },
 };
 

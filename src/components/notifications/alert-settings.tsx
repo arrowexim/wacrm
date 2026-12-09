@@ -63,7 +63,7 @@ export function AlertSettings({ className }: { className?: string }) {
     if (r === "on") {
       toast.success("Alerts are on for this phone");
       setTimeout(() => void load(), 1500);
-    } else if (r === "denied") toast.error("Notifications are blocked. Allow them for Sellora in your phone's Settings → Apps → Sellora → Notifications.");
+    } else if (r === "denied") toast.error("Notifications are blocked. Allow them for Orchidra in your phone's Settings → Apps → Orchidra → Notifications.");
     else toast.error("Could not turn on alerts on this phone");
   };
 
@@ -112,7 +112,7 @@ export function AlertSettings({ className }: { className?: string }) {
         </div>
         {!data.push_ready && (
           <p className="mt-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
-            Phone alerts are not switched on for this Sellora server yet. Alerts still arrive in the bell.
+            Phone alerts are not switched on for this Orchidra server yet. Alerts still arrive in the bell.
           </p>
         )}
         {canPush && phone !== "granted" && (
@@ -121,10 +121,10 @@ export function AlertSettings({ className }: { className?: string }) {
           </button>
         )}
         {app && !canPush && (
-          <p className="mt-2 text-xs text-muted-foreground">Install the latest Sellora app to get alerts on this phone.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Install the latest Orchidra app to get alerts on this phone.</p>
         )}
         {!app && (
-          <p className="mt-2 text-xs text-muted-foreground">Open the Sellora Android app on your phone and turn alerts on there.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Open the Orchidra Android app on your phone and turn alerts on there.</p>
         )}
         {data.devices.length > 0 && (
           <ul className="mt-3 flex flex-col gap-1.5">

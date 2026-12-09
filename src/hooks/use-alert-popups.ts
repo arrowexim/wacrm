@@ -9,8 +9,8 @@ import { notificationsAccountFilter } from "@/lib/notifications/unread-count";
 import type { Notification } from "@/types";
 
 /**
- * While Sellora is open, a new alert pops up on screen (the phone push
- * covers the time the app is closed). Only Sellora alerts, only mine.
+ * While Orchidra is open, a new alert pops up on screen (the phone push
+ * covers the time the app is closed). Only Orchidra alerts, only mine.
  */
 export function useAlertPopups(): void {
   const { accountId, user } = useAuth();

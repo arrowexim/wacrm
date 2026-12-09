@@ -311,7 +311,7 @@ export function LeadDetail({ id, backHref, chatHref }: { id: string; backHref: s
               ? `Next reminder ${day(lead.next_followup_at)}. Reminders come 2, 5 and 10 days after each contact until the buyer replies.`
               : lead.last_reply_at
                 ? `The buyer replied ${ago(lead.last_reply_at)}: reminders paused. Reply, then log it to restart them.`
-                : "No reminder set. Contact the buyer (WhatsApp, call, email) and Sellora reminds you in 2, 5 and 10 days."}
+                : "No reminder set. Contact the buyer (WhatsApp, call, email) and Orchidra reminds you in 2, 5 and 10 days."}
           {lead.followup_step ? ` Contacted ${lead.followup_step} time${lead.followup_step > 1 ? "s" : ""}.` : ""}
         </p>
         {!closed && (

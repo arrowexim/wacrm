@@ -25,7 +25,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored minified opus-recorder encoder worker (served statically).
     "public/opus/**",
-    // Sellora Android wrapper: its own Capacitor project.
+    // Orchidra Android wrapper: its own Capacitor project.
     "mobile/**",
   ]),
 ]);

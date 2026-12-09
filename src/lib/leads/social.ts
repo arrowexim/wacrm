@@ -58,7 +58,7 @@ export async function connectSocialPage(db: Db, accountId: string, rawToken: str
   await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen,feed' } })
   const ig = me.instagram_business_account ?? null
   const { data: other } = await db.from('social_pages').select('account_id').eq('page_id', me.id).maybeSingle()
-  if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another Sellora account')
+  if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another Orchidra account')
   const { error } = await db.from('social_pages').upsert(
     {
       account_id: accountId,

@@ -32,9 +32,9 @@ export async function GET(request: Request) {
   try {
     ctx = await requireRole('admin')
   } catch {
-    return back('Sign in to Sellora as an admin, then connect Etsy again.')
+    return back('Sign in to Orchidra as an admin, then connect Etsy again.')
   }
-  if (ctx.accountId !== pending.a) return back('Signed in to a different Sellora account. Try again.')
+  if (ctx.accountId !== pending.a) return back('Signed in to a different Orchidra account. Try again.')
 
   try {
     const { refreshToken, shopId } = await etsyExchangeCode(pending.k, pending.s, code, pending.v, etsyRedirectUri())

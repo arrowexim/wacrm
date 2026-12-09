@@ -65,7 +65,7 @@ export function invoiceTotals(lines: Pick<InvoiceLine, 'amount'>[], extra: Parti
   return { subtotal, discount, shipping, fee, tax, total: round2(subtotal - discount + shipping + fee + tax) }
 }
 
-/** Lines and extras from a Sellora quote (the WhatsApp bot's or the export desk's). */
+/** Lines and extras from a Orchidra quote (the WhatsApp bot's or the export desk's). */
 export function fromQuote(q: Quote, hsCode: string | null = null): { lines: InvoiceLine[]; totals: InvoiceTotals } {
   const lines: InvoiceLine[] = q.lines.map((l) => ({
     description: l.description,

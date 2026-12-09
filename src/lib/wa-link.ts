@@ -1,6 +1,6 @@
 // WhatsApp chat link for a phone number.
 //
-// In the Sellora phone app, whatsapp://send makes Android ask which app
+// In the Orchidra phone app, whatsapp://send makes Android ask which app
 // to use (WhatsApp or WhatsApp Business). wa.me links are claimed by
 // personal WhatsApp and skip that choice, so they are used on the web only.
 

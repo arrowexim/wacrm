@@ -2,7 +2,7 @@
 // WooCommerce store connector (REST API v3).
 //
 // The owner creates a key in WooCommerce → Settings → Advanced →
-// REST API (Read/Write) and gives Sellora the site address, Consumer
+// REST API (Read/Write) and gives Orchidra the site address, Consumer
 // key and Consumer secret. Calls use HTTPS basic auth.
 // ============================================================
 

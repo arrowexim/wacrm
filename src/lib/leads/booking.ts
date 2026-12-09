@@ -88,7 +88,7 @@ export function bookingIcs(b: { id: string; title: string; starts_at: string; en
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Sellora//Booking//EN',
+    'PRODID:-//Orchidra//Booking//EN',
     'BEGIN:VEVENT',
     `UID:${b.id}@sellora`,
     `DTSTAMP:${f(new Date().toISOString())}`,

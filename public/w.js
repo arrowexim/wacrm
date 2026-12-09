@@ -1,4 +1,4 @@
-/* Sellora website chat button. Add to any website:
+/* Orchidra website chat button. Add to any website:
    <script src="https://crm.arrowexim.com/w.js" data-phone="919999999999" data-text="Hi, I have a question" async></script>
    Opens a WhatsApp chat with the number; the chat lands in the CRM inbox. */
 (function () {

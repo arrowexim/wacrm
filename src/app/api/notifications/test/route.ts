@@ -11,7 +11,7 @@ export async function POST() {
       onlyUserIds: [ctx.userId],
       kind: 'system',
       priority: 'high',
-      title: 'Test alert from Sellora',
+      title: 'Test alert from Orchidra',
       message: 'Alerts are working. Tap to open your alerts.',
       click: '/notifications',
     })

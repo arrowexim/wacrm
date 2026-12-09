@@ -906,7 +906,7 @@ async function processMessage(
   // listens to only one trigger runs only when that trigger matches.
   if (contactOutcome.wasCreated) automationTriggers.unshift('new_contact_created')
   if (isFirstInboundMessage) automationTriggers.unshift('first_inbound_message')
-  // First message from a buyer -> a scored lead (Sellora Leads). Awaited
+  // First message from a buyer -> a scored lead (Orchidra Leads). Awaited
   // for the same after() reason as below; never throws.
   if (isFirstInboundMessage) {
     await captureWhatsAppLead(supabaseAdmin(), {

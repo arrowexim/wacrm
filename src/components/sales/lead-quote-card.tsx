@@ -259,7 +259,7 @@ export function LeadQuoteCard({
           )}
         </div>
       ))}
-      {offers?.length ? <p className="text-[11px] text-muted-foreground">Sellora checks PayPal every 30 minutes. When it&apos;s paid, the lead is marked won and you get an alert.</p> : null}
+      {offers?.length ? <p className="text-[11px] text-muted-foreground">Orchidra checks PayPal every 30 minutes. When it&apos;s paid, the lead is marked won and you get an alert.</p> : null}
 
       <div className="flex flex-col gap-2 border-t pt-3">
         {!referral ? (

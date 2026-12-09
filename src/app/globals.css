@@ -243,7 +243,7 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
-/* ---- Sellora phone app (/app): dark black, green, red for alerts ---- */
+/* ---- Orchidra phone app (/app): dark black, green, red for alerts ---- */
 .sellora {
   --background: oklch(0 0 0);
   --foreground: oklch(0.97 0 0);

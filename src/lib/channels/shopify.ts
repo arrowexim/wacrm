@@ -2,8 +2,8 @@
 // Shopify store connector (GraphQL Admin API).
 //
 // Since 2026 new custom apps are made in Shopify's Dev Dashboard; the
-// owner gives Sellora the shop domain plus the app's Client ID and
-// Client secret, and Sellora asks Shopify for a short-lived token
+// owner gives Orchidra the shop domain plus the app's Client ID and
+// Client secret, and Orchidra asks Shopify for a short-lived token
 // (client credentials grant). An older admin-made app's access token
 // (shpat_…) works too.
 // ============================================================
