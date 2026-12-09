@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AskAiButton } from "@/components/ai/ask-ai";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Bell, Boxes, Home, LayoutGrid, MessageSquare, Receipt } from "lucide-react";
@@ -98,6 +99,8 @@ function Shell({ children }: { children: React.ReactNode }) {
           <span className="truncate text-xs uppercase tracking-wide text-muted-foreground">{account?.name ?? ""}</span>
           <h1 className="text-2xl font-bold">{TITLES[pathname] ?? ""}</h1>
         </div>
+        <div className="flex items-center gap-2">
+        <AskAiButton variant="mobile" />
         <Link
           href="/app/alerts"
           aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}
@@ -110,6 +113,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </span>
           )}
         </Link>
+        </div>
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>
       <nav className="grid grid-cols-5 border-t bg-background px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur">
