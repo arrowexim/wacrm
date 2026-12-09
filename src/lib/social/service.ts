@@ -13,9 +13,10 @@ import { logActivity } from '@/lib/leads/workflow'
 import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type Media, type NetworkResult } from './meta-publish'
 import { publishThreads, refreshToken, resumeThreads } from './threads'
 import { publishLinkedin, refreshLinkedinToken } from './linkedin'
+import { publishPinterest, refreshPinterestToken } from './pinterest'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -82,6 +83,7 @@ export function postProblems(caption: string, media: Media[], networks: Network[
   if (networks.includes('instagram') && !media.length) out.push('Instagram needs a photo or video')
   if (networks.includes('instagram') && caption.length > 2200) out.push('Instagram captions are limited to 2,200 characters')
   if (networks.includes('instagram') && (caption.match(/#/g) ?? []).length > 30) out.push('Instagram allows at most 30 hashtags')
+  if (networks.includes('pinterest') && !media.some((m) => m.type === 'image')) out.push('Pinterest needs a photo')
   if (networks.includes('threads') && media.length > 20) out.push('Threads allows at most 20 photos or videos')
   if (!caption.trim() && !media.length) out.push('Write something or add a photo')
   return out
@@ -166,6 +168,15 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
   if (post.networks.includes('linkedin') && !results.linkedin?.id) {
     const li = await linkedinFor(db, post.account_id)
     results.linkedin = li ? await publishLinkedin(li.author, li.token, post.caption, post.media) : { error: 'Connect LinkedIn first (Social → Settings)' }
+  }
+  if (post.networks.includes('pinterest') && !results.pinterest?.id) {
+    const { data: pin } = await db.from('social_pinterest').select('token_encrypted, board_id, default_link, status').eq('account_id', post.account_id).maybeSingle()
+    results.pinterest =
+      !pin?.token_encrypted || pin.status !== 'connected'
+        ? { error: 'Connect Pinterest first (Social → Settings)' }
+        : !pin.board_id
+          ? { error: 'Pick a Pinterest board in Social → Settings' }
+          : await publishPinterest(decrypt(pin.token_encrypted as string), pin.board_id as string, post.caption, post.media, pin.default_link as string | null)
   }
   const status = overallStatus(post.networks, results)
   const patch = {
@@ -330,6 +341,7 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
   }
   await refreshThreadsTokens(db, now)
   await refreshLinkedinTokens(db, now)
+  await refreshPinterestTokens(db, now)
   return { published, auto }
 }
 
@@ -450,6 +462,42 @@ export async function refreshLinkedinTokens(db: Db, now = new Date()): Promise<n
         message: 'LinkedIn sign-ins last 60 days. Click Reconnect in Social → Settings → LinkedIn.',
         click: '/social',
       })
+    }
+  }
+  return n
+}
+
+/** Pinterest access tokens last 30 days: renew 5 days ahead with the refresh token. */
+export async function refreshPinterestTokens(db: Db, now = new Date()): Promise<number> {
+  const soon = new Date(now.getTime() + 5 * 864e5).toISOString()
+  const { data } = await db
+    .from('social_pinterest')
+    .select('account_id, app_id, app_secret_encrypted, refresh_encrypted, token_expires_at, last_error')
+    .eq('status', 'connected')
+    .lte('token_expires_at', soon)
+    .limit(100)
+  let n = 0
+  for (const row of data ?? []) {
+    const expired = !!row.token_expires_at && new Date(row.token_expires_at as string) <= now
+    try {
+      if (!row.refresh_encrypted || !row.app_secret_encrypted) throw new Error('Pinterest sign-in ends soon')
+      const t = await refreshPinterestToken(row.app_id as string, decrypt(row.app_secret_encrypted as string), decrypt(row.refresh_encrypted as string))
+      await db
+        .from('social_pinterest')
+        .update({
+          token_encrypted: encrypt(t.token),
+          ...(t.refresh ? { refresh_encrypted: encrypt(t.refresh), refresh_expires_at: t.refreshExpiresAt } : {}),
+          token_expires_at: t.expiresAt,
+          last_error: null,
+          updated_at: now.toISOString(),
+        })
+        .eq('account_id', row.account_id)
+      n++
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.slice(0, 300) : 'Refresh failed'
+      if (row.last_error === msg && !expired) continue
+      await db.from('social_pinterest').update({ last_error: msg, ...(expired ? { status: 'error' } : {}), updated_at: now.toISOString() }).eq('account_id', row.account_id)
+      await alertOwner({ accountId: row.account_id as string, kind: 'system', priority: expired ? 'high' : 'default', title: 'Reconnect Pinterest', message: 'Click Reconnect in Social → Settings → Pinterest.', click: '/social' })
     }
   }
   return n

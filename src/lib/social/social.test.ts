@@ -103,3 +103,19 @@ describe('LinkedIn', async () => {
     expect(r).toEqual({ id: 'urn:li:share:9', url: 'https://www.linkedin.com/feed/update/urn:li:share:9/' })
   })
 })
+
+describe('Pinterest', async () => {
+  const { pinText, publishPinterest } = await import('./pinterest')
+  it('takes the title from the first line and the link from the caption', () => {
+    const t = pinText('Raw hair #wholesale\nDetails here https://arrowexim.com/x more', 'https://d.com')
+    expect(t.title).toBe('Raw hair')
+    expect(t.link).toBe('https://arrowexim.com/x')
+    expect(pinText('No link', 'https://d.com').link).toBe('https://d.com')
+  })
+  it('needs a photo and creates a pin', async () => {
+    expect((await publishPinterest('t', 'b', 'x', [])).error).toMatch(/photo/)
+    const f = vi.fn(async () => ({ ok: true, status: 201, json: async () => ({ id: '99' }) }) as unknown as Response)
+    const r = await publishPinterest('t', 'b', 'Hi', [{ url: 'https://a.jpg', type: 'image' }], null, f as never)
+    expect(r).toEqual({ id: '99', url: 'https://www.pinterest.com/pin/99/' })
+  })
+})

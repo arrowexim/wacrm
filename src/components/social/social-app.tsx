@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram" | "threads" | "linkedin";
+type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest";
+interface PinterestInfo { username: string | null; board: string | null }
 interface LinkedinInfo { name: string | null }
 interface ThreadsInfo { username: string | null }
 interface Media { url: string; type: "image" | "video" }
@@ -26,10 +27,11 @@ interface Page { id: string; page_name: string | null; instagram_username: strin
 const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
+  pinterest: { label: "Pinterest", dot: "bg-[#E60023]", chip: "bg-[#E60023]/10 text-[#E60023]" },
   linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
-const SOON = ["Pinterest", "Google Business", "TikTok", "YouTube"];
+const SOON = [ "Google Business", "TikTok", "YouTube"];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -52,7 +54,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, linkedin, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, pinterest, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -86,9 +88,12 @@ function Composer({ pages, threads, linkedin, onDone, editing, clear }: { pages:
     if (networks.includes("threads") && media.length > 20) out.push("Threads allows 20 photos or videos at most");
     if (networks.includes("threads") && !threads) out.push("Connect Threads in Settings first");
     if (networks.includes("linkedin") && !linkedin) out.push("Connect LinkedIn in Settings first");
+    if (networks.includes("pinterest") && !pinterest) out.push("Connect Pinterest in Settings first");
+    if (networks.includes("pinterest") && pinterest && !pinterest.board) out.push("Pick a Pinterest board in Settings");
+    if (networks.includes("pinterest") && !media.some((m) => m.type === "image")) out.push("Pinterest needs a photo");
     if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
     return out;
-  }, [networks, media, caption, threads, linkedin]);
+  }, [networks, media, caption, threads, linkedin, pinterest]);
 
   const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
     if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
@@ -172,6 +177,7 @@ function Composer({ pages, threads, linkedin, onDone, editing, clear }: { pages:
                   className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-primary bg-primary/5 font-medium" : "opacity-60 hover:opacity-100"}`}>
                   <span className={`size-2.5 rounded-full ${NET[n].dot}`} />{NET[n].label}
                   {n === "instagram" && ig && <span className="text-xs text-muted-foreground">@{ig}</span>}
+                  {n === "pinterest" && (pinterest?.board ? <span className="text-xs text-muted-foreground">{pinterest.board}</span> : !pinterest && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "linkedin" && (linkedin?.name ? <span className="text-xs text-muted-foreground">{linkedin.name}</span> : !linkedin && <span className="text-xs text-amber-600">connect</span>)}
                   {n === "threads" && (threads?.username ? <span className="text-xs text-muted-foreground">@{threads.username}</span> : !threads && <span className="text-xs text-amber-600">connect</span>)}
                 </button>
@@ -669,6 +675,100 @@ function LinkedinCard() {
   );
 }
 
+/* ---------------------------------------------------------------- pinterest */
+
+interface PinterestStatus {
+  app_id: string; has_secret: boolean; username: string | null; board_id: string | null; board_name: string | null; default_link: string;
+  status: "not_connected" | "connected" | "error"; token_expires_at: string | null; last_error: string | null;
+  boards: { id: string; name: string }[]; redirect_uri: string;
+}
+
+function PinterestCard() {
+  const [st, setSt] = useState<PinterestStatus | null>(null);
+  const [appId, setAppId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [newBoard, setNewBoard] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<PinterestStatus>("/api/social/pinterest"); setSt(j); setAppId(j.app_id); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = async (body: Record<string, unknown>, ok = "Saved") => {
+    setBusy(true);
+    try { await api("/api/social/pinterest", { method: "PATCH", body: JSON.stringify(body) }); setSecret(""); setNewBoard(""); toast.success(ok); await load(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect Pinterest? Scheduled Pins will fail until you connect again.")) return;
+    try { await api("/api/social/pinterest", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  const ready = !!st.app_id && st.has_secret;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-full bg-[#E60023] text-sm font-bold text-white">P</span>
+        <h2 className="font-semibold">Pinterest</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected · {st.username}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+      {st.status === "connected" ? (
+        <>
+          <label className="text-sm">Board new Pins go to
+            <select value={st.board_id ?? ""} disabled={busy} onChange={(e) => void patch({ board_id: e.target.value }, "Board saved")}
+              className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm">
+              <option value="" disabled>Pick a board</option>
+              {st.boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <input value={newBoard} onChange={(e) => setNewBoard(e.target.value)} placeholder="Or make a new board, e.g. Raw Indian Hair Wholesale"
+              className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
+            <button type="button" disabled={busy || !newBoard.trim()} onClick={() => void patch({ new_board: newBoard }, "Board created")} className="rounded-xl border px-3 text-sm disabled:opacity-50">Create</button>
+          </div>
+          <label className="text-sm">Link on every Pin (when the caption has none)
+            <input defaultValue={st.default_link} placeholder="https://arrowexim.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
+              className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+          </label>
+          <p className="text-xs text-muted-foreground">Pins need a photo. The caption’s first line becomes the Pin title. 2–5 photos make a carousel Pin.</p>
+          <div className="flex gap-2">
+            <a href="/api/social/pinterest/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+            <li>Use a <b>Pinterest business account</b> (free: Settings → Account management → Convert to business).</li>
+            <li>At <b>developers.pinterest.com/apps</b> click <b>Connect app</b>, fill in the form and wait for approval (usually a day). New apps start with Trial access; ask for <b>Standard access</b> so Pins are public.</li>
+            <li>In the app, add this redirect URI, then copy the <b>App ID</b> and <b>App secret key</b>.</li>
+            <li>Paste them here, Save, then Connect Pinterest.</li>
+          </ol>
+          <CopyRow label="Redirect URI" value={st.redirect_uri} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">App ID
+              <input value={appId} onChange={(e) => setAppId(e.target.value)} inputMode="numeric" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+            <label className="text-sm">App secret key
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret key"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void patch({ app_id: appId, ...(secret.trim() ? { app_secret: secret } : {}) })} disabled={busy || !appId.trim()}
+              className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}</button>
+            <a href={ready ? "/api/social/pinterest/connect" : undefined} aria-disabled={!ready}
+              className={`rounded-xl bg-[#E60023] px-3 py-1.5 text-sm font-medium text-white ${ready ? "" : "pointer-events-none opacity-40"}`}>Connect Pinterest</a>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- settings */
 
 interface Settings {
@@ -693,10 +793,11 @@ function SettingsTab() {
         <SocialPagesCard />
         <ThreadsCard />
         <LinkedinCard />
+        <PinterestCard />
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pinterest, Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
+            Google Business, TikTok and YouTube each need their own developer app and approval before any CRM can post for you. They are next on the list.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
         </section>
@@ -768,24 +869,29 @@ export function SocialApp() {
     const q = new URLSearchParams(window.location.search);
     const th = q.get("threads");
     const li = q.get("linkedin");
-    if (q.get("tab") === "settings" || th || li) setTab("settings");
+    const pi = q.get("pinterest");
+    if (q.get("tab") === "settings" || th || li || pi) setTab("settings");
+    if (pi === "connected") toast.success("Pinterest connected 🎉");
+    if (pi === "error") toast.error(q.get("reason") ?? "Could not connect Pinterest");
     if (th === "connected") toast.success("Threads connected 🎉");
     if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
     if (li === "connected") toast.success("LinkedIn connected 🎉");
     if (li === "error") toast.error(q.get("reason") ?? "Could not connect LinkedIn");
-    if (th || li || q.get("tab")) window.history.replaceState(null, "", "/social");
+    if (th || li || pi || q.get("tab")) window.history.replaceState(null, "", "/social");
   }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
   const [threads, setThreads] = useState<ThreadsInfo | null>(null);
   const [linkedin, setLinkedin] = useState<LinkedinInfo | null>(null);
+  const [pinterest, setPinterest] = useState<PinterestInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null }>("/api/social/posts");
       setThreads(j.threads);
       setLinkedin(j.linkedin);
+      setPinterest(j.pinterest);
       setPosts(j.posts);
       setPages(j.pages);
     } catch { setPosts([]); }
@@ -844,7 +950,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">

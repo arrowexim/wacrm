@@ -27,7 +27,9 @@ export async function GET(request: Request) {
     const threads = th?.status === 'connected' ? { username: (th.username as string | null) ?? null } : null
     const { data: li } = await supabaseAdmin().from('social_linkedin').select('member_name, org_name, post_as, status').eq('account_id', accountId).maybeSingle()
     const linkedin = li?.status === 'connected' ? { name: ((li.post_as === 'organization' && li.org_name) || li.member_name) as string | null } : null
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin })
+    const { data: pi } = await supabaseAdmin().from('social_pinterest').select('username, board_name, status').eq('account_id', accountId).maybeSingle()
+    const pinterest = pi?.status === 'connected' ? { username: (pi.username as string | null) ?? null, board: (pi.board_name as string | null) ?? null } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest })
   } catch (err) {
     return toErrorResponse(err)
   }
