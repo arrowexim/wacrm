@@ -1,0 +1,72 @@
+export const metadata = { title: 'Privacy Policy' }
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <h1>Privacy Policy</h1>
+      <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
+      <p>
+        Orchidra (crm.arrowexim.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
+        (“we”). This policy explains what we collect, why, and the choices you have.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li><b>Account data:</b> your name, email address and the business details you enter when you sign up.</li>
+        <li><b>Business data you add:</b> contacts, conversations, products, orders, invoices, posts and files you upload.</li>
+        <li>
+          <b>Connected accounts:</b> when you connect a network (for example Facebook, Instagram, Threads, LinkedIn, Pinterest, Google
+          Business Profile or TikTok), we receive an access token and basic profile details such as your account name, ID, Pages,
+          boards or business locations. We do not receive your password.
+        </li>
+        <li><b>Technical data:</b> logs needed to run and secure the service (IP address, browser type, error reports).</li>
+      </ul>
+
+      <h2>How we use it</h2>
+      <ul>
+        <li>To run the features you use: storing your records, sending the messages and posts you create or schedule, and showing their results.</li>
+        <li>Connected-account tokens are used only to do what you ask in the app, such as publishing a post you created to the account you connected, reading the list of your Pages, boards or locations, or checking a post’s status.</li>
+        <li>To keep the service secure, fix problems and send you important notices about your account.</li>
+      </ul>
+      <p>We do not sell your data, use it for advertising profiles, or share it with third parties except the service providers that host and run Orchidra (for example our database and hosting providers) and the networks you choose to post to.</p>
+
+      <h2>Google user data</h2>
+      <p>
+        Orchidra’s use and transfer of information received from Google APIs adheres to the{' '}
+        <a className="underline" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
+        We use the Google Business Profile permission only to list your business locations and publish the posts you create.
+      </p>
+
+      <h2>TikTok data</h2>
+      <p>
+        When you connect TikTok we receive your TikTok display name and ID and an access token. We use them only to send the videos or
+        photos you choose to your TikTok account (to your TikTok inbox or as a post, as you set in the app) and to check whether the post finished.
+      </p>
+
+      <h2>Storage and security</h2>
+      <p>
+        Data is stored with our hosting and database providers. Access tokens and secrets are encrypted (AES-256). Access inside a business
+        account is limited by role.
+      </p>
+
+      <h2>Keeping and deleting data</h2>
+      <p>
+        We keep your data while your account is active. You can disconnect any network at any time in Social → Settings, which deletes its
+        tokens. You can also revoke access from the network’s own settings. To delete your account and data, email sales@arrowexim.com and we will
+        do so within 30 days, unless the law requires us to keep certain records.
+      </p>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct, export or delete your personal data by emailing sales@arrowexim.com.</p>
+
+      <h2>Children</h2>
+      <p>Orchidra is a business tool and is not meant for anyone under 18.</p>
+
+      <h2>Changes</h2>
+      <p>We will post any changes on this page and update the date above.</p>
+
+      <h2>Contact</h2>
+      <p>ARROW EXIM, #356/10, Boopathy Nagar, Industrial Estate, Keelkattalai, Chennai 600117, India · sales@arrowexim.com · +91 98841 11108</p>
+    </>
+  )
+}
