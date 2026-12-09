@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram";
+type Network = "facebook" | "instagram" | "threads";
+interface ThreadsInfo { username: string | null }
 interface Media { url: string; type: "image" | "video" }
 interface Result { id?: string; url?: string; error?: string; pending?: string }
 interface Post {
@@ -24,6 +25,7 @@ interface Page { id: string; page_name: string | null; instagram_username: strin
 const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
+  threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
 const SOON = ["LinkedIn", "Pinterest", "Google Business", "TikTok", "YouTube"];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
@@ -48,7 +50,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -78,9 +80,11 @@ function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: ()
     if (!networks.length) out.push("Pick a network");
     if (networks.includes("instagram") && !media.length) out.push("Instagram needs a photo or video");
     if (networks.includes("instagram") && caption.length > 2200) out.push("Instagram caption is over 2,200 characters");
-    if ((caption.match(/#/g) ?? []).length > 30) out.push("Instagram allows 30 hashtags at most");
+    if (networks.includes("instagram") && (caption.match(/#/g) ?? []).length > 30) out.push("Instagram allows 30 hashtags at most");
+    if (networks.includes("threads") && media.length > 20) out.push("Threads allows 20 photos or videos at most");
+    if (networks.includes("threads") && !threads) out.push("Connect Threads in Settings first");
     return out;
-  }, [networks, media, caption]);
+  }, [networks, media, caption, threads]);
 
   const ai = async () => {
     if (!topic.trim() && !productId) { toast.error("Type what the post is about, or pick a product photo"); return; }
@@ -160,6 +164,7 @@ function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: ()
                   className={`flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition ${on ? "border-primary bg-primary/5 font-medium" : "opacity-60 hover:opacity-100"}`}>
                   <span className={`size-2.5 rounded-full ${NET[n].dot}`} />{NET[n].label}
                   {n === "instagram" && ig && <span className="text-xs text-muted-foreground">@{ig}</span>}
+                  {n === "threads" && (threads?.username ? <span className="text-xs text-muted-foreground">@{threads.username}</span> : !threads && <span className="text-xs text-amber-600">connect</span>)}
                 </button>
               );
             })}
@@ -170,6 +175,9 @@ function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: ()
             ))}
           </div>
           {!connected && <p className="mt-2 text-xs text-amber-600">Connect your Facebook Page in the Settings tab to publish.</p>}
+          {networks.includes("threads") && caption.length > 500 && (
+            <p className="mt-2 text-xs text-muted-foreground">Threads takes 500 characters: it gets a shorter version without the hashtag block.</p>
+          )}
         </div>
 
         <div className="rounded-2xl border bg-gradient-to-br from-primary/5 to-fuchsia-500/5 p-3">
@@ -242,7 +250,7 @@ function Composer({ pages, onDone, editing, clear }: { pages: Page[]; onDone: ()
           {mode === "schedule" && (
             <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-9 rounded-xl border bg-background px-2 text-sm" />
           )}
-          <button type="button" onClick={() => void save()} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || !connected))}
+          <button type="button" onClick={() => void save()} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || (!connected && networks.some((n) => n !== "threads"))))}
             className="ml-auto flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-fuchsia-600 px-5 text-sm font-semibold text-white shadow disabled:opacity-50">
             {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : mode === "schedule" ? <Clock className="size-4" /> : mode === "draft" ? <PenLine className="size-4" /> : <Send className="size-4" />}
             {mode === "now" ? "Publish" : mode === "schedule" ? "Schedule" : "Save draft"}
@@ -451,6 +459,105 @@ function PostCard({ p, onChanged, onEdit }: { p: Post; onChanged: () => void; on
   );
 }
 
+/* ---------------------------------------------------------------- threads */
+
+interface ThreadsStatus {
+  app_id: string; has_secret: boolean; username: string | null; status: "not_connected" | "connected" | "error";
+  token_expires_at: string | null; last_error: string | null; redirect_uri: string; meta_callback_url: string;
+}
+
+function CopyRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="text-xs">
+      <p className="text-muted-foreground">{label}</p>
+      <div className="mt-0.5 flex items-center gap-1.5">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-muted px-2 py-1">{value}</code>
+        <button type="button" onClick={() => { void navigator.clipboard.writeText(value); toast.success("Copied"); }} className="rounded-lg border px-2 py-1">Copy</button>
+      </div>
+    </div>
+  );
+}
+
+function ThreadsCard() {
+  const [st, setSt] = useState<ThreadsStatus | null>(null);
+  const [appId, setAppId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<ThreadsStatus>("/api/social/threads"); setSt(j); setAppId(j.app_id); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const saveApp = async () => {
+    setBusy(true);
+    try {
+      await api("/api/social/threads", { method: "PATCH", body: JSON.stringify({ app_id: appId, ...(secret.trim() ? { app_secret: secret } : {}) }) });
+      setSecret(""); toast.success("Saved"); await load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect Threads? Scheduled posts for Threads will fail until you connect again.")) return;
+    try { await api("/api/social/threads", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  const ready = !!st.app_id && st.has_secret;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-full bg-neutral-900 text-base font-bold text-white dark:bg-white dark:text-neutral-900">@</span>
+        <h2 className="font-semibold">Threads</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected{st.username ? ` · @${st.username}` : ""}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.status === "connected" ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Posts can go to Threads too. The sign-in renews itself automatically{st.token_expires_at ? ` (next by ${new Date(st.token_expires_at).toLocaleDateString()})` : ""}.
+          </p>
+          <div className="flex gap-2">
+            <a href="/api/social/threads/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+          <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+            <li>In your Meta app open <b>Use cases → Access the Threads API → Settings</b>. Add the three links below (Redirect callback, Uninstall callback, Delete callback) and save.</li>
+            <li>Under <b>App roles → Roles</b>, add your Threads account as a <b>Threads Tester</b>, then accept it in the Threads app: Settings → Account → Website permissions → Invites.</li>
+            <li>Copy the <b>Threads app ID</b> and <b>Threads app secret</b> from App settings → Basic and paste them here.</li>
+            <li>Click <b>Connect Threads</b> and approve.</li>
+          </ol>
+          <div className="flex flex-col gap-2 rounded-xl bg-muted/40 p-2.5">
+            <CopyRow label="Redirect callback URL" value={st.redirect_uri} />
+            <CopyRow label="Uninstall callback URL" value={st.meta_callback_url} />
+            <CopyRow label="Delete callback URL" value={st.meta_callback_url} />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">Threads app ID
+              <input value={appId} onChange={(e) => setAppId(e.target.value)} inputMode="numeric" placeholder="e.g. 1037…" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+            <label className="text-sm">Threads app secret
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void saveApp()} disabled={busy || !appId.trim()} className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}
+            </button>
+            <a href={ready ? "/api/social/threads/connect" : undefined} aria-disabled={!ready}
+              className={`rounded-xl bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-neutral-900 ${ready ? "" : "pointer-events-none opacity-40"}`}>
+              Connect Threads
+            </a>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- settings */
 
 interface Settings {
@@ -473,6 +580,7 @@ function SettingsTab() {
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="flex flex-col gap-5">
         <SocialPagesCard />
+        <ThreadsCard />
         <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -544,13 +652,23 @@ function SettingsTab() {
 
 export function SocialApp() {
   const [tab, setTab] = useState<"create" | "calendar" | "posts" | "settings">("create");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const th = q.get("threads");
+    if (q.get("tab") === "settings" || th) setTab("settings");
+    if (th === "connected") toast.success("Threads connected 🎉");
+    if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
+    if (th || q.get("tab")) window.history.replaceState(null, "", "/social");
+  }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
+  const [threads, setThreads] = useState<ThreadsInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[] }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null }>("/api/social/posts");
+      setThreads(j.threads);
       setPosts(j.posts);
       setPages(j.pages);
     } catch { setPosts([]); }
@@ -586,7 +704,7 @@ export function SocialApp() {
             <p className="flex items-center gap-2 text-sm/none opacity-90"><Megaphone className="size-4" /> Social marketing</p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Post, schedule and grow</h1>
             <p className="mt-1 text-sm opacity-90">
-              {pages.length ? `Connected: ${pages[0].page_name ?? "Facebook Page"}${pages[0].instagram_username ? ` · @${pages[0].instagram_username}` : ""}` : "Connect your Facebook Page and Instagram in Settings"}
+              {pages.length ? `Connected: ${pages[0].page_name ?? "Facebook Page"}${pages[0].instagram_username ? ` · @${pages[0].instagram_username}` : ""}${threads?.username ? ` · Threads @${threads.username}` : ""}` : "Connect your Facebook Page and Instagram in Settings"}
             </p>
           </div>
           <div className="ml-auto grid grid-cols-4 gap-2 text-center">
@@ -609,7 +727,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">

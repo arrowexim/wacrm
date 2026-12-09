@@ -55,3 +55,34 @@ describe('Meta publishing', () => {
     expect((await publishInstagram('ig', 't', 'x', [])).error).toMatch(/needs a photo/)
   })
 })
+
+describe('Threads', async () => {
+  const { publishThreads, threadsText, makeState, readState } = await import('./threads')
+  it('keeps Threads text within 500 characters', () => {
+    const long = `${'Raw Indian hair, factory direct. '.repeat(14)}\n#rawhair #hairextensions #wholesale`
+    const t = threadsText(long)
+    expect(t.length).toBeLessThanOrEqual(500)
+    expect(threadsText('short #tag')).toBe('short #tag')
+  })
+  it('signs and checks the sign-in state', () => {
+    process.env.ENCRYPTION_KEY ||= 'test-key-for-threads-state-1234567890'
+    const id = '11111111-2222-3333-4444-555555555555'
+    const s = makeState(id, 1_000)
+    expect(readState(s, 2_000)).toBe(id)
+    expect(readState(s, 1_000 + 16 * 60_000)).toBeNull()
+    expect(readState(s.replace(/.$/, s.endsWith('a') ? 'b' : 'a'), 2_000)).toBeNull()
+  })
+  it('creates and publishes a Threads text post', async () => {
+    const f = vi.fn(async (url: URL) => {
+      const u = String(url)
+      if (u.includes('/u1/threads_publish')) return ok({ id: 't9' })
+      if (u.includes('/u1/threads')) return ok({ id: 'c1' })
+      if (u.includes('/c1')) return ok({ status: 'FINISHED' })
+      return ok({ permalink: 'https://www.threads.net/@a/post/x' })
+    })
+    const r = await publishThreads('u1', 'tok', 'Hello Threads', [], f as never)
+    expect(r).toEqual({ id: 't9', url: 'https://www.threads.net/@a/post/x' })
+    const [, init] = f.mock.calls[0] as unknown as [URL, RequestInit]
+    expect(String(init.body)).toContain('media_type=TEXT')
+  })
+})

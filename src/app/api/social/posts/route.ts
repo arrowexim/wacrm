@@ -23,7 +23,9 @@ export async function GET(request: Request) {
     const { data, error } = await query
     if (error) throw error
     const { data: pages } = await supabase.from('social_pages').select('id, page_name, instagram_username, status').eq('account_id', accountId)
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [] })
+    const { data: th } = await supabaseAdmin().from('social_threads').select('username, status').eq('account_id', accountId).maybeSingle()
+    const threads = th?.status === 'connected' ? { username: (th.username as string | null) ?? null } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads })
   } catch (err) {
     return toErrorResponse(err)
   }

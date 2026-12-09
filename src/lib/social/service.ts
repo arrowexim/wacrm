@@ -5,15 +5,16 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { decrypt } from '@/lib/whatsapp/encryption'
+import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { loadAiConfig } from '@/lib/ai/config'
 import { generateReply } from '@/lib/ai/generate'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { logActivity } from '@/lib/leads/workflow'
 import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type Media, type NetworkResult } from './meta-publish'
+import { publishThreads, refreshToken, resumeThreads } from './threads'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -80,6 +81,7 @@ export function postProblems(caption: string, media: Media[], networks: Network[
   if (networks.includes('instagram') && !media.length) out.push('Instagram needs a photo or video')
   if (networks.includes('instagram') && caption.length > 2200) out.push('Instagram captions are limited to 2,200 characters')
   if (networks.includes('instagram') && (caption.match(/#/g) ?? []).length > 30) out.push('Instagram allows at most 30 hashtags')
+  if (networks.includes('threads') && media.length > 20) out.push('Threads allows at most 20 photos or videos')
   if (!caption.trim() && !media.length) out.push('Write something or add a photo')
   return out
 }
@@ -99,26 +101,53 @@ function overallStatus(networks: Network[], results: SocialPost['results']): Soc
   return done > 0 ? 'partial' : 'failed'
 }
 
+export interface ThreadsAccount {
+  threads_user_id: string
+  token_encrypted: string
+  token_expires_at: string | null
+  username: string | null
+}
+
+export async function threadsFor(db: Db, accountId: string): Promise<ThreadsAccount | null> {
+  const { data } = await db
+    .from('social_threads')
+    .select('threads_user_id, token_encrypted, token_expires_at, username, status')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!data?.token_encrypted || !data.threads_user_id || data.status !== 'connected') return null
+  return data as ThreadsAccount
+}
+
 /** Publish one post now (or finish one Meta was still processing). */
 export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
   const { data } = await db.from('social_posts').select('*').eq('id', postId).maybeSingle()
   if (!data) throw new Error('Post not found')
   const post = data as SocialPost
-  const page = await pageFor(db, post.account_id, post.page_id)
   const results: SocialPost['results'] = { ...(post.results ?? {}) }
-  if (!page) {
-    for (const n of post.networks) if (!results[n]?.id) results[n] = { error: 'Connect your Facebook Page first (Social → Settings)' }
-  } else {
-    await db.from('social_posts').update({ status: 'publishing', page_id: page.id, updated_at: new Date().toISOString() }).eq('id', post.id)
+  const metaNets = post.networks.filter((n) => n !== 'threads' && !results[n]?.id)
+  const page = metaNets.length ? await pageFor(db, post.account_id, post.page_id) : null
+  await db.from('social_posts').update({ status: 'publishing', ...(page ? { page_id: page.id } : {}), updated_at: new Date().toISOString() }).eq('id', post.id)
+  if (metaNets.length && !page) {
+    for (const n of metaNets) results[n] = { error: 'Connect your Facebook Page first (Social → Settings)' }
+  } else if (page) {
     const token = decrypt(page.token_encrypted)
-    for (const n of post.networks) {
-      if (results[n]?.id) continue
+    for (const n of metaNets) {
       if (n === 'facebook') results.facebook = await publishFacebook(page.page_id, token, post.caption, post.media)
       if (n === 'instagram') {
         if (!page.instagram_id) results.instagram = { error: 'No Instagram account is linked to this Facebook Page' }
         else if (results.instagram?.pending) results.instagram = await resumeInstagram(page.instagram_id, token, results.instagram.pending)
         else results.instagram = await publishInstagram(page.instagram_id, token, post.caption, post.media)
       }
+    }
+  }
+  if (post.networks.includes('threads') && !results.threads?.id) {
+    const th = await threadsFor(db, post.account_id)
+    if (!th) results.threads = { error: 'Connect Threads first (Social → Settings)' }
+    else {
+      const token = decrypt(th.token_encrypted)
+      results.threads = results.threads?.pending
+        ? await resumeThreads(th.threads_user_id, token, results.threads.pending)
+        : await publishThreads(th.threads_user_id, token, post.caption, post.media)
     }
   }
   const status = overallStatus(post.networks, results)
@@ -273,7 +302,35 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
       console.warn('[social] auto post failed', err)
     }
   }
+  await refreshThreadsTokens(db, now)
   return { published, auto }
+}
+
+/** Threads tokens last 60 days: extend any that end within 10 days. */
+export async function refreshThreadsTokens(db: Db, now = new Date()): Promise<number> {
+  const soon = new Date(now.getTime() + 10 * 864e5).toISOString()
+  const { data } = await db
+    .from('social_threads')
+    .select('account_id, token_encrypted, token_expires_at, connected_at')
+    .eq('status', 'connected')
+    .lte('token_expires_at', soon)
+    .limit(100)
+  let n = 0
+  for (const row of data ?? []) {
+    try {
+      const r = await refreshToken(decrypt(row.token_encrypted as string))
+      await db.from('social_threads').update({ token_encrypted: encrypt(r.token), token_expires_at: r.expiresAt, last_error: null, updated_at: now.toISOString() }).eq('account_id', row.account_id)
+      n++
+    } catch (err) {
+      const expired = row.token_expires_at && new Date(row.token_expires_at as string) <= now
+      await db
+        .from('social_threads')
+        .update({ last_error: err instanceof Error ? err.message.slice(0, 300) : 'Refresh failed', ...(expired ? { status: 'error' } : {}), updated_at: now.toISOString() })
+        .eq('account_id', row.account_id)
+      if (expired) await alertOwner({ accountId: row.account_id as string, kind: 'system', priority: 'high', title: 'Threads disconnected', message: 'Connect Threads again in Social → Settings.', click: '/social' })
+    }
+  }
+  return n
 }
 
 const INTENT = /\b(price|prices|pricing|cost|how much|rate|rates|wholesale|bulk|moq|order|buy|interested|available|availability|ship|shipping|deliver|dm|inbox|whatsapp|details|info|catalog|catalogue|sample|quote|contact|number)\b|\?|💰|💲|📩/i
