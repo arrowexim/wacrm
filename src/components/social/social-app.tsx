@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Image as ImageIcon, Link2, Loader2, Megaphone, PenLine, Send,
-  Settings2, Sparkles, Trash2, Upload, Video, X, XCircle,
+  Settings2, Sparkles, Star, Trash2, Upload, Video, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { GoogleTab } from "./google-tab";
 import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
@@ -1378,7 +1379,7 @@ function SettingsTab() {
 /* ---------------------------------------------------------------- app */
 
 export function SocialApp() {
-  const [tab, setTab] = useState<"create" | "calendar" | "posts" | "settings">("create");
+  const [tab, setTab] = useState<"create" | "calendar" | "posts" | "google" | "settings">("create");
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const th = q.get("threads");
@@ -1389,7 +1390,8 @@ export function SocialApp() {
     const yq = q.get("youtube");
     if (yq === "connected") toast.success("YouTube connected 🎉");
     if (yq === "error") toast.error(q.get("reason") ?? "Could not connect YouTube");
-    if (q.get("tab") === "settings" || th || li || pi || go || tk || yq) setTab("settings");
+    if (q.get("tab") === "google") setTab("google");
+    else if (q.get("tab") === "settings" || th || li || pi || go || tk || yq) setTab("settings");
     if (tk === "connected") toast.success("TikTok connected 🎉");
     if (tk === "error") toast.error(q.get("reason") ?? "Could not connect TikTok");
     if (go === "connected") toast.success("Google Business connected 🎉");
@@ -1444,6 +1446,7 @@ export function SocialApp() {
     { id: "create", label: "Create", icon: PenLine },
     { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "posts", label: "Posts", icon: Megaphone },
+    { id: "google", label: "Google", icon: Star },
     { id: "settings", label: "Settings", icon: Settings2 },
   ] as const;
 
@@ -1488,6 +1491,7 @@ export function SocialApp() {
           {posts?.map((p) => <PostCard key={p.id} p={p} onChanged={() => void load()} onEdit={edit} />)}
         </div>
       )}
+      {tab === "google" && <GoogleTab />}
       {tab === "settings" && <SettingsTab />}
     </div>
   );

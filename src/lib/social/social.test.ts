@@ -234,3 +234,32 @@ describe('YouTube', async () => {
     expect(await y.publishYoutube('tok', 'x', [{ url: 'https://a/1.jpg', type: 'image' }], { privacy: 'public', madeForKids: false })).toEqual({ error: 'YouTube needs a video' })
   })
 })
+
+describe('Google Business management', async () => {
+  const g = await import('./google-business')
+  it('only accepts reviews of the connected location', () => {
+    expect(g.reviewBelongs('accounts/1/locations/2/reviews/abc', 'accounts/1', 'locations/2')).toBe(true)
+    expect(g.reviewBelongs('accounts/9/locations/2/reviews/abc', 'accounts/1', 'locations/2')).toBe(false)
+    expect(g.reviewBelongs('accounts/1/locations/2/reviews/a?x=1', 'accounts/1', 'locations/2')).toBe(false)
+  })
+  it('reads reviews and sums performance', async () => {
+    const f = vi.fn().mockResolvedValueOnce(ok({ averageRating: 4.5, totalReviewCount: 2, reviews: [{ name: 'accounts/1/locations/2/reviews/r', reviewer: { displayName: 'Ann' }, starRating: 'FOUR', comment: 'Good', createTime: '2026-12-01T00:00:00Z' }] }))
+    const r = await g.gbpReviews('t', 'accounts/1', 'locations/2', null, f as unknown as typeof fetch)
+    expect(r.reviews[0]).toMatchObject({ reviewer: 'Ann', stars: 4, reply: null })
+    expect(f.mock.calls[0][0]).toContain('/v4/accounts/1/locations/2/reviews?')
+    const p = vi.fn().mockResolvedValueOnce(ok({ multiDailyMetricTimeSeries: [{ dailyMetricTimeSeries: [
+      { dailyMetric: 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', timeSeries: { datedValues: [{ date: { year: 2026, month: 12, day: 1 }, value: '5' }] } },
+      { dailyMetric: 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', timeSeries: { datedValues: [{ date: { year: 2026, month: 12, day: 1 }, value: '2' }] } },
+      { dailyMetric: 'CALL_CLICKS', timeSeries: { datedValues: [{ date: { year: 2026, month: 12, day: 1 } }] } },
+    ] }] }))
+    const s = await g.gbpPerformance('t', 'locations/2', 7, new Date('2026-12-10T00:00:00Z'), p as unknown as typeof fetch)
+    expect(s.totals).toMatchObject({ views_search: 5, views_maps: 2, calls: 0 })
+    expect(s.daily).toEqual([{ day: '2026-12-01', views: 7 }])
+  })
+  it('updates only the fields given', async () => {
+    const f = vi.fn().mockResolvedValue(ok({}))
+    await g.gbpUpdateInfo('t', 'locations/2', { website: 'https://arrowexim.com', hours: [{ day: 'MONDAY', open: '09:00', close: '18:00' }] }, f as unknown as typeof fetch)
+    expect(f.mock.calls[0][0]).toContain('updateMask=websiteUri,regularHours')
+    expect(JSON.parse(f.mock.calls[0][1].body).regularHours.periods[0]).toEqual({ openDay: 'MONDAY', closeDay: 'MONDAY', openTime: { hours: 9, minutes: 0 }, closeTime: { hours: 18, minutes: 0 } })
+  })
+})

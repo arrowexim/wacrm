@@ -657,3 +657,36 @@ export async function youtubeFor(db: Db, accountId: string): Promise<{ token: st
   const token = await googleAccessToken(app.id, app.secret, decrypt(row.refresh_encrypted as string))
   return { token, privacy: ((row.privacy as YtPrivacy) ?? 'public') }
 }
+
+/** A fresh Google Business token plus the chosen location, or a reason it can't be used. */
+export async function googleFor(db: Db, accountId: string): Promise<{ token: string; account: string; location: string; title: string | null }> {
+  const { data: g } = await db
+    .from('social_google')
+    .select('client_id, client_secret_encrypted, refresh_encrypted, gbp_account, location_name, location_title, status')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!g?.refresh_encrypted || g.status !== 'connected') throw new Error('Connect Google Business first (Social → Settings)')
+  if (!g.location_name || !g.gbp_account) throw new Error('No business location yet — Google has to approve Business Profile API access first, then pick the location in Social → Settings')
+  const app = appFor('google', g.client_id as string | null, g.client_secret_encrypted as string | null)
+  if (!app) throw new Error('No Google login key saved — see Social → Settings → Google Business')
+  const token = await googleAccessToken(app.id, app.secret, decrypt(g.refresh_encrypted as string))
+  return { token, account: g.gbp_account as string, location: g.location_name as string, title: (g.location_title as string | null) ?? null }
+}
+
+/** An AI draft reply to a Google review: thanks, addresses what they said, no made-up facts. */
+export async function writeReviewReply(db: Db, accountId: string, review: { reviewer: string; stars: number; comment: string }): Promise<string> {
+  const config = await loadAiConfig(db, accountId, { requireActive: false })
+  if (!config) throw new Error('Set up AI in Settings → AI first')
+  const { data: acct } = await db.from('accounts').select('name').eq('id', accountId).maybeSingle()
+  const s = await loadSettings(db, accountId)
+  const system = [
+    `You reply to Google reviews for ${acct?.name ?? 'a business'} as the owner.`,
+    'Write ONE short, warm, professional reply (2–4 sentences). Thank them by first name if given. Respond to what they actually said.',
+    'For 1–3 stars: apologise without arguing, and invite them to contact the business directly to put it right. Never promise refunds or facts you were not given.',
+    'No hashtags, no emojis beyond one at most, no phone numbers or links unless they appear in the brand voice. Reply with the text only.',
+    s.brand_voice ? `Brand voice: ${s.brand_voice}` : '',
+  ].filter(Boolean).join('\n')
+  const ask = `Reviewer: ${review.reviewer}\nStars: ${review.stars}/5\nReview: ${review.comment.slice(0, 2000) || '(no text, rating only)'}`
+  const r = await generateReply({ config, systemPrompt: system, messages: [{ role: 'user', content: ask }] })
+  return r.text.trim().replace(/^["“]|["”]$/g, '').slice(0, 4000)
+}
