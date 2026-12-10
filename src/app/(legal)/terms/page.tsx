@@ -24,6 +24,14 @@ export default function TermsPage() {
         follow that network’s own terms and rules. You are responsible for what you post. You can disconnect any network at any time.
       </p>
 
+      <h2>YouTube</h2>
+      <p>
+        Orchidra uses YouTube API Services. If you connect YouTube, you agree to be bound by the{' '}
+        <a className="underline" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and acknowledge the{' '}
+        <a className="underline" href="http://www.google.com/policies/privacy">Google Privacy Policy</a>. See our{' '}
+        <a className="underline" href="/privacy">Privacy Policy</a> for how YouTube data is used, stored and deleted.
+      </p>
+
       <h2>Acceptable use</h2>
       <ul>
         <li>No spam, unsolicited bulk messages, or messages to people who have not agreed to hear from you.</li>

@@ -20,5 +20,19 @@ export const metadata: Metadata = {
 };
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      {children}
+      <footer className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-background/80 px-4 py-2 text-xs text-muted-foreground backdrop-blur">
+        <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a>
+        <a href="/terms" className="underline hover:text-foreground">Terms of Service</a>
+        <span className="flex items-center gap-1">
+          <svg viewBox="0 0 28 20" className="h-3 w-[18px]" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#FF0000" /><path d="M11 5.5v9l8-4.5z" fill="#fff" /></svg>
+          Uses YouTube API Services ·{" "}
+          <a href="https://www.youtube.com/t/terms" className="underline hover:text-foreground">YouTube Terms</a> ·{" "}
+          <a href="http://www.google.com/policies/privacy" className="underline hover:text-foreground">Google Privacy Policy</a>
+        </span>
+      </footer>
+    </>
+  );
 }
