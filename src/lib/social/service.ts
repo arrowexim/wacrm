@@ -16,10 +16,11 @@ import { publishLinkedin, refreshLinkedinToken } from './linkedin'
 import { publishPinterest, refreshPinterestToken } from './pinterest'
 import { publishTiktok, refreshTiktokToken, resumeTiktok, tiktokChoiceProblems, type TiktokChoice, type TiktokMode } from './tiktok'
 import { googleAccessToken, publishGoogle } from './google-business'
+import { publishYoutube, type YoutubeChoice, type YtPrivacy } from './youtube'
 import { appFor } from './platform-apps'
 
 type Db = SupabaseClient
-export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest', 'google', 'tiktok'] as const
+export const NETWORKS = ['facebook', 'instagram', 'threads', 'linkedin', 'pinterest', 'google', 'tiktok', 'youtube'] as const
 export type Network = (typeof NETWORKS)[number]
 
 export interface SocialPost {
@@ -35,7 +36,7 @@ export interface SocialPost {
   results: Partial<Record<Network, NetworkResult>>
   source: 'manual' | 'auto'
   product_id: string | null
-  options?: { tiktok?: TiktokChoice } | null
+  options?: { tiktok?: TiktokChoice; youtube?: YoutubeChoice } | null
 }
 
 export interface SocialSettings {
@@ -90,6 +91,7 @@ export function postProblems(caption: string, media: Media[], networks: Network[
   if (networks.includes('instagram') && (caption.match(/#/g) ?? []).length > 30) out.push('Instagram allows at most 30 hashtags')
   if (networks.includes('pinterest') && !media.some((m) => m.type === 'image')) out.push('Pinterest needs a photo')
   if (networks.includes('tiktok') && !media.length) out.push('TikTok needs a video or photos')
+  if (networks.includes('youtube') && !media.some((m) => m.type === 'video')) out.push('YouTube needs a video')
   if (networks.includes('threads') && media.length > 20) out.push('Threads allows at most 20 photos or videos')
   if (!caption.trim() && !media.length) out.push('Write something or add a photo')
   return out
@@ -213,6 +215,22 @@ export async function publishPost(db: Db, postId: string): Promise<SocialPost> {
           : await publishTiktok(tt.token, post.caption, post.media, tiktokOptions(post, tt.mode))
     } catch (err) {
       results.tiktok = { error: err instanceof Error ? err.message : 'TikTok sign-in failed — reconnect in Settings' }
+    }
+  }
+  if (post.networks.includes('youtube') && !results.youtube?.id) {
+    try {
+      const yt = await youtubeFor(db, post.account_id)
+      if (!yt) results.youtube = { error: 'Connect YouTube first (Social → Settings)' }
+      else {
+        const c = post.options?.youtube
+        results.youtube = await publishYoutube(yt.token, post.caption, post.media, {
+          privacy: c?.privacy ?? yt.privacy,
+          madeForKids: c?.made_for_kids ?? false,
+          title: c?.title ?? null,
+        })
+      }
+    } catch (err) {
+      results.youtube = { error: err instanceof Error ? err.message : 'YouTube sign-in failed — reconnect in Settings' }
     }
   }
   const status = overallStatus(post.networks, results)
@@ -612,4 +630,30 @@ export async function refreshTiktokTokens(db: Db, now = new Date()): Promise<num
     }
   }
   return n
+}
+
+/**
+ * The Google OAuth client YouTube uses: the business's own YouTube key,
+ * else the key saved for Google Business (same Cloud project), else the
+ * server's shared Google app.
+ */
+export async function youtubeApp(db: Db, accountId: string, own?: { client_id?: string | null; client_secret_encrypted?: string | null } | null) {
+  const mine = appFor('youtube', own?.client_id ?? null, own?.client_secret_encrypted ?? null)
+  if (mine && !mine.shared) return mine
+  const { data: g } = await db.from('social_google').select('client_id, client_secret_encrypted').eq('account_id', accountId).maybeSingle()
+  return appFor('google', (g?.client_id as string | null) ?? null, (g?.client_secret_encrypted as string | null) ?? null) ?? mine
+}
+
+/** A fresh YouTube access token (Google tokens last an hour; the refresh token is kept). */
+export async function youtubeFor(db: Db, accountId: string): Promise<{ token: string; privacy: YtPrivacy } | null> {
+  const { data: row } = await db
+    .from('social_youtube')
+    .select('client_id, client_secret_encrypted, refresh_encrypted, privacy, status')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!row?.refresh_encrypted || row.status !== 'connected') return null
+  const app = await youtubeApp(db, accountId, row as { client_id: string | null; client_secret_encrypted: string | null })
+  if (!app) throw new Error('No Google login key saved — see Social → Settings → YouTube')
+  const token = await googleAccessToken(app.id, app.secret, decrypt(row.refresh_encrypted as string))
+  return { token, privacy: ((row.privacy as YtPrivacy) ?? 'public') }
 }

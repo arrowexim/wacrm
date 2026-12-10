@@ -15,7 +15,7 @@
 
 import { decrypt } from '@/lib/whatsapp/encryption'
 
-export type AppNetwork = 'threads' | 'linkedin' | 'pinterest' | 'google' | 'tiktok'
+export type AppNetwork = 'threads' | 'linkedin' | 'pinterest' | 'google' | 'tiktok' | 'youtube'
 
 const ENV: Record<AppNetwork, [string, string]> = {
   threads: ['THREADS_APP_ID', 'THREADS_APP_SECRET'],
@@ -23,6 +23,7 @@ const ENV: Record<AppNetwork, [string, string]> = {
   pinterest: ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET'],
   google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
   tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
+  youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
 }
 
 export interface AppCreds {

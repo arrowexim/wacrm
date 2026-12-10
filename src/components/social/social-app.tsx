@@ -10,9 +10,11 @@ import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
 import { SocialPagesCard } from "@/components/sales/social-pages-card";
 
-type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google" | "tiktok";
+type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google" | "tiktok" | "youtube";
 interface GoogleInfo { location: string | null }
 interface TiktokInfo { name: string | null; mode: string }
+interface YoutubeInfo { channel: string | null }
+interface YoutubeChoice { privacy?: "public" | "unlisted" | "private"; made_for_kids?: boolean; title?: string }
 interface TiktokChoice {
   mode?: "inbox" | "direct"; privacy?: string; allow_comment?: boolean; allow_duet?: boolean; allow_stitch?: boolean;
   commercial?: boolean; brand_organic?: boolean; brand_content?: boolean;
@@ -31,7 +33,7 @@ interface Post {
   id: string; caption: string; media: Media[]; networks: Network[];
   status: "draft" | "scheduled" | "publishing" | "published" | "partial" | "failed";
   scheduled_at: string | null; published_at: string | null; results: Partial<Record<Network, Result>>;
-  source: "manual" | "auto"; created_at: string; options?: { tiktok?: TiktokChoice } | null;
+  source: "manual" | "auto"; created_at: string; options?: { tiktok?: TiktokChoice; youtube?: YoutubeChoice } | null;
 }
 interface Page { id: string; page_name: string | null; instagram_username: string | null; status: string }
 
@@ -39,12 +41,13 @@ const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   facebook: { label: "Facebook", dot: "bg-[#1877F2]", chip: "bg-[#1877F2]/10 text-[#1877F2]" },
   instagram: { label: "Instagram", dot: "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600", chip: "bg-pink-500/10 text-pink-600" },
   google: { label: "Google Business", dot: "bg-gradient-to-tr from-[#4285F4] via-[#34A853] to-[#FBBC05]", chip: "bg-[#4285F4]/10 text-[#1A73E8]" },
+  youtube: { label: "YouTube", dot: "bg-red-600", chip: "bg-red-500/10 text-red-600" },
   tiktok: { label: "TikTok", dot: "bg-gradient-to-tr from-cyan-400 to-rose-500", chip: "bg-cyan-500/10 text-cyan-600" },
   pinterest: { label: "Pinterest", dot: "bg-[#E60023]", chip: "bg-[#E60023]/10 text-[#E60023]" },
   linkedin: { label: "LinkedIn", dot: "bg-[#0A66C2]", chip: "bg-[#0A66C2]/10 text-[#0A66C2]" },
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
-const SOON = ["YouTube"];
+const SOON: string[] = [];
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -67,7 +70,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; youtube: YoutubeInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -78,6 +81,7 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
   const [busy, setBusy] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [tk, setTk] = useState<TiktokChoice>({});
+  const [yt, setYt] = useState<YoutubeChoice>({});
   const [tkCreator, setTkCreator] = useState<TiktokCreator | null>(null);
   const [videoSec, setVideoSec] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -88,12 +92,13 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
     setMedia(editing.media);
     setNetworks(editing.networks);
     setTk(editing.options?.tiktok ?? {});
+    setYt(editing.options?.youtube ?? {});
     setMode(editing.scheduled_at && new Date(editing.scheduled_at) > new Date() ? "schedule" : "draft");
     if (editing.scheduled_at) setAt(localInput(new Date(editing.scheduled_at)));
   }, [editing]);
 
   const reset = () => {
-    setCaption(""); setMedia([]); setTopic(""); setProductId(null); setMode("now"); setTk({}); clear();
+    setCaption(""); setMedia([]); setTopic(""); setProductId(null); setMode("now"); setTk({}); setYt({}); clear();
   };
 
   const problems = useMemo(() => {
@@ -122,8 +127,11 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
       if (max && videoSec && videoSec > max) out.push(`This TikTok account can post videos up to ${max} seconds`);
       if (tkCreator?.error) out.push(`TikTok: ${tkCreator.error}`);
     }
+    if (networks.includes("youtube") && !youtube) out.push("Connect YouTube in Settings first");
+    if (networks.includes("youtube") && !media.some((m) => m.type === "video")) out.push("YouTube needs a video");
+    if (networks.includes("youtube") && yt.made_for_kids === undefined) out.push("YouTube: choose whether the video is made for kids");
     return out;
-  }, [networks, media, caption, threads, linkedin, pinterest, google, tiktok, tk, tkCreator, videoSec]);
+  }, [networks, media, caption, threads, linkedin, pinterest, google, tiktok, tk, tkCreator, videoSec, youtube, yt]);
 
   const ai = async (action: "write" | "improve" | "shorter" | "hashtags" = "write", pid: string | null = productId, t: string = topic) => {
     if (action === "write" && !t.trim() && !pid && !caption.trim()) { toast.error("Type what the post is about, write a few words, or pick a product photo"); return; }
@@ -164,14 +172,14 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
       if (editing) {
         await api(`/api/social/posts/${editing.id}`, {
           method: "PATCH",
-          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk } }, scheduled_at: new Date(at).toISOString(), status: mode === "draft" ? "draft" : "scheduled" }),
+          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk }, youtube: yt }, scheduled_at: new Date(at).toISOString(), status: mode === "draft" ? "draft" : "scheduled" }),
         });
         if (mode === "now") await api(`/api/social/posts/${editing.id}/publish`, { method: "POST" });
         toast.success(mode === "now" ? "Posted" : "Saved");
       } else {
         const j = await api<{ post: Post }>("/api/social/posts", {
           method: "POST",
-          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk } }, when: mode, scheduled_at: new Date(at).toISOString(), product_id: productId }),
+          body: JSON.stringify({ caption, media, networks, options: { tiktok: { mode: tkMode, ...tk }, youtube: yt }, when: mode, scheduled_at: new Date(at).toISOString(), product_id: productId }),
         });
         const s = j.post.status;
         if (s === "published") toast.success("Posted 🎉");
@@ -294,6 +302,8 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, onDone,
           </div>
           <p className="mt-1.5 text-xs text-muted-foreground">JPG/PNG photos or MP4 video up to 16 MB. 2–10 photos make a carousel.</p>
         </div>
+
+        {networks.includes("youtube") && youtube && <YoutubePanel choice={yt} setChoice={setYt} channel={youtube.channel} caption={caption} />}
 
         {networks.includes("tiktok") && tiktok && (
           <TiktokPanel choice={tk} setChoice={setTk} creator={tkCreator} setCreator={setTkCreator} media={media} onVideoSec={setVideoSec} />
@@ -834,6 +844,135 @@ function PinterestCard() {
   );
 }
 
+/* ---------------------------------------------------------------- youtube post options */
+
+function YoutubePanel({ choice, setChoice, channel, caption }: {
+  choice: YoutubeChoice; setChoice: (f: (c: YoutubeChoice) => YoutubeChoice) => void; channel: string | null; caption: string;
+}) {
+  const set = (p: Partial<YoutubeChoice>) => setChoice((c) => ({ ...c, ...p }));
+  const auto = ((caption.split("\n").find((l) => l.trim()) ?? "").replace(/#\S+/g, "").trim() || "New video").slice(0, 100);
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-red-600 text-xs font-bold text-white">▶</span>
+        <p className="font-medium">YouTube</p>
+        {channel && <span className="ml-auto text-xs text-muted-foreground">Uploading to <b className="text-foreground">{channel}</b></span>}
+      </div>
+      <label className="flex flex-col gap-1">Title
+        <input value={choice.title ?? ""} maxLength={100} onChange={(e) => set({ title: e.target.value })} placeholder={auto} className="h-9 rounded-xl border bg-background px-2" />
+      </label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex flex-col gap-1">Visibility
+          <select value={choice.privacy ?? ""} onChange={(e) => set({ privacy: (e.target.value || undefined) as YoutubeChoice["privacy"] })} className="h-9 rounded-xl border bg-background px-2">
+            <option value="">Default from Settings</option>
+            <option value="public">Public</option>
+            <option value="unlisted">Unlisted</option>
+            <option value="private">Private</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">Audience
+          <select value={choice.made_for_kids === undefined ? "" : choice.made_for_kids ? "yes" : "no"} onChange={(e) => set({ made_for_kids: e.target.value === "" ? undefined : e.target.value === "yes" })} className="h-9 rounded-xl border bg-background px-2">
+            <option value="" disabled>Choose…</option>
+            <option value="no">No, it’s not made for kids</option>
+            <option value="yes">Yes, it’s made for kids</option>
+          </select>
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">The caption becomes the description and its hashtags become tags. Vertical videos under 3 minutes show as Shorts. By uploading you agree to YouTube’s <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Terms of Service</a>.</p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- youtube */
+
+interface YoutubeStatus {
+  client_id: string; has_secret: boolean; has_key: boolean; key_from: "own" | "google" | "shared" | null;
+  email: string | null; channel: string | null; channel_id: string | null; privacy: "public" | "unlisted" | "private";
+  status: "not_connected" | "connected" | "error"; last_error: string | null; redirect_uri: string;
+}
+
+function YoutubeCard() {
+  const [st, setSt] = useState<YoutubeStatus | null>(null);
+  const [id, setId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { const j = await api<YoutubeStatus>("/api/social/youtube"); setSt(j); setId(j.client_id); } catch { setSt(null); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const patch = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    try { await api("/api/social/youtube", { method: "PATCH", body: JSON.stringify(body) }); setSecret(""); toast.success("Saved"); await load(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect YouTube? Scheduled YouTube posts will fail until you connect again.")) return;
+    try { await api("/api/social/youtube", { method: "DELETE" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
+  if (!st) return null;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-8 items-center justify-center rounded-lg bg-red-600 text-sm font-bold text-white">▶</span>
+        <h2 className="font-semibold">YouTube</h2>
+        {st.status === "connected" ? (
+          <span className="ml-auto rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">Connected{st.channel ? ` · ${st.channel}` : ""}</span>
+        ) : (
+          <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{st.status === "error" ? "Needs reconnecting" : "Not connected"}</span>
+        )}
+      </div>
+      {st.last_error && <p className="text-xs text-red-600">{st.last_error}</p>}
+      {st.status === "connected" ? (
+        <>
+          <label className="text-sm">Default visibility for new videos
+            <select value={st.privacy} disabled={busy} onChange={(e) => void patch({ privacy: e.target.value })} className="mt-1 h-10 w-full rounded-xl border bg-background px-2 text-sm">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">Posts with a video go to your channel{st.email ? ` (signed in as ${st.email})` : ""}. Until YouTube audits this app, YouTube keeps uploads private — you can make each one public in YouTube Studio.</p>
+          <div className="flex gap-2">
+            <a href="/api/social/youtube/connect" className="rounded-xl border px-3 py-1.5 text-sm">Reconnect</a>
+            <button type="button" onClick={() => void disconnect()} className="rounded-xl px-3 py-1.5 text-sm text-red-600 hover:bg-red-500/10">Disconnect</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {st.has_key && st.key_from !== "own" && (
+            <>
+              <p className="text-sm text-muted-foreground">{st.key_from === "google" ? "Uses the same Google login key as Google Business." : "Uses Orchidra’s Google app."} Sign in with the Google account that owns your YouTube channel.</p>
+              <a href="/api/social/youtube/connect" className="self-start rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white">Connect YouTube</a>
+            </>
+          )}
+          <OwnApp shared={st.has_key && st.key_from !== "own"}>
+            <ol className="flex list-decimal flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+              <li>In <b>console.cloud.google.com</b> enable the <b>YouTube Data API v3</b> and add the scope <b>youtube.upload</b> to your sign-in screen.</li>
+              <li>Open your OAuth client (Web application) and add this <b>redirect URI</b>.</li>
+              <li>Paste the Client ID and secret here (or leave empty to reuse the Google Business key), Save, then Connect.</li>
+            </ol>
+            <CopyRow label="Redirect URI" value={st.redirect_uri} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="text-sm">Client ID
+                <input value={id} onChange={(e) => setId(e.target.value)} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+              </label>
+              <label className="text-sm">Client secret
+                <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" placeholder={st.has_secret ? "Saved — paste to replace" : "Paste the secret"} className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void patch({ client_id: id, ...(secret.trim() ? { client_secret: secret } : {}) })} disabled={busy || !id.trim()}
+                className="rounded-xl border px-3 py-1.5 text-sm disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : "Save"}</button>
+              <a href={st.has_key ? "/api/social/youtube/connect" : undefined} aria-disabled={!st.has_key}
+                className={`rounded-xl bg-red-600 px-3 py-1.5 text-sm font-medium text-white ${st.has_key ? "" : "pointer-events-none opacity-40"}`}>Connect YouTube</a>
+            </div>
+          </OwnApp>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------------------------------------------------------------- tiktok post options */
 
 const MUSIC_URL = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en";
@@ -1168,13 +1307,14 @@ function SettingsTab() {
         <PinterestCard />
         <GoogleCard />
         <TiktokCard />
-        <section className="rounded-2xl border bg-card p-4">
+        <YoutubeCard />
+        {SOON.length > 0 && <section className="rounded-2xl border bg-card p-4">
           <h2 className="font-semibold">More networks</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            YouTube needs its own developer app and approval before any CRM can post for you. It is next on the list.
+            More networks are on the way.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
-        </section>
+        </section>}
       </div>
       <div className="flex flex-col gap-5">
         <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
@@ -1246,7 +1386,10 @@ export function SocialApp() {
     const pi = q.get("pinterest");
     const go = q.get("google");
     const tk = q.get("tiktok");
-    if (q.get("tab") === "settings" || th || li || pi || go || tk) setTab("settings");
+    const yq = q.get("youtube");
+    if (yq === "connected") toast.success("YouTube connected 🎉");
+    if (yq === "error") toast.error(q.get("reason") ?? "Could not connect YouTube");
+    if (q.get("tab") === "settings" || th || li || pi || go || tk || yq) setTab("settings");
     if (tk === "connected") toast.success("TikTok connected 🎉");
     if (tk === "error") toast.error(q.get("reason") ?? "Could not connect TikTok");
     if (go === "connected") toast.success("Google Business connected 🎉");
@@ -1257,7 +1400,7 @@ export function SocialApp() {
     if (th === "error") toast.error(q.get("reason") ?? "Could not connect Threads");
     if (li === "connected") toast.success("LinkedIn connected 🎉");
     if (li === "error") toast.error(q.get("reason") ?? "Could not connect LinkedIn");
-    if (th || li || pi || go || tk || q.get("tab")) window.history.replaceState(null, "", "/social");
+    if (th || li || pi || go || tk || yq || q.get("tab")) window.history.replaceState(null, "", "/social");
   }, []);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -1266,13 +1409,15 @@ export function SocialApp() {
   const [pinterest, setPinterest] = useState<PinterestInfo | null>(null);
   const [google, setGoogle] = useState<GoogleInfo | null>(null);
   const [tiktok, setTiktok] = useState<TiktokInfo | null>(null);
+  const [youtube, setYoutube] = useState<YoutubeInfo | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null }>("/api/social/posts");
+      const j = await api<{ posts: Post[]; pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; youtube: YoutubeInfo | null }>("/api/social/posts");
       setGoogle(j.google);
       setTiktok(j.tiktok);
+      setYoutube(j.youtube);
       setThreads(j.threads);
       setLinkedin(j.linkedin);
       setPinterest(j.pinterest);
@@ -1334,7 +1479,7 @@ export function SocialApp() {
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} tiktok={tiktok} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} tiktok={tiktok} youtube={youtube} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
       {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
       {tab === "posts" && (
         <div className="flex flex-col gap-2">

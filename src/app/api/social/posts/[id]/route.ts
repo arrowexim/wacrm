@@ -3,6 +3,7 @@ import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cleanMedia, cleanNetworks, postProblems } from '@/lib/social/service'
 import { cleanTiktokChoice } from '@/lib/social/tiktok'
+import { cleanYoutubeChoice } from '@/lib/social/youtube'
 
 const EDITABLE = ['draft', 'scheduled', 'failed']
 
@@ -21,8 +22,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (b?.media !== undefined) patch.media = cleanMedia(b.media)
     if (b?.networks !== undefined) patch.networks = cleanNetworks(b.networks)
     if (b?.options !== undefined) {
-      const tiktok = cleanTiktokChoice((b.options as Record<string, unknown> | null)?.tiktok)
-      patch.options = tiktok ? { tiktok } : {}
+      const o = b.options as Record<string, unknown> | null
+      const tiktok = cleanTiktokChoice(o?.tiktok)
+      const youtube = cleanYoutubeChoice(o?.youtube)
+      patch.options = { ...(tiktok ? { tiktok } : {}), ...(youtube ? { youtube } : {}) }
     }
     if (b?.scheduled_at !== undefined) {
       const t = Date.parse(String(b.scheduled_at))

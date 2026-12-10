@@ -3,6 +3,7 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cleanMedia, cleanNetworks, postProblems, publishPost } from '@/lib/social/service'
 import { cleanTiktokChoice } from '@/lib/social/tiktok'
+import { cleanYoutubeChoice } from '@/lib/social/youtube'
 
 export const maxDuration = 120
 
@@ -34,7 +35,9 @@ export async function GET(request: Request) {
     const google = gb?.status === 'connected' ? { location: (gb.location_title as string | null) ?? null } : null
     const { data: tk } = await supabaseAdmin().from('social_tiktok').select('display_name, post_mode, status').eq('account_id', accountId).maybeSingle()
     const tiktok = tk?.status === 'connected' ? { name: (tk.display_name as string | null) ?? null, mode: (tk.post_mode as string) ?? 'inbox' } : null
-    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest, google, tiktok })
+    const { data: yt } = await supabaseAdmin().from('social_youtube').select('channel_title, status').eq('account_id', accountId).maybeSingle()
+    const youtube = yt?.status === 'connected' ? { channel: (yt.channel_title as string | null) ?? null } : null
+    return NextResponse.json({ posts: data ?? [], pages: pages ?? [], threads, linkedin, pinterest, google, tiktok, youtube })
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -49,7 +52,8 @@ export async function POST(request: Request) {
     const media = cleanMedia(b?.media)
     const networks = cleanNetworks(b?.networks)
     const tiktok = networks.includes('tiktok') ? cleanTiktokChoice((b?.options as Record<string, unknown> | undefined)?.tiktok) : null
-    const options = tiktok ? { tiktok } : {}
+    const youtube = networks.includes('youtube') ? cleanYoutubeChoice((b?.options as Record<string, unknown> | undefined)?.youtube) : null
+    const options = { ...(tiktok ? { tiktok } : {}), ...(youtube ? { youtube } : {}) }
     const when = b?.when === 'schedule' || b?.when === 'draft' ? b.when : 'now'
     if (when !== 'draft') {
       const problems = postProblems(caption, media, networks, options)

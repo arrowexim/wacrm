@@ -204,3 +204,33 @@ describe('TikTok', async () => {
     expect(tiktokOptions({ source: 'manual', options: { tiktok: { mode: 'direct', privacy: 'FOLLOWER_OF_CREATOR', allow_comment: true } } }, 'inbox')).toMatchObject({ mode: 'direct', privacy: 'FOLLOWER_OF_CREATOR', allowComment: true })
   })
 })
+
+describe('YouTube', async () => {
+  process.env.ENCRYPTION_KEY ||= 'test-key-0123456789abcdef0123456789abcdef'
+  const y = await import('./youtube')
+  it('signs state and builds title, description and tags', () => {
+    const id = '11111111-2222-3333-4444-555555555555'
+    expect(y.readYoutubeState(y.makeYoutubeState(id))).toBe(id)
+    expect(y.readYoutubeState(y.makeYoutubeState(id, 0))).toBeNull()
+    const m = y.youtubeMeta('Raw <wavy> hair #rawhair\nMore text #indianhair #rawhair')
+    expect(m.title).toBe('Raw wavy hair')
+    expect(m.description).not.toMatch(/[<>]/)
+    expect(m.tags).toEqual(['rawhair', 'indianhair'])
+    expect(y.youtubeMeta('x', 'My title').title).toBe('My title')
+    expect(y.cleanYoutubeChoice({ privacy: 'public', made_for_kids: false, title: ' T ' })).toEqual({ privacy: 'public', made_for_kids: false, title: 'T' })
+    expect(y.cleanYoutubeChoice({ privacy: 'everyone' })).toEqual({})
+  })
+  it('uploads a video with a resumable upload', async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array(8).buffer } as Response)
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers({ location: 'https://up/session' }), json: async () => ({}) } as unknown as Response)
+      .mockResolvedValueOnce(ok({ id: 'abc123' }))
+    const r = await y.publishYoutube('tok', 'Hi #hair', [{ url: 'https://a/v.mp4', type: 'video' }], { privacy: 'unlisted', madeForKids: false }, f as unknown as typeof fetch)
+    expect(r).toEqual({ id: 'abc123', url: 'https://youtu.be/abc123' })
+    const meta = JSON.parse(f.mock.calls[1][1].body)
+    expect(meta.status).toMatchObject({ privacyStatus: 'unlisted', selfDeclaredMadeForKids: false })
+    expect(meta.snippet.tags).toEqual(['hair'])
+    expect(f.mock.calls[2][0]).toBe('https://up/session')
+    expect(await y.publishYoutube('tok', 'x', [{ url: 'https://a/1.jpg', type: 'image' }], { privacy: 'public', madeForKids: false })).toEqual({ error: 'YouTube needs a video' })
+  })
+})
