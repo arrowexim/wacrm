@@ -158,7 +158,14 @@ const nextConfig = {
   // TikTok checks site ownership with a file at the site root
   // (tiktokXXXX.txt); the text comes from Social → Settings → TikTok.
   async rewrites() {
-    return [{ source: "/:file(tiktok[A-Za-z0-9_\\-]+\\.txt)", destination: "/api/social/tiktok/m/:file" }];
+    return [
+      { source: "/:file(tiktok[A-Za-z0-9_\\-]+\\.txt)", destination: "/api/social/tiktok/m/:file" },
+      // Claude connector (hosted MCP) OAuth discovery documents.
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/mcp/meta/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/mcp/meta/resource" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/mcp/meta/auth-server" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/mcp/meta/auth-server" },
+    ];
   },
   async headers() {
     return [

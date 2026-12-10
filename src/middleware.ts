@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeNextPath } from '@/lib/auth/safe-next'
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -62,6 +63,12 @@ export async function middleware(request: NextRequest) {
     ) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
+    } else if (request.nextUrl.pathname === '/login' && safeNextPath(request.nextUrl.searchParams.get('next'))) {
+      // Already signed in: resume the Claude connector sign-in.
+      const next = new URL(safeNextPath(request.nextUrl.searchParams.get('next'))!, 'http://x')
+      url.pathname = next.pathname
+      url.search = next.search
+      return withRefreshedCookies(NextResponse.redirect(url))
     } else {
       // The Android app (user agent tag set in mobile/capacitor.config.json)
       // has its own home screen.
