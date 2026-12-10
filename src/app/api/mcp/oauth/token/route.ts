@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
   const db = supabaseAdmin();
   // The member must still belong to the account and still be admin+.
-  const { data: profile } = await db.from('profiles').select('account_id, account_role').eq('id', code.user_id).maybeSingle();
+  const { data: profile } = await db.from('profiles').select('account_id, account_role').eq('user_id', code.user_id).maybeSingle();
   if (!profile || profile.account_id !== code.account_id || !['owner', 'admin'].includes(String(profile.account_role))) {
     return oauthError('invalid_grant', 'This user can no longer connect this account');
   }
