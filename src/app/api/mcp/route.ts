@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api/v1/respond';
 import { resolveAuditUserId } from '@/lib/api/v1/contacts';
 import { handleRpc } from '@/lib/mcp/server';
 import { publicOrigin } from '@/lib/mcp/oauth';
+import { caller, trace } from '@/lib/mcp/trace';
 
 export const maxDuration = 120;
 
@@ -25,6 +26,7 @@ const CORS = {
 };
 
 function authChallenge(request: Request, status: number, message: string) {
+  trace('mcp:auth', false, `${status} ${message} ${caller(request)} hasAuth=${!!request.headers.get('authorization')}`);
   const meta = `${publicOrigin(request)}/.well-known/oauth-protected-resource`;
   return NextResponse.json(
     { jsonrpc: '2.0', id: null, error: { code: -32001, message } },
@@ -49,6 +51,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400, headers: CORS });
   }
 
+  const methods = (Array.isArray(body) ? body : [body]).map((m) => (m as { method?: string })?.method ?? '?').join(',');
+  trace('mcp:call', true, methods);
   const userId = ctx.createdBy ?? (await resolveAuditUserId(ctx.supabase, ctx.accountId));
   const toolCtx = { db: ctx.supabase, accountId: ctx.accountId, userId };
 
@@ -62,7 +66,8 @@ export async function POST(request: Request) {
 }
 
 // No server-initiated stream: clients fall back to POST-only.
-export async function GET() {
+export async function GET(request: Request) {
+  trace('mcp:get', false, `405 ${caller(request)} accept=${request.headers.get('accept') ?? ''}`);
   return new NextResponse(null, { status: 405, headers: { ...CORS, Allow: 'POST' } });
 }
 

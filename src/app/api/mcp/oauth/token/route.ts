@@ -11,6 +11,7 @@ import { generateApiKey } from '@/lib/api-keys/keys';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { pkceMatches, readClient, readCode } from '@/lib/mcp/oauth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { caller, trace } from '@/lib/mcp/trace';
 
 const HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,6 +22,7 @@ const HEADERS = {
 };
 
 function oauthError(error: string, description: string, status = 400) {
+  trace('token', false, `${status} ${error}: ${description}`);
   return NextResponse.json({ error, error_description: description }, { status, headers: HEADERS });
 }
 
@@ -40,6 +42,7 @@ export async function POST(request: Request) {
     return oauthError('slow_down', 'Too many requests', 429);
   }
   const b = await readBody(request);
+  trace('token:request', true, `${caller(request)} ct=${request.headers.get('content-type') ?? ''} grant=${b.grant_type ?? ''} fields=${Object.keys(b).sort().join(',')} basic=${!!request.headers.get('authorization')}`);
   // Public clients may also send client_id via HTTP Basic.
   let clientId = b.client_id ?? '';
   const basic = request.headers.get('authorization');
@@ -79,6 +82,7 @@ export async function POST(request: Request) {
     console.error('[mcp/oauth/token] key insert failed:', error.message);
     return oauthError('server_error', 'Could not issue a token', 500);
   }
+  trace('token', true, `key issued for ${code.client_name}`);
   return NextResponse.json({ access_token: plaintext, token_type: 'Bearer', scope: 'crm' }, { headers: HEADERS });
 }
 
