@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,6 @@ import { groupedModules } from "@/lib/navigation/modules";
 import {
   Crown,
   LogOut,
-  MessageSquare,
   Settings,
   Shield,
   User,
@@ -163,9 +163,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
           <Link href="/home" className="flex items-center gap-2" title="All apps">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <MessageSquare className="h-4 w-4" />
-            </div>
+            <Image src="/brand/orchidra-mark-64.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
             <span className="text-sm font-semibold text-foreground">
               {t("title")}
             </span>

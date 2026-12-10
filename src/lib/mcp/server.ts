@@ -14,7 +14,17 @@ import { commerceTools } from './tools/commerce';
 import { marketingTools } from './tools/marketing';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
-export const SERVER_INFO = { name: 'orchidra-crm', title: 'Orchidra CRM', version: '1.0.0' };
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://crm.arrowexim.com').replace(/\/+$/, '');
+export const SERVER_INFO = {
+  name: 'orchidra-crm',
+  title: 'Orchidra CRM',
+  version: '1.0.0',
+  websiteUrl: SITE,
+  icons: [
+    { src: `${SITE}/brand/orchidra-mark-512.png`, mimeType: 'image/png', sizes: ['512x512'] },
+    { src: `${SITE}/brand/orchidra-mark-192.png`, mimeType: 'image/png', sizes: ['192x192'] },
+  ],
+};
 
 export const TOOLS: ToolDef[] = [...marketingTools.slice(0, 1), ...peopleTools, ...whatsappTools, ...commerceTools, ...marketingTools.slice(1)];
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
