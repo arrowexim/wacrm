@@ -141,6 +141,22 @@ interface WhatsAppWebhookEntry {
         parent_user_id?: string
       }>
       messages?: WhatsAppMessage[]
+      /**
+       * `smb_message_echoes` (coexistence): messages the business sent
+       * itself from the WhatsApp Business app on its phone. `to` is the
+       * customer.
+       */
+      message_echoes?: Array<{
+        from?: string
+        to?: string
+        id: string
+        timestamp: string
+        type: string
+        text?: { body?: string }
+        image?: { caption?: string }
+        video?: { caption?: string }
+        document?: { caption?: string; filename?: string }
+      }>
       statuses?: Array<{
         id: string
         status: string
@@ -346,6 +362,14 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
 
       const value = change.value
 
+      // Replies the business typed in the WhatsApp Business app on its
+      // phone. Saved as the team's own messages so the inbox shows them
+      // and the AI stays quiet while a person is talking to the buyer.
+      if (value.message_echoes?.length) {
+        await handleMessageEchoes(value.metadata?.phone_number_id, value.message_echoes)
+        continue
+      }
+
       // Handle status updates
       if (value.statuses) {
         const statusAccountId = await resolveAccountForPhoneNumber(
@@ -422,6 +446,60 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         )
       }
     }
+  }
+}
+
+async function handleMessageEchoes(
+  phoneNumberId: string | undefined,
+  echoes: NonNullable<WhatsAppWebhookEntry['changes'][number]['value']['message_echoes']>
+) {
+  if (!phoneNumberId) return
+  const { data: configRows } = await supabaseAdmin()
+    .from('whatsapp_config')
+    .select('account_id, user_id')
+    .eq('phone_number_id', phoneNumberId)
+  if (!configRows || configRows.length !== 1) return
+  const { account_id: accountId, user_id: ownerId } = configRows[0] as { account_id: string; user_id: string }
+  for (const echo of echoes) {
+    const identity = resolveInboundIdentity({ from: echo.to } as WhatsAppMessage)
+    if (!hasUsableIdentity(identity)) continue
+    const contactOutcome = await findOrCreateContact(accountId, ownerId, identity)
+    if (!contactOutcome) continue
+    const convResult = await findOrCreateConversation(accountId, ownerId, contactOutcome.contact.id)
+    if (!convResult) continue
+    const text =
+      echo.text?.body ?? echo.image?.caption ?? echo.video?.caption ?? echo.document?.caption ?? echo.document?.filename ?? null
+    const contentType = ['text', 'image', 'document', 'audio', 'video', 'location', 'template', 'interactive'].includes(echo.type)
+      ? echo.type
+      : echo.type === 'sticker'
+        ? 'image'
+        : 'text'
+    const sentAt = new Date(parseInt(echo.timestamp) * 1000).toISOString()
+    const { data: rows, error } = await supabaseAdmin()
+      .from('messages')
+      .upsert(
+        {
+          conversation_id: convResult.conversation.id,
+          sender_type: 'agent',
+          content_type: contentType,
+          content_text: text,
+          message_id: echo.id,
+          status: 'sent',
+          ai_generated: false,
+          created_at: sentAt,
+        },
+        { onConflict: 'conversation_id,message_id', ignoreDuplicates: true }
+      )
+      .select('id')
+    if (error) {
+      console.error('[webhook] could not save a message sent from the phone:', error.message)
+      continue
+    }
+    if (!rows?.length) continue
+    await supabaseAdmin()
+      .from('conversations')
+      .update({ last_message_text: text || `[${echo.type}]`, last_message_at: sentAt, updated_at: new Date().toISOString() })
+      .eq('id', convResult.conversation.id)
   }
 }
 
