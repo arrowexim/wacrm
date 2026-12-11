@@ -26,7 +26,7 @@ interface State {
 }
 
 async function call(url: string, method = "GET", body?: unknown) {
-  const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(url, { method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   const b = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(b?.error ?? `Request failed (${res.status})`);
   return b;

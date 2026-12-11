@@ -6,6 +6,8 @@ import { THEMES, type ThemeId } from '@/lib/site/config'
 import { cleanDoc, type SiteDoc } from '@/lib/site/doc'
 import { cleanLibrary, cleanName, freshDraft, MAX_DRAFTS, newDraft, publish, summary, type LibraryTheme } from '@/lib/site/library'
 
+export const dynamic = 'force-dynamic'
+
 // The account's themes: the live one (catalogue_links.site) and the
 // library of drafts (catalogue_links.site_library, migration 102).
 
@@ -37,14 +39,14 @@ export async function GET(request: Request) {
     if (id) {
       const t = id === 'live' ? { id: 'live', name: r.live.theme.name, doc: r.live } : r.library.find((x) => x.id === id)
       if (!t) return NextResponse.json({ error: 'That theme is no longer in your library.' }, { status: 404 })
-      return NextResponse.json({ theme: { id: t.id, name: t.name, doc: t.doc } })
+      return NextResponse.json({ theme: { id: t.id, name: t.name, doc: t.doc } }, { headers: { 'Cache-Control': 'no-store' } })
     }
     return NextResponse.json({
       live: summary({ name: r.live.theme.name, doc: r.live }),
       library: r.library.map(summary),
       link: r.link ? { token: r.link.token, enabled: r.link.enabled } : null,
       max: MAX_DRAFTS,
-    })
+    }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     return toErrorResponse(err)
   }
