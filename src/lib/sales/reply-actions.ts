@@ -41,7 +41,15 @@ export function parseReplyActions(raw: string): ReplyActions {
     try {
       const parsed = JSON.parse(om[1])
       if (parsed && Array.isArray(parsed.items)) {
-        order = { items: parsed.items, shipping: parsed.shipping, email: cleanEmail(parsed.email) }
+        // Keep only the fields the bot may set: a price or "catalog"
+        // block from the model is dropped and filled from the CRM later.
+        const items = (parsed.items as Record<string, unknown>[]).map((i) => ({
+          product: String(i?.product ?? ''),
+          ...(i?.length !== undefined ? { length: Number(i.length) } : {}),
+          qty: Number(i?.qty),
+          ...(i?.variant_id ? { variant_id: String(i.variant_id) } : {}),
+        }))
+        order = { items, shipping: parsed.shipping, email: cleanEmail(parsed.email) }
       } else {
         orderInvalid = true
       }

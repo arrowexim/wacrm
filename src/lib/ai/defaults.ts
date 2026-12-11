@@ -59,8 +59,10 @@ export function buildSystemPrompt(args: {
   stockSummary?: string | null
   /** This chat's own order form link (the get-a-quote page). */
   orderFormUrl?: string | null
+  /** Catalog products this chat is about (id | option | price lines). */
+  catalog?: string | null
 }): string {
-  const { userPrompt, mode, knowledge, stockSummary, orderFormUrl } = args
+  const { userPrompt, mode, knowledge, stockSummary, orderFormUrl, catalog } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -85,6 +87,17 @@ export function buildSystemPrompt(args: {
 
   if (userPrompt && userPrompt.trim()) {
     parts.push(`Business context and instructions:\n${userPrompt.trim()}`)
+  }
+
+  if (catalog && catalog.trim() && mode === 'auto_reply') {
+    parts.push(
+      'Product catalog (our own website prices, USD per piece). Each line is: option id | option | price.\n' +
+        `${catalog.trim()}\n` +
+        'These prices are real: quote them directly, and for these products you do NOT need to hand off for the price. ' +
+        'When the buyer confirms one of these, order it in the order tag as {"product":"catalog","variant_id":"<option id>","qty":N} ' +
+        '(it can be mixed with bundle items). Copy the option id exactly; never write a price in the tag. ' +
+        'If the exact length, size or texture they want is not in this list, say so and offer the closest listed option.',
+    )
   }
 
   if (stockSummary && stockSummary.trim()) {

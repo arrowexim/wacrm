@@ -16,6 +16,7 @@ import {
 import { parseReplyActions } from '@/lib/sales/reply-actions'
 import { mergeBotPhotos, type BotPhotoRow } from '@/lib/share'
 import { QuoteError, formatQuote, quoteOrder } from '@/lib/sales/pricing'
+import { catalogForChat, resolveCatalogItems } from '@/lib/sales/catalog'
 import { createPaymentLink } from '@/lib/sales/payment-link'
 import { createQuotation, readyStockSummary } from '@/lib/export/quotations'
 import { stockNeeds } from '@/lib/export/costing'
@@ -180,12 +181,21 @@ export async function dispatchInboundToAiReply(
 
     const orderFormUrl = await orderFormLink(db, accountId, conversationId).catch(() => null)
 
+    // Catalog products the buyer is talking about (wigs, closures, double
+    // drawn…), with real prices, from the last few buyer messages.
+    const recentBuyerText = messages.filter((m) => m.role === 'user').slice(-4).map((m) => m.content).join('\n')
+    const catalog = await catalogForChat(db, accountId, recentBuyerText).catch((err) => {
+      console.warn('[ai auto-reply] catalog lookup failed (continuing):', err)
+      return null
+    })
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
       stockSummary,
       orderFormUrl,
+      catalog,
     })
 
     let generated: Awaited<ReturnType<typeof generateReply>>
@@ -516,7 +526,8 @@ async function handleOrder(args: {
   order: import('@/lib/sales/pricing').OrderInput | null
   send: (body: string) => Promise<unknown>
 }): Promise<void> {
-  const { db, accountId, conversationId, contactId, order, send } = args
+  const { db, accountId, conversationId, contactId, send } = args
+  let { order } = args
   const who = await contactLabel(db, contactId)
   const click = inboxLink(conversationId)
   const fallbackText =
@@ -525,6 +536,10 @@ async function handleOrder(args: {
   let quote
   try {
     if (!order) throw new QuoteError('Order details could not be read')
+    // Price catalog items (wigs, closures…) from the CRM, never the model.
+    order = await resolveCatalogItems(db, accountId, order).catch((e) => {
+      throw new QuoteError(e instanceof Error ? e.message : String(e))
+    })
     quote = quoteOrder(order)
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)

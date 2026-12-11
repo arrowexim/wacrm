@@ -36,7 +36,21 @@ export interface OrderItemInput {
   product: string
   length?: number
   qty: number
+  /** product === 'catalog': the CRM product option to sell. */
+  variant_id?: string
+  /** Filled in by the server from the CRM catalog (never by the bot). */
+  catalog?: CatalogLine
 }
+
+/** A catalog item priced from the CRM's own product list. */
+export interface CatalogLine {
+  label: string
+  unitPrice: number
+  /** Shipping weight in "bundle units" (1 = 100 g). */
+  units: number
+}
+
+export const CATALOG_CODE = 'catalog'
 
 export interface OrderInput {
   items: OrderItemInput[]
@@ -121,6 +135,14 @@ export function quoteOrder(order: OrderInput): Quote {
       pieces += SAMPLE_KIT.pieces * qty
       continue
     }
+    if (it.product === CATALOG_CODE) {
+      const c = it.catalog
+      if (!c || !(c.unitPrice > 0)) throw new QuoteError('Catalog item not found or has no price')
+      lines.push({ description: c.label, qty, unitPrice: c.unitPrice, lineTotal: round2(c.unitPrice * qty) })
+      discountable += c.unitPrice * qty
+      pieces += Math.max(1, Math.round(c.units)) * qty
+      continue
+    }
     const p = PRICE_LIST[it.product]
     if (!p) throw new QuoteError(`Unknown product ${it.product}`)
     const length = Number(it.length)
@@ -130,8 +152,11 @@ export function quoteOrder(order: OrderInput): Quote {
     discountable += unit * qty
     pieces += qty
   }
-  // Volume discount counts list-price pieces only (the sample kit is a fixed price).
-  const listPieces = pieces - order.items.filter((i) => i.product === SAMPLE_KIT.code).reduce((s, i) => s + SAMPLE_KIT.pieces * Number(i.qty), 0)
+  // Volume discount counts items sold one by one (not the fixed-price
+  // sample kit; a heavy catalog item such as a wig counts once).
+  const listPieces = order.items
+    .filter((i) => i.product !== SAMPLE_KIT.code)
+    .reduce((s, i) => s + Number(i.qty), 0)
   const discountPct = volumeDiscountPct(listPieces)
   // Discount per unit, rounded to the cent, so every payment provider's
   // per-line amounts add up to exactly this quote.

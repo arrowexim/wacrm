@@ -110,6 +110,7 @@ export function stockNeeds(order: OrderInput): StockNeed[] {
   }
   for (const it of order.items) {
     const qty = Number(it.qty)
+    if (it.product === 'catalog') continue // not tracked by hair stock codes
     if (it.product === SAMPLE_KIT.code) {
       add('straight_1b', 16, qty)
       add('wavy_1b', 16, qty)
