@@ -74,6 +74,9 @@ export async function loadStore(
       const variants = [...(p.product_variants ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       let options = variants.filter((v) => typeof v.price === 'number' && v.price > 0).map((v) => ({ id: v.id, name: v.name || 'Standard', price: Number(v.price) }))
       if (!options.length && typeof p.price === 'number' && p.price > 0 && variants[0]) options = [{ id: variants[0].id, name: 'Standard', price: Number(p.price) }]
+      // Lengths and sizes ("10 inch", "16\"") read best in number order.
+      const num = (x: string) => Number(/^\s*(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? NaN)
+      if (options.length > 1 && options.every((o) => Number.isFinite(num(o.name)))) options = [...options].sort((a, b) => num(a.name) - num(b.name))
       return {
         id: p.id,
         name: p.name,
