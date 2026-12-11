@@ -7,8 +7,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { SiteEditor } from "@/components/site/site-editor";
 
-export type ShareTab = "catalogue" | "chat" | "photos";
+export type ShareTab = "website" | "catalogue" | "chat" | "photos";
 
 interface CatLink {
   token: string;
@@ -49,12 +50,13 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
   const [tab, setTab] = useState<ShareTab>(initialTab);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-1.5">
+      <div className="flex gap-1.5 overflow-x-auto">
+        <button onClick={() => setTab("website")} className={chip(tab === "website")}>Website</button>
         <button onClick={() => setTab("catalogue")} className={chip(tab === "catalogue")}>Catalogue link</button>
         <button onClick={() => setTab("chat")} className={chip(tab === "chat")}>Website chat</button>
         <button onClick={() => setTab("photos")} className={chip(tab === "photos")}>Product photos</button>
       </div>
-      {tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}
+      {tab === "website" ? <SiteEditor /> : tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}
     </div>
   );
 }

@@ -14,7 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { CATALOG_CODE, type OrderInput } from './pricing'
 
 /** Marketplace copies carry marked-up prices; the website list is the base. */
-const MARKETPLACE_CATEGORIES = ['Walmart store', 'Amazon store', 'eBay store', 'Etsy store']
+export const MARKETPLACE_CATEGORIES = ['Walmart store', 'Amazon store', 'eBay store', 'Etsy store']
 
 /** Words that say what kind of product the buyer means. */
 const TYPE_WORDS = [
