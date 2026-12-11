@@ -4,12 +4,16 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { loadStore, type StoreData } from './data'
 import { cleanLibrary } from './library'
+import { cookies } from 'next/headers'
+import { sameHex, unlockCookieName, unlockCookieValue } from './password'
 
-type Link = { account_id: string; enabled: boolean; title: string | null; whatsapp: string | null; site?: unknown; site_library?: unknown }
+type Link = { account_id: string; enabled: boolean; title: string | null; whatsapp: string | null; site?: unknown; site_library?: unknown; store_content?: unknown }
 
 async function readLink(token: string): Promise<Link | null> {
   if (!isShareToken(token)) return null
   const db = supabaseAdmin()
+  const all = await db.from('catalogue_links').select('account_id, enabled, title, whatsapp, site, site_library, store_content').eq('token', token).maybeSingle()
+  if (!all.error) return (all.data as Link | null) ?? null
   const lib = await db.from('catalogue_links').select('account_id, enabled, title, whatsapp, site, site_library').eq('token', token).maybeSingle()
   if (!lib.error) return (lib.data as Link | null) ?? null
   const full = await db.from('catalogue_links').select('account_id, enabled, title, whatsapp, site').eq('token', token).maybeSingle()
@@ -40,15 +44,28 @@ export async function storeFor(token: string, theme?: string | null): Promise<St
     }
   }
   const data = await loadStore(supabaseAdmin(), { ...link, site })
-  return { ...data, previewTheme: previewing }
+  // Password-protected store: needs the unlock cookie for this password.
+  const hash = ((link.store_content ?? {}) as { prefs?: { password_hash?: string; password_on?: boolean } }).prefs
+  let locked = false
+  if (hash?.password_on && hash.password_hash) {
+    const jar = await cookies()
+    locked = !sameHex(jar.get(unlockCookieName(token))?.value ?? '', unlockCookieValue(token, hash.password_hash))
+  }
+  return { ...data, previewTheme: previewing, locked }
 }
 
-export function storeMeta(data: StoreData | null, title?: string, description?: string): Metadata {
+export function storeMeta(data: StoreData | null, title?: string, description?: string, image?: string): Metadata {
   if (!data) return { title: 'Store' }
+  const p = data.content.prefs
+  const site = p.title || data.title
+  const desc = (description || p.description || '').slice(0, 160) || undefined
+  const img = image || p.share_image
   return {
-    title: { absolute: title ? `${title} | ${data.title}` : data.title },
-    description: description?.slice(0, 160),
+    title: { absolute: title ? `${title} | ${site}` : site },
+    description: desc,
     robots: { index: false },
+    openGraph: { title: title || site, description: desc, siteName: site, ...(img ? { images: [{ url: img }] } : {}) },
+    ...(p.google_verify ? { verification: { google: p.google_verify } } : {}),
     ...(data.doc.theme.favicon ? { icons: { icon: [{ url: data.doc.theme.favicon }] } } : {}),
   }
 }

@@ -6,7 +6,7 @@
 // ============================================================
 
 export type GroupId = 'header' | 'template' | 'footer'
-export const TEMPLATE_IDS = ['home', 'product', 'collection', 'about', 'contact'] as const
+export const TEMPLATE_IDS = ['home', 'product', 'collection', 'about', 'contact', 'page', 'blog', 'article'] as const
 export type TemplateId = (typeof TEMPLATE_IDS)[number]
 
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
@@ -15,6 +15,9 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   collection: 'Collections › Default collection',
   about: 'Pages › About us',
   contact: 'Pages › Contact',
+  page: 'Pages › Default page',
+  blog: 'Blogs › Blog',
+  article: 'Blog posts › Default blog post',
 }
 
 export type Field =
@@ -115,6 +118,7 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'text', id: 'logo_text', label: 'Logo text (when no image)', default: '', max: 60 },
       { type: 'text', id: 'tagline', label: 'Line under the logo', default: '', max: 60 },
       { type: 'select', id: 'logo_position', label: 'Logo position', options: ['Left', 'Center'], default: 'Left' },
+      { type: 'select', id: 'menu', label: 'Menu', options: ['Main menu', 'Links in this section'], default: 'Main menu' },
       { type: 'toggle', id: 'sticky', label: 'Stay at the top when scrolling', default: true },
       scheme(0),
     ],
@@ -462,6 +466,45 @@ export const SECTIONS: Record<string, SectionDef> = {
       ...padding(),
     ],
   },
+  blog_posts: {
+    name: 'Blog posts',
+    group: 'template',
+    description: 'Your latest blog posts',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'From the blog', max: 120 },
+      { type: 'range', id: 'count', label: 'Posts to show', min: 1, max: 9, default: 3 },
+      { type: 'toggle', id: 'show_date', label: 'Show date', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  main_page: {
+    name: 'Page content',
+    group: 'template',
+    templates: ['page'],
+    single: true,
+    required: true,
+    description: 'The title and words of the page, from Online store › Pages',
+    fields: [{ type: 'select', id: 'width', label: 'Text width', options: ['Narrow', 'Wide'], default: 'Narrow' }, scheme(0), ...padding()],
+  },
+  main_blog: {
+    name: 'Blog posts list',
+    group: 'template',
+    templates: ['blog'],
+    single: true,
+    required: true,
+    description: 'Every published blog post',
+    fields: [{ type: 'range', id: 'columns', label: 'Columns on desktop', min: 1, max: 3, default: 3 }, { type: 'toggle', id: 'show_date', label: 'Show date', default: true }, scheme(0), ...padding()],
+  },
+  main_article: {
+    name: 'Blog post',
+    group: 'template',
+    templates: ['article'],
+    single: true,
+    required: true,
+    description: 'The blog post: photo, title, date and words',
+    fields: [{ type: 'toggle', id: 'show_image', label: 'Show the post photo', default: true }, { type: 'toggle', id: 'show_author', label: 'Show author', default: true }, scheme(0), ...padding()],
+  },
   footer: {
     name: 'Footer',
     group: 'footer',
@@ -475,6 +518,7 @@ export const SECTIONS: Record<string, SectionDef> = {
         name: 'Links',
         fields: [
           { type: 'text', id: 'heading', label: 'Heading', default: 'Shop', max: 60 },
+          { type: 'select', id: 'source', label: 'Links from', options: ['Footer menu', 'Main menu', 'Lines below'], default: 'Footer menu' },
           { type: 'textarea', id: 'items', label: 'One link per line: Label | /link', default: 'Shop all | /collections/all\nAbout us | /pages/about', max: 1000 },
         ],
         limit: 3,

@@ -6,6 +6,7 @@ import { mergeBotPhotos, PRICE_PHOTO_KEY, type BotPhotoRow } from '@/lib/share'
 import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
+import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
 
 export interface PriceRow {
   code: string
@@ -31,6 +32,10 @@ export interface StoreData {
   products: StoreProduct[]
   collections: { handle: string; name: string }[]
   gallery: { key: string; image: string; caption: string; url: string }[]
+  /** Pages, blog posts, menus, preferences and app embeds (no password hash). */
+  content: StoreContent
+  /** The store has a password and this visitor hasn't entered it. */
+  locked?: boolean
   /** Set when showing a draft theme from the library. */
   previewTheme?: string | null
 }
@@ -47,7 +52,8 @@ interface ProductRow {
 
 export async function loadStore(
   db: SupabaseClient,
-  link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown },
+  link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown; store_content?: unknown },
+  opts: { drafts?: boolean } = {},
 ): Promise<StoreData> {
   const [{ data: account }, { data: own }, { data: prods }] = await Promise.all([
     db.from('accounts').select('name').eq('id', link.account_id).maybeSingle(),
@@ -104,6 +110,10 @@ export async function loadStore(
     title,
     whatsapp: link.whatsapp,
     doc: cleanDoc(link.site, { title }),
+    content: (() => {
+      const c = publicContent(cleanContent(link.store_content, ((link.store_content ?? {}) as { prefs?: { password_hash?: string } }).prefs?.password_hash ?? ''))
+      return opts.drafts ? c : liveContent(c)
+    })(),
     priceRows,
     sampleKit: { label: SAMPLE_KIT.label, price: SAMPLE_KIT.price },
     products,

@@ -167,6 +167,8 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
         ...store.collections.map((c) => ({ value: `/collections/${c.handle}`, label: c.name })),
         { value: "/pages/about", label: "About us" },
         { value: "/pages/contact", label: "Contact" },
+        { value: "/blogs/news", label: "Blog" },
+        ...store.content.pages.map((p) => ({ value: `/pages/${p.handle}`, label: p.title })),
         { value: "#prices", label: "Price list (same page)" },
         { value: "#faq", label: "FAQ (same page)" },
       ],
@@ -561,7 +563,11 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
 
   const templates = TEMPLATE_IDS.filter((t) => TEMPLATE_LABELS[t].toLowerCase().includes(pageQuery.toLowerCase()));
   const base = link ? `/c/${link.token}` : "";
-  const livePath = template === "home" ? "" : template === "product" ? `/products/${product?.id ?? ""}` : template === "collection" ? "/collections/all" : `/pages/${template}`;
+  const samplePage = store.content.pages[0];
+  const samplePost = store.content.posts[0];
+  const livePath =
+    template === "home" ? "" : template === "product" ? `/products/${product?.id ?? ""}` : template === "collection" ? "/collections/all"
+      : template === "page" ? `/pages/${samplePage?.handle ?? ""}` : template === "blog" ? "/blogs/news" : template === "article" ? `/blogs/news/${samplePost?.handle ?? ""}` : `/pages/${template}`;
 
   return (
     <div className="flex h-dvh flex-col bg-[#f1f1f1] font-sans text-[#1a1a1a]">
@@ -644,6 +650,8 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
               template={template}
               base={base}
               product={template === "product" ? product : undefined}
+              page={template === "page" ? samplePage : undefined}
+              post={template === "article" ? samplePost : undefined}
               collection="all"
               editor={{ selected: sel?.section ?? null, onSelect: (id) => pick(id), actions: sectionActions }}
             />

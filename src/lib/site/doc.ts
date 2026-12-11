@@ -252,6 +252,9 @@ export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): Site
         makeSection('rich_text', {}, [{ type: 'heading', settings: { text: 'Contact us', size: 'Large' } }, { type: 'text', settings: { text: 'Message us on WhatsApp or email us. We reply within a day.' } }]),
         makeSection('faq'),
       ],
+      page: [makeSection('main_page')],
+      blog: [makeSection('main_blog')],
+      article: [makeSection('main_article'), makeSection('blog_posts', { heading: 'More from the blog' })],
     },
   }
 }
@@ -312,6 +315,9 @@ export function cleanDoc(input: unknown, opts: { title?: string } = {}): SiteDoc
   }
   templates.product = ensure(templates.product, 'main_product', true)
   templates.collection = ensure(templates.collection, 'main_collection', true)
+  templates.page = ensure(templates.page, 'main_page', true)
+  templates.blog = ensure(templates.blog, 'main_blog', true)
+  templates.article = ensure(templates.article, 'main_article', true)
   return {
     v: 2,
     theme: cleanTheme(b.theme),

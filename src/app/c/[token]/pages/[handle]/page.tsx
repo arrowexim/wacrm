@@ -1,23 +1,31 @@
-// Public About and Contact pages.
+// Public pages: built-in About and Contact, and your own pages.
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Storefront } from '@/components/site/storefront'
+import { PasswordPage } from '@/components/site/password-page'
 import { storeFor, storeMeta } from '@/lib/site/public'
+import { richToText } from '@/lib/site/richtext'
 
 export const dynamic = 'force-dynamic'
 type P = { params: Promise<{ token: string; handle: string }>; searchParams: Promise<{ theme?: string | string[] }> }
-const PAGES = { about: 'About us', contact: 'Contact' } as const
+const BUILT_IN = { about: 'About us', contact: 'Contact' } as const
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { token, handle } = await params
-  return storeMeta(await storeFor(token), PAGES[handle as keyof typeof PAGES])
+  const data = await storeFor(token)
+  if (handle in BUILT_IN) return storeMeta(data, BUILT_IN[handle as keyof typeof BUILT_IN])
+  const pg = data?.content.pages.find((p) => p.handle === handle)
+  return storeMeta(data, pg ? pg.seo_title || pg.title : undefined, pg ? pg.seo_description || richToText(pg.body) : undefined)
 }
 
 export default async function StorePage({ params, searchParams }: P) {
   const { token, handle } = await params
-  if (!(handle in PAGES)) notFound()
   const { theme } = await searchParams
   const data = await storeFor(token, typeof theme === 'string' ? theme : null)
   if (!data) notFound()
-  return <Storefront data={data} template={handle as 'about' | 'contact'} base={`/c/${token}`} />
+  if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
+  if (handle in BUILT_IN) return <Storefront data={data} template={handle as 'about' | 'contact'} base={`/c/${token}`} />
+  const page = data.content.pages.find((p) => p.handle === handle)
+  if (!page) notFound()
+  return <Storefront data={data} template="page" base={`/c/${token}`} page={page} />
 }

@@ -11,6 +11,8 @@ import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LAB
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { SECTIONS, type TemplateId } from "@/lib/site/schema";
 import type { StoreData, StoreProduct } from "@/lib/site/data";
+import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
+import Script from "next/script";
 import { BasketProvider, PriceList, useBasket } from "./basket";
 
 export interface EditorHooks {
@@ -27,6 +29,8 @@ interface Ctx {
   editor?: EditorHooks;
   product?: StoreProduct;
   collection: string;
+  page?: StorePage;
+  post?: BlogPost;
 }
 
 const WIDTH = { Narrow: 960, Normal: 1200, Wide: 1440 } as const;
@@ -196,7 +200,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       );
     }
     case "header": {
-      const links = sec.blocks.filter((b) => b.on && s(b.settings.label));
+      const fromMenu = st.menu !== "Links in this section";
+      const links = (fromMenu ? ctx.data.content.menus.main.map((m, i) => ({ id: `m${i}`, on: true, type: "link", settings: { label: m.label, link: m.link } })) : sec.blocks).filter((b) => b.on && s(b.settings.label));
       const center = st.logo_position === "Center";
       return (
         <Wrap>
@@ -476,6 +481,63 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
     case "contact_form":
     case "newsletter":
       return <StoreForm sec={sec} ctx={ctx} />;
+    case "main_page": {
+      const pg = ctx.page;
+      if (!pg) return <Wrap><p className="m-0 text-sm opacity-70">This shows one of your pages. Add pages in Online store › Pages.</p></Wrap>;
+      return (
+        <Wrap>
+          <article className={`mx-auto flex flex-col gap-6 ${st.width === "Wide" ? "max-w-5xl" : "max-w-3xl"}`}>
+            <Heading text={pg.title} size="Large" tag="h1" />
+            <Rich text={pg.body} ctx={ctx} className="text-base" />
+          </article>
+        </Wrap>
+      );
+    }
+    case "main_blog":
+    case "blog_posts": {
+      const main = sec.type === "main_blog";
+      const posts = ctx.data.content.posts.filter((p) => !ctx.post || p.id !== ctx.post.id).slice(0, main ? 200 : n(st.count, 3));
+      if (!posts.length) return main ? <Wrap><Heading text="Blog" size="Large" tag="h1" /><p className="mt-4 text-sm opacity-70">No posts yet.</p></Wrap> : null;
+      return (
+        <Wrap>
+          <div className="flex flex-col gap-6">
+            <Heading text={main ? "Blog" : s(st.heading)} size={main ? "Large" : "Medium"} tag={main ? "h1" : "h2"} />
+            <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": main ? n(st.columns, 3) : Math.min(3, posts.length) } as CSSProperties}>
+              {posts.map((p) => (
+                <a key={p.id} href={href(ctx, `/blogs/news/${p.handle}`)} className="group flex flex-col gap-3 no-underline" style={{ color: "var(--text)" }}>
+                  <div className="aspect-[16/10] w-full overflow-hidden" style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--gradient)" }} />
+                  {st.show_date !== false && <time dateTime={p.published_at} className="text-xs opacity-70">{new Date(p.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>}
+                  <h3 className="m-0 text-xl leading-snug group-hover:underline" style={HEAD_STYLE}>{p.title}</h3>
+                  {p.excerpt && <p className="m-0 text-sm opacity-80">{p.excerpt}</p>}
+                </a>
+              ))}
+            </div>
+          </div>
+        </Wrap>
+      );
+    }
+    case "main_article": {
+      const p = ctx.post;
+      if (!p) return <Wrap><p className="m-0 text-sm opacity-70">This shows one blog post. Write posts in Online store › Blog posts.</p></Wrap>;
+      return (
+        <Wrap>
+          <article className="mx-auto flex max-w-3xl flex-col gap-5">
+            <a href={href(ctx, "/blogs/news")} className="text-sm opacity-75" style={{ color: "inherit" }}>← Blog</a>
+            <Heading text={p.title} size="Large" tag="h1" />
+            <p className="m-0 text-sm opacity-70">
+              <time dateTime={p.published_at}>{new Date(p.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>
+              {st.show_author !== false && p.author ? ` · ${p.author}` : ""}
+            </p>
+            {st.show_image !== false && p.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.image} alt="" className="w-full object-cover" />
+            )}
+            <Rich text={p.body} ctx={ctx} className="text-base" />
+            {p.tags.length > 0 && <p className="m-0 text-xs opacity-70">Tags: {p.tags.join(", ")}</p>}
+          </article>
+        </Wrap>
+      );
+    }
     case "footer": {
       const store = ctx.doc.store;
       const wa = waLink(ctx, "Hi!");
@@ -486,7 +548,10 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
               <div key={b.id} className="flex flex-col gap-3">
                 {s(b.settings.heading) && <h2 className="m-0 text-base font-semibold">{s(b.settings.heading)}</h2>}
                 {b.type === "text" && <Rich text={s(b.settings.text)} ctx={ctx} className="opacity-80" />}
-                {b.type === "links" && (
+                {b.type === "links" && b.settings.source !== "Lines below" && (
+                  <MenuList items={b.settings.source === "Main menu" ? ctx.data.content.menus.main : ctx.data.content.menus.footer} ctx={ctx} />
+                )}
+                {b.type === "links" && b.settings.source === "Lines below" && (
                   <ul className="m-0 flex list-none flex-col gap-2 p-0">
                     {s(b.settings.items).split("\n").map((line, i) => {
                       const [label, link = ""] = line.split("|").map((x) => x.trim());
@@ -594,6 +659,45 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
         </div>
       </div>
     </Wrap>
+  );
+}
+
+function MenuList({ items, ctx }: { items: MenuItem[]; ctx: Ctx }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      {items.map((m, i) => <li key={i}><a href={href(ctx, m.link)} className="no-underline opacity-80 hover:underline" style={{ color: "inherit" }}>{m.label}</a></li>)}
+    </ul>
+  );
+}
+
+function WhatsAppFloat({ ctx }: { ctx: Ctx }) {
+  const w = ctx.data.content.embeds.whatsapp;
+  const url = waLink(ctx, w.message);
+  if (!w.on || !url) return null;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" aria-label={w.label || "Chat on WhatsApp"} className={`fixed bottom-5 z-40 flex min-h-14 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#062b14] no-underline shadow-lg ${w.position === "Left" ? "left-5" : "right-5"} ${ctx.editor ? "!absolute" : ""}`}>
+      <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z" /></svg>
+      {w.label && <span>{w.label}</span>}
+    </a>
+  );
+}
+
+/** Google Analytics 4 and Meta Pixel, from ids checked to be ids. */
+function Analytics({ ctx }: { ctx: Ctx }) {
+  const { ga4, meta_pixel } = ctx.data.content.prefs;
+  if (ctx.editor || ctx.data.previewTheme) return null;
+  return (
+    <>
+      {/^G-[A-Z0-9]{4,15}$/.test(ga4) && (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`} strategy="afterInteractive" />
+          <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga4}');`}</Script>
+        </>
+      )}
+      {/^\d{8,20}$/.test(meta_pixel) && (
+        <Script id="meta-pixel" strategy="afterInteractive">{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${meta_pixel}');fbq('track','PageView');`}</Script>
+      )}
+    </>
   );
 }
 
@@ -770,10 +874,14 @@ export function Storefront({
   collection = "all",
   editor,
   doc: docOverride,
+  page,
+  post,
 }: {
   data: StoreData;
   template: TemplateId;
   base: string;
+  page?: StorePage;
+  post?: BlogPost;
   product?: StoreProduct;
   collection?: string;
   editor?: EditorHooks;
@@ -785,7 +893,7 @@ export function Storefront({
   const font =
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
-  const ctx: Ctx = { data, doc, base, editor, product, collection };
+  const ctx: Ctx = { data, doc, base, editor, product, collection, page, post };
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
   const root = {
     "--heading-font": font,
@@ -862,7 +970,9 @@ export function Storefront({
             );
           }),
         )}
+        <WhatsAppFloat ctx={ctx} />
       </BasketProvider>
+      <Analytics ctx={ctx} />
     </div>
   );
 }

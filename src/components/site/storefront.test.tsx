@@ -4,6 +4,7 @@ import { Storefront } from './storefront'
 import { defaultDoc, makeSection } from '@/lib/site/doc'
 import type { StoreData } from '@/lib/site/data'
 import { TEMPLATE_IDS } from '@/lib/site/schema'
+import { cleanContent } from '@/lib/site/content'
 
 const data = (doc = defaultDoc({ title: 'ARROW EXIM' })): StoreData => ({
   title: 'ARROW EXIM',
@@ -14,6 +15,7 @@ const data = (doc = defaultDoc({ title: 'ARROW EXIM' })): StoreData => ({
   products: [{ id: 'p1', name: 'Swiss Lace Closure 4x4', image: null, category: 'Closures', handle: 'closures', description: 'Soft lace.', options: [{ id: 'v1', name: '16"', price: 82 }, { id: 'v2', name: '18"', price: 83 }] }],
   collections: [{ handle: 'closures', name: 'Closures' }],
   gallery: [],
+  content: cleanContent(null),
 })
 
 describe('Storefront', () => {
@@ -80,5 +82,30 @@ describe('phase 3 sections', () => {
     expect(html).toContain('Swiss Lace Closure 4x4')
     expect(html).toContain('Send us a message')
     expect(html).toContain('Subscribe')
+  })
+})
+
+describe('pages, blog and menus', () => {
+  const content = cleanContent({
+    pages: [{ title: 'Shipping & Returns', body: 'We ship **worldwide**.' }],
+    posts: [{ title: 'How to care for raw hair', excerpt: 'Five tips', body: 'Wash gently.', published: true, published_at: '2026-01-01T00:00:00Z', author: 'Team' }],
+    menus: { main: [{ label: 'Shipping', link: '/pages/shipping-returns' }], footer: [{ label: 'Blog', link: '/blogs/news' }] },
+  })
+  const d = () => ({ ...data(), content })
+  it('renders a custom page, the blog and a post', () => {
+    const page = renderToStaticMarkup(<Storefront data={d()} template="page" base="/c/tok" page={content.pages[0]} />)
+    expect(page).toContain('Shipping &amp; Returns')
+    expect(page).toContain('<strong><span>worldwide</span></strong>')
+    const blog = renderToStaticMarkup(<Storefront data={d()} template="blog" base="/c/tok" />)
+    expect(blog).toContain('href="/c/tok/blogs/news/how-to-care-for-raw-hair"')
+    const post = renderToStaticMarkup(<Storefront data={d()} template="article" base="/c/tok" post={content.posts[0]} />)
+    expect(post).toContain('How to care for raw hair')
+    expect(post).toContain('Team')
+  })
+  it('uses the Navigation menus in the header and footer, and shows the WhatsApp button', () => {
+    const html = renderToStaticMarkup(<Storefront data={d()} template="home" base="/c/tok" />)
+    expect(html).toContain('href="/c/tok/pages/shipping-returns"')
+    expect(html).toContain('href="/c/tok/blogs/news"')
+    expect(html).toContain('aria-label="Chat with us"')
   })
 })
