@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, type DragEvent, type ReactNode } from "react";
 import {
   ArrowLeft, ChevronDown, ChevronRight, Copy, Eye, EyeOff, GripVertical, LayoutTemplate, Loader2, Monitor, Palette,
-  PlusCircle, Redo2, Search, Smartphone, Trash2, Undo2, X, ArrowUp, ArrowDown, ExternalLink,
+  PlusCircle, Redo2, Search, Smartphone, Sparkles, Trash2, Undo2, X, ArrowUp, ArrowDown, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -20,9 +20,10 @@ import * as E from "@/lib/site/edit";
 import type { StoreData } from "@/lib/site/data";
 import { Storefront } from "../storefront";
 import { FieldControl, ImageField, type FieldCtx } from "./fields";
+import { AiPanel } from "./ai-panel";
 
 type Sel = { section: string; block?: string } | null;
-type Panel = "sections" | "theme";
+type Panel = "sections" | "theme" | "ai";
 type Drag = { kind: "section"; id: string; group: GroupId } | { kind: "block"; section: string; id: string } | null;
 
 interface History {
@@ -579,6 +580,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
           <a href="/share?tab=website" aria-label="Exit editor" className={iconBtn}><ArrowLeft className="size-4" /></a>
           <button type="button" aria-label="Sections" aria-pressed={panel === "sections"} onClick={() => setPanel("sections")} className={cn(iconBtn, panel === "sections" && "bg-[#ebe7fd] text-[#5b3df0]")}><LayoutTemplate className="size-4" /></button>
           <button type="button" aria-label="Theme settings" aria-pressed={panel === "theme"} onClick={() => setPanel("theme")} className={cn(iconBtn, panel === "theme" && "bg-[#ebe7fd] text-[#5b3df0]")}><Palette className="size-4" /></button>
+          <button type="button" aria-label="Ask AI" title="Ask AI" aria-pressed={panel === "ai"} onClick={() => setPanel("ai")} className={cn(iconBtn, panel === "ai" && "bg-[#ebe7fd] text-[#5b3df0]")}><Sparkles className="size-4" /></button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-[13px] font-medium">
@@ -630,8 +632,19 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
 
       <div className="flex min-h-0 flex-1">
         {/* left */}
-        <aside aria-label={panel === "theme" ? "Theme settings" : "Sections"} className="relative z-10 w-[280px] flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white">
-          {panel === "theme" ? (
+        <aside aria-label={panel === "theme" ? "Theme settings" : panel === "ai" ? "Ask AI" : "Sections"} className="relative z-10 w-[280px] flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white">
+          <div hidden={panel !== "ai"} className="h-full">
+            <AiPanel
+              doc={doc}
+              template={template}
+              onApply={(next, touched) => {
+                apply(next);
+                if (touched[0]) setSel({ section: touched[0] });
+              }}
+              onUndo={undo}
+            />
+          </div>
+          {panel === "ai" ? null : panel === "theme" ? (
             themePanel
           ) : (
             <div className="p-2">
