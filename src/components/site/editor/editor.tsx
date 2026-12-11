@@ -347,7 +347,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
               <PlusCircle className="size-4" /> Add section
             </button>
             {adding?.group === group && (
-              <div className="absolute left-2 top-10 z-20 flex max-h-[60vh] w-72 flex-col overflow-y-auto rounded-xl bg-white p-1.5 shadow-[0_10px_30px_rgba(0,0,0,.18)]">
+              <div className="absolute inset-x-1 top-10 z-20 flex max-h-[60vh] flex-col overflow-y-auto rounded-xl bg-white p-1.5 shadow-[0_10px_30px_rgba(0,0,0,.18)]">
                 {options.map((t) => (
                   <button key={t} type="button" onClick={() => { const r = E.addSection(doc, group, template, t, adding.after); if (r.id) { apply(r.doc); pick(r.id); setOpen((o) => ({ ...o, [r.id!]: true })); } setAdding(null); }} className="flex flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-[#f1f1f1]">
                     <span className="text-[13px] font-medium">{SECTIONS[t].name}</span>
