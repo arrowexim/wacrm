@@ -470,7 +470,7 @@ export function ThemeEditor() {
       <datalist id="site-links">{fieldCtx.linkOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</datalist>
 
       {/* top bar */}
-      <header className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
+      <header className="relative z-50 flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
         <div className="flex items-center gap-1">
           <a href="/share?tab=website" aria-label="Exit editor" className={iconBtn}><ArrowLeft className="size-4" /></a>
           <button type="button" aria-label="Sections" aria-pressed={panel === "sections"} onClick={() => setPanel("sections")} className={cn(iconBtn, panel === "sections" && "bg-[#ebe7fd] text-[#5b3df0]")}><LayoutTemplate className="size-4" /></button>
@@ -522,7 +522,7 @@ export function ThemeEditor() {
 
       <div className="flex min-h-0 flex-1">
         {/* left */}
-        <aside aria-label={panel === "theme" ? "Theme settings" : "Sections"} className="w-[280px] flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white">
+        <aside aria-label={panel === "theme" ? "Theme settings" : "Sections"} className="relative z-10 w-[280px] flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white">
           {panel === "theme" ? (
             themePanel
           ) : (
@@ -534,7 +534,7 @@ export function ThemeEditor() {
         </aside>
 
         {/* preview */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-3" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+        <main className="isolate min-w-0 flex-1 overflow-y-auto p-3" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           <div className={cn("mx-auto bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)] transition-[max-width]", phone ? "max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a]" : "max-w-full")}>
             <Storefront
               data={store}
@@ -549,7 +549,7 @@ export function ThemeEditor() {
         </main>
 
         {/* right */}
-        <aside aria-label="Settings" className="w-[320px] flex-none overflow-y-auto border-l border-[#e3e3e3] bg-white">{settings}</aside>
+        <aside aria-label="Settings" className="w-[320px] flex-none overflow-y-auto overflow-x-hidden border-l border-[#e3e3e3] bg-white">{settings}</aside>
       </div>
     </div>
   );
