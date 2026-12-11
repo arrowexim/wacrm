@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ThemesPage } from "@/components/site/themes-page";
 
 export type ShareTab = "website" | "catalogue" | "chat" | "photos";
 
@@ -50,36 +51,12 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
   return (
     <div className="flex flex-col gap-3">
       <div className="flex gap-1.5 overflow-x-auto">
-        <button onClick={() => setTab("website")} className={chip(tab === "website")}>Website</button>
+        <button onClick={() => setTab("website")} className={chip(tab === "website")}>Themes</button>
         <button onClick={() => setTab("catalogue")} className={chip(tab === "catalogue")}>Catalogue link</button>
         <button onClick={() => setTab("chat")} className={chip(tab === "chat")}>Website chat</button>
         <button onClick={() => setTab("photos")} className={chip(tab === "photos")}>Product photos</button>
       </div>
-      {tab === "website" ? <WebsiteTab /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
-    </div>
-  );
-}
-
-function WebsiteTab() {
-  const [link, setLink] = useState<{ token: string; enabled: boolean; site?: { theme?: { preset?: string } } } | null | undefined>(undefined);
-  useEffect(() => {
-    call("/api/catalogue").then((b) => setLink(b.link), fail);
-  }, []);
-  if (link === undefined) return <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />;
-  const preset = link?.site?.theme?.preset ?? "lustre";
-  const url = link && typeof window !== "undefined" ? `${window.location.origin}/c/${link.token}` : "";
-  return (
-    <div className="flex max-w-3xl flex-col gap-3 rounded-2xl border bg-card p-4 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-base font-semibold capitalize">{preset}</span>
-        <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", link?.enabled ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>{link?.enabled ? "Live" : "Not live"}</span>
-      </div>
-      <p className="m-0 text-xs text-muted-foreground">Edit your website like a Shopify theme: pages, sections, blocks, colours and photos, with a live preview.</p>
-      <div className="flex flex-wrap gap-2">
-        <a href="/site-editor" className="inline-flex h-10 items-center rounded-xl bg-primary px-4 font-semibold text-primary-foreground">Customize</a>
-        {link?.enabled && url && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center rounded-xl border px-4">View your store</a>}
-      </div>
-      {!link?.enabled && <p className="m-0 text-xs text-muted-foreground">To put it live, turn the link on in the Catalogue link tab.</p>}
+      {tab === "website" ? <ThemesPage /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
     </div>
   );
 }

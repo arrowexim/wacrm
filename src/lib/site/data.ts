@@ -31,6 +31,8 @@ export interface StoreData {
   products: StoreProduct[]
   collections: { handle: string; name: string }[]
   gallery: { key: string; image: string; caption: string; url: string }[]
+  /** Set when showing a draft theme from the library. */
+  previewTheme?: string | null
 }
 
 interface ProductRow {

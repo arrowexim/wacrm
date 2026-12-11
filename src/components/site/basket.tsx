@@ -29,7 +29,7 @@ export const useBasket = () => {
   return b;
 };
 
-export function BasketProvider({ children, whatsapp, accent, accentText, contained = false }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean }) {
+export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
   const value = useMemo<Basket>(
     () => ({
@@ -52,7 +52,7 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
   return (
     <Ctx.Provider value={value}>
       {children}
-      {count > 0 && (
+      {enabled && count > 0 && (
         <div className={`${contained ? "sticky" : "fixed"} inset-x-3 bottom-3 z-50 mx-auto flex max-w-xl flex-col gap-2 rounded-2xl bg-white p-3 text-[#1b1722] shadow-2xl ring-1 ring-black/10`}>
           <ul className="max-h-40 space-y-1 overflow-y-auto text-sm">
             {lines.map((l) => (
@@ -95,7 +95,7 @@ const LENGTH_ORDER = (p: Record<number, number>) =>
     .filter((l) => p[l] > 0)
     .sort((a, b) => a - b);
 
-export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean }) {
+export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; dense: boolean; canOrder?: boolean }) {
   const { add } = useBasket();
   const [picked, setPicked] = useState<Record<string, number>>({});
   if (dense) {
@@ -117,7 +117,9 @@ export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean })
                 <td className="p-2 font-medium">{r.label}</td>
                 {lengths.map((l) => (
                   <td key={l} className="p-1 text-right">
-                    {r.prices[l] ? (
+                    {r.prices[l] && !canOrder ? (
+                      <span className="px-2 tabular-nums">${r.prices[l]}</span>
+                    ) : r.prices[l] ? (
                       <button type="button" onClick={() => add({ key: `${r.code}:${l}`, label: r.label, length: l, unit: r.prices[l] })} className="min-h-[36px] rounded-md px-2 tabular-nums hover:bg-[var(--surface)]" aria-label={`Add ${r.label} ${l} inch`}>
                         ${r.prices[l]}
                       </button>
@@ -130,7 +132,7 @@ export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean })
             ))}
           </tbody>
         </table>
-        <p className="p-2 text-xs text-[var(--muted)]">Tap a price to add it to your order.</p>
+        {canOrder && <p className="p-2 text-xs text-[var(--muted)]">Tap a price to add it to your order.</p>}
       </div>
     );
   }
@@ -160,9 +162,9 @@ export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean })
                 </button>
               ))}
             </div>
-            <button type="button" onClick={() => add({ key: `${r.code}:${len}`, label: r.label, length: len, unit: r.prices[len] })} className="min-h-[44px] rounded-xl text-sm font-semibold" style={{ background: "var(--accent)", color: "var(--accent-text)" }}>
+            {canOrder && <button type="button" onClick={() => add({ key: `${r.code}:${len}`, label: r.label, length: len, unit: r.prices[len] })} className="min-h-[44px] rounded-xl text-sm font-semibold" style={{ background: "var(--accent)", color: "var(--accent-text)" }}>
               Add to order
-            </button>
+            </button>}
           </div>
         );
       })}

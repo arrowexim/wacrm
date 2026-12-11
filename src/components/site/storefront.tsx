@@ -7,7 +7,7 @@
 // the editor's phone view looks like a real phone.
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { PRESET_FONTS, SANS_STACK, SCHEMES, SERIF_STACK, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
+import { cleanCss, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { SECTIONS, type TemplateId } from "@/lib/site/schema";
 import type { StoreData, StoreProduct } from "@/lib/site/data";
@@ -37,7 +37,11 @@ const HEAD_STYLE = { fontFamily: "var(--heading-font)", fontWeight: "var(--headi
 
 function href(ctx: Ctx, link: string): string {
   if (!link) return "#";
-  if (link.startsWith("/")) return link === "/" ? ctx.base || "/" : `${ctx.base}${link}`;
+  if (link.startsWith("/")) {
+    const [path, hash] = link.split("#");
+    const q = ctx.data.previewTheme && !ctx.editor ? `?theme=${ctx.data.previewTheme}` : "";
+    return `${path === "/" ? ctx.base || "/" : `${ctx.base}${path}`}${q}${hash ? `#${hash}` : ""}`;
+  }
   return link;
 }
 function waLink(ctx: Ctx, text: string): string | null {
@@ -106,9 +110,9 @@ function WaBtn({ label, ctx, text }: { label: string; ctx: Ctx; text: string }) 
   );
 }
 const HEADING_SIZE: Record<string, string> = {
-  Small: "text-2xl @3xl:text-3xl",
-  Medium: "text-3xl @3xl:text-5xl",
-  Large: "text-4xl @3xl:text-6xl",
+  Small: "[font-size:calc(var(--hs)*1.5rem)] @3xl:[font-size:calc(var(--hs)*1.875rem)]",
+  Medium: "[font-size:calc(var(--hs)*1.875rem)] @3xl:[font-size:calc(var(--hs)*3rem)]",
+  Large: "[font-size:calc(var(--hs)*2.25rem)] @3xl:[font-size:calc(var(--hs)*3.75rem)]",
 };
 function Heading({ text, size, tag = "h2" }: { text: string; size: string; tag?: "h1" | "h2" }) {
   if (!text) return null;
@@ -148,12 +152,15 @@ function ContentBlocks({ blocks, ctx, align, first }: { blocks: Block[]; ctx: Ct
 
 function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
   const min = Math.min(...p.options.map((o) => o.price));
+  const t = ctx.doc.theme;
+  const ratio = t.card_ratio === "Portrait" ? "aspect-[4/5]" : t.card_ratio === "Natural" ? "" : "aspect-square";
+  const card = t.card_style === "Card";
   return (
-    <a href={href(ctx, `/products/${p.id}`)} className="group flex flex-col gap-2 text-center no-underline" style={{ color: "var(--text)" }}>
-      <div className="relative aspect-square w-full overflow-hidden" style={{ background: "var(--surface)" }}>
+    <a href={href(ctx, `/products/${p.id}`)} className={`group flex flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
+      <div className={`relative w-full overflow-hidden ${ratio || "min-h-40"}`} style={{ background: "var(--surface)" }}>
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          <img src={p.image} alt={p.name} loading="lazy" className={`w-full transition-transform duration-300 group-hover:scale-[1.03] ${ratio ? "h-full object-cover" : "h-auto"}`} />
         ) : (
           <div className="flex h-full w-full items-center justify-center p-3 text-xs opacity-60">{p.name}</div>
         )}
@@ -250,7 +257,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
           <div id="prices" className="flex scroll-mt-20 flex-col gap-4">
             <Heading text={s(st.heading)} size="Medium" />
             <Rich text={s(st.note)} ctx={ctx} className="text-sm opacity-80" />
-            <PriceList rows={ctx.data.priceRows} dense={st.layout === "Table"} />
+            <PriceList rows={ctx.data.priceRows} dense={st.layout === "Table"} canOrder={ctx.doc.theme.basket} />
             {st.sample_kit !== false && (
               <p className="m-0 text-sm">
                 {ctx.data.sampleKit.label}: <strong>${ctx.data.sampleKit.price}</strong>
@@ -401,6 +408,13 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
                     {store.email && <a href={`mailto:${store.email}`} style={{ color: "inherit" }}>{store.email}</a>}
                     {wa && <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>WhatsApp +{ctx.data.whatsapp}</a>}
                     {store.instagram && <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>@{store.instagram}</a>}
+                    {SOCIALS.some((k) => ctx.doc.theme.social[k]) && (
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                        {SOCIALS.filter((k) => ctx.doc.theme.social[k]).map((k) => (
+                          <a key={k} href={ctx.doc.theme.social[k]} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{SOCIAL_LABELS[k]}</a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -465,9 +479,9 @@ function MainProduct({ sec, ctx }: { sec: Section; ctx: Ctx }) {
                         <button type="button" aria-label="More" onClick={() => setQty(Math.min(999, qty + 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>+</button>
                       </div>
                     </div>
-                    <button type="button" onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+                    {ctx.doc.theme.basket && <button type="button" onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
                       Add to order
-                    </button>
+                    </button>}
                     {sec.settings.whatsapp !== false && wa && (
                       <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>Order on WhatsApp</a>
                     )}
@@ -486,6 +500,11 @@ function MainProduct({ sec, ctx }: { sec: Section; ctx: Ctx }) {
     </Wrap>
   );
 }
+
+// Scroll-in animation without JavaScript: sections fade up as they enter
+// the screen, where the browser supports scroll-driven animations.
+const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
 
 // ---------- page ----------
 export function Storefront({
@@ -507,21 +526,25 @@ export function Storefront({
 }) {
   const doc = docOverride ?? data.doc;
   const theme = doc.theme;
-  const schemes = SCHEMES[theme.preset];
-  const font = theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : PRESET_FONTS[theme.preset].heading;
-  const serif = theme.heading_font === "Serif" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
+  const schemes = theme.schemes;
+  const font =
+    theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
+  const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
   const ctx: Ctx = { data, doc, base, editor, product, collection };
+  const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
   const root = {
     "--heading-font": font,
     "--heading-weight": serif ? 400 : 600,
+    "--hs": theme.heading_scale === "Small" ? 0.85 : theme.heading_scale === "Large" ? 1.18 : 1,
     "--btn-radius": RADIUS[theme.buttons],
     "--page-width": `${WIDTH[theme.width]}px`,
-    "--gradient": "linear-gradient(135deg, #5b3df0, #e64bd8)",
+    "--gradient": `linear-gradient(135deg, ${schemes[2][0]}, ${schemes[4][2]})`,
     "--radius": theme.buttons === "Square" ? "0px" : "14px",
     background: schemes[0][0],
     color: schemes[0][1],
-    fontFamily: "Inter, system-ui, sans-serif",
-  } as CSSProperties;
+    fontFamily: theme.body_font === "Serif" ? "Georgia, 'Times New Roman', serif" : "Inter, system-ui, sans-serif",
+    fontSize: `${theme.body_size}px`,
+  } as unknown as CSSProperties;
 
   const groups: { list: Section[]; key: string }[] = [
     { list: doc.header, key: "header" },
@@ -532,11 +555,18 @@ export function Storefront({
 
   return (
     <div
-      className="@container min-h-full pb-28"
+      className={`site-root @container min-h-full pb-28 ${theme.animations ? "site-anim" : ""}`}
       style={root}
       onClickCapture={editor ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined}
     >
-      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor}>
+      {data.previewTheme && !editor && (
+        <div className="sticky top-0 z-[60] flex items-center justify-center gap-3 bg-[#1a1a1a] px-4 py-2 text-xs text-white">
+          Previewing the draft theme &ldquo;{doc.theme.name}&rdquo;. Buyers still see your live theme.
+          <a href={base || "/"} className="underline" style={{ color: "#fff" }}>Exit preview</a>
+        </div>
+      )}
+      <style>{SITE_CSS + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
+      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket}>
         {groups.map(({ list, key }) =>
           list.filter((x) => x.on).map((sec) => {
             const sc = schemes[typeof sec.settings.scheme === "number" ? sec.settings.scheme : 0] ?? schemes[0];
@@ -545,7 +575,7 @@ export function Storefront({
             const body = renderSection(sec, ctx, isFirst);
             if (body === null && !editor) return null;
             const selected = editor?.selected === sec.id;
-            const pad = sec.type === "header" || sec.type === "announcement_bar" ? {} : { paddingTop: Number(sec.settings.pad_top ?? 0), paddingBottom: Number(sec.settings.pad_bottom ?? 0) };
+            const pad = sec.type === "header" || sec.type === "announcement_bar" ? {} : { paddingTop: Math.round(Number(sec.settings.pad_top ?? 0) * spacing), paddingBottom: Math.round(Number(sec.settings.pad_bottom ?? 0) * spacing) };
             const vars = {
               "--bg": sc[0], "--text": sc[1], "--btn": sc[2], "--btn-text": sc[3], "--surface": sc[4],
               "--border": `color-mix(in srgb, ${sc[1]} 18%, transparent)`, "--muted": `color-mix(in srgb, ${sc[1]} 65%, transparent)`,

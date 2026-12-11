@@ -5,7 +5,7 @@ import { Storefront } from '@/components/site/storefront'
 import { storeFor, storeMeta } from '@/lib/site/public'
 
 export const dynamic = 'force-dynamic'
-type P = { params: Promise<{ token: string; id: string }> }
+type P = { params: Promise<{ token: string; id: string }>; searchParams: Promise<{ theme?: string | string[] }> }
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { token, id } = await params
@@ -14,9 +14,10 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   return storeMeta(data, p?.name, p?.description)
 }
 
-export default async function StoreProduct({ params }: P) {
+export default async function StoreProduct({ params, searchParams }: P) {
   const { token, id } = await params
-  const data = await storeFor(token)
+  const { theme } = await searchParams
+  const data = await storeFor(token, typeof theme === 'string' ? theme : null)
   const product = data?.products.find((x) => x.id === id)
   if (!data || !product) notFound()
   return <Storefront data={data} template="product" base={`/c/${token}`} product={product} />

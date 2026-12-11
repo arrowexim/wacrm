@@ -12,14 +12,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { BUTTON_SHAPES, HEADING_FONTS, PAGE_WIDTHS, type Section, type SiteDoc } from "@/lib/site/doc";
+import { BODY_FONTS, BUTTON_SHAPES, CARD_RATIOS, CARD_STYLES, defaultTheme, HEADING_FONTS, PAGE_WIDTHS, SCALES, SOCIAL_LABELS, SOCIALS, SPACINGS, type Scheme, type Section, type SiteDoc } from "@/lib/site/doc";
 import { THEME_INFO, THEMES } from "@/lib/site/config";
 import { SCHEMES } from "@/lib/site/doc";
 import { addableSections, SECTIONS, TEMPLATE_IDS, TEMPLATE_LABELS, type GroupId, type TemplateId } from "@/lib/site/schema";
 import * as E from "@/lib/site/edit";
 import type { StoreData } from "@/lib/site/data";
 import { Storefront } from "../storefront";
-import { FieldControl, type FieldCtx } from "./fields";
+import { FieldControl, ImageField, type FieldCtx } from "./fields";
 
 type Sel = { section: string; block?: string } | null;
 type Panel = "sections" | "theme";
@@ -61,7 +61,7 @@ async function call(url: string, method = "GET", body?: unknown) {
 const iconBtn = "flex size-9 items-center justify-center rounded-lg text-[#303030] hover:bg-[#f1f1f1] disabled:opacity-35 disabled:hover:bg-transparent";
 const GROUP_TITLE: Record<GroupId, string> = { header: "Header", template: "Template", footer: "Footer" };
 
-export function ThemeEditor() {
+export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
   const [hist, dispatch] = useReducer(history, { doc: null, past: [], future: [], key: null });
   const { doc, past, future } = hist;
   const [store, setStore] = useState<StoreData | null>(null);
@@ -79,12 +79,13 @@ export function ThemeEditor() {
   const [pageQuery, setPageQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState<Drag>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>("style");
   const [dropAt, setDropAt] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([call("/api/catalogue"), call("/api/catalogue/preview")])
-      .then(([c, p]) => {
-        const d = c.link?.site as SiteDoc;
+    Promise.all([call("/api/catalogue"), call("/api/catalogue/preview"), themeId ? call(`/api/site/themes?id=${themeId}`) : Promise.resolve(null)])
+      .then(([c, p, t]) => {
+        const d = (t?.theme?.doc ?? c.link?.site) as SiteDoc;
         dispatch({ t: "load", doc: d ?? (p.data as StoreData).doc });
         setSaved(JSON.stringify(d ?? (p.data as StoreData).doc));
         setStore(p.data);
@@ -92,7 +93,7 @@ export function ThemeEditor() {
         if (c.siteReady === false) toast.warning("Website settings need a one-time database update before they can be saved.");
       })
       .catch((e) => toast.error(e instanceof Error ? e.message : String(e)));
-  }, []);
+  }, [themeId]);
 
   const dirty = !!doc && JSON.stringify(doc) !== saved;
   useEffect(() => {
@@ -116,7 +117,8 @@ export function ThemeEditor() {
         const c = await call("/api/catalogue");
         setLink(c.link ? { token: c.link.token, enabled: c.link.enabled } : null);
       }
-      await call("/api/catalogue", "PATCH", { site: doc });
+      if (themeId) await call("/api/site/themes", "POST", { action: "save", id: themeId, doc });
+      else await call("/api/catalogue", "PATCH", { site: doc });
       setSaved(JSON.stringify(doc));
       toast.success("Saved");
     } catch (e) {
@@ -124,7 +126,7 @@ export function ThemeEditor() {
     } finally {
       setSaving(false);
     }
-  }, [doc, link]);
+  }, [doc, link, themeId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -360,7 +362,7 @@ export function ThemeEditor() {
   };
 
   // ---------- theme settings panel ----------
-  const setTheme = (patch: Partial<SiteDoc["theme"]>) => apply({ ...doc, theme: { ...doc.theme, ...patch } });
+  const setTheme = (patch: Partial<SiteDoc["theme"]>, key?: string) => apply({ ...doc, theme: { ...doc.theme, ...patch } }, key);
   const setStoreInfo = (k: keyof SiteDoc["store"], v: string) => apply({ ...doc, store: { ...doc.store, [k]: v } }, `store-${k}`);
   const seg = <T extends string>(label: string, opts: readonly T[], cur: T, set: (v: T) => void) => (
     <div className="flex flex-col gap-1.5 text-[13px]">
@@ -372,36 +374,131 @@ export function ThemeEditor() {
       </div>
     </div>
   );
+  const toggle = (label: string, on: boolean, set: (v: boolean) => void) => (
+    <div className="flex min-h-9 items-center justify-between gap-3 text-[13px]">
+      <span>{label}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={cn("flex h-6 w-10 flex-none items-center rounded-full p-0.5", on ? "bg-[#1a1a1a]" : "bg-[#c9c9c9]")}>
+        <span className={cn("size-5 rounded-full bg-white shadow transition-transform", on && "translate-x-4")} />
+      </button>
+    </div>
+  );
+  const group = (id: string, title: string, body: ReactNode) => (
+    <details key={id} open={openGroup === id} className="border-b border-[#ebebeb]">
+      <summary onClick={(e) => { e.preventDefault(); setOpenGroup(openGroup === id ? null : id); }} className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-[13px] font-semibold">
+        {title} {openGroup === id ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+      </summary>
+      <div className="flex flex-col gap-3.5 px-3 pb-4">{body}</div>
+    </details>
+  );
+  const SCHEME_PARTS = ["Background", "Text", "Button", "Button text", "Cards"];
+  const setSchemeColor = (si: number, ci: number, v: string) => {
+    const schemes = doc.theme.schemes.map((x) => [...x] as Scheme);
+    schemes[si][ci] = v;
+    setTheme({ schemes }, `scheme-${si}-${ci}`);
+  };
   const themePanel = (
-    <div className="flex flex-col gap-5 p-3">
-      <h2 className="m-0 text-[15px] font-semibold">Theme settings</h2>
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-semibold">Theme style</span>
-        {THEMES.map((t) => (
-          <button key={t} type="button" aria-pressed={doc.theme.preset === t} onClick={() => setTheme({ preset: t })} className={cn("flex items-center gap-3 rounded-xl border-2 p-2 text-left", doc.theme.preset === t ? "border-[#5b3df0]" : "border-[#e3e3e3]")}>
-            <span className="flex h-10 w-14 flex-none overflow-hidden rounded-md border border-black/10">
-              {SCHEMES[t].slice(0, 3).map((c, i) => <span key={i} className="flex-1" style={{ background: c[0] }} />)}
-            </span>
-            <span className="flex flex-col">
-              <span className="text-[13px] font-semibold">{THEME_INFO[t].name}</span>
-              <span className="text-xs text-[#616161]">{THEME_INFO[t].description}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      {seg("Heading font", HEADING_FONTS, doc.theme.heading_font, (v) => setTheme({ heading_font: v }))}
-      {seg("Button shape", BUTTON_SHAPES, doc.theme.buttons, (v) => setTheme({ buttons: v }))}
-      {seg("Page width", PAGE_WIDTHS, doc.theme.width, (v) => setTheme({ width: v }))}
-      <div className="flex flex-col gap-2.5 border-t border-[#ebebeb] pt-4">
-        <span className="text-[13px] font-semibold">Store details</span>
-        <p className="m-0 text-xs text-[#616161]">Shown in the footer&apos;s Contact block. The WhatsApp number comes from the Catalogue link tab.</p>
-        {([["email", "Email"], ["address", "Address"], ["hours", "Opening hours"], ["instagram", "Instagram handle"]] as const).map(([k, l]) => (
-          <label key={k} className="flex flex-col gap-1.5 text-[13px]">
-            {l}
-            <input value={doc.store[k]} onChange={(e) => setStoreInfo(k, e.target.value)} className="h-9 rounded-lg border border-[#8a8a8a]/60 px-2.5 text-[13px]" />
+    <div className="flex flex-col">
+      <h2 className="m-0 px-3 pb-2 pt-3 text-[15px] font-semibold">Theme settings</h2>
+      {group("style", "Theme style", (
+        <>
+          {THEMES.map((t) => (
+            <button key={t} type="button" aria-pressed={doc.theme.preset === t} onClick={() => { const d = defaultTheme(t); setTheme({ preset: t, schemes: d.schemes, buttons: d.buttons }); }} className={cn("flex items-center gap-3 rounded-xl border-2 p-2 text-left", doc.theme.preset === t ? "border-[#5b3df0]" : "border-[#e3e3e3]")}>
+              <span className="flex h-10 w-14 flex-none overflow-hidden rounded-md border border-black/10">
+                {SCHEMES[t].slice(0, 3).map((c, i) => <span key={i} className="flex-1" style={{ background: c[0] }} />)}
+              </span>
+              <span className="flex flex-col"><span className="text-[13px] font-semibold">{THEME_INFO[t].name}</span><span className="text-xs text-[#616161]">{THEME_INFO[t].description}</span></span>
+            </button>
+          ))}
+          <p className="m-0 text-xs text-[#616161]">Changing style resets the colour schemes to that style&apos;s colours.</p>
+        </>
+      ))}
+      {group("logo", "Logo & favicon", (
+        <>
+          <p className="m-0 text-xs text-[#616161]">The logo is set on the Header section. The favicon is the small icon in the browser tab.</p>
+          <ImageField label="Favicon (square, 32×32 or larger)" value={doc.theme.favicon} onChange={(v) => setTheme({ favicon: v })} />
+        </>
+      ))}
+      {group("colors", "Colors", (
+        <>
+          <p className="m-0 text-xs text-[#616161]">Each section uses one of these schemes. Change a colour here and every section using that scheme changes.</p>
+          {doc.theme.schemes.map((sc, si) => (
+            <fieldset key={si} className="m-0 flex flex-col gap-1.5 rounded-xl border border-[#e3e3e3] p-2.5">
+              <legend className="px-1 text-xs font-semibold">Scheme {si + 1}</legend>
+              <div className="mb-1 flex h-9 items-center justify-center gap-2 rounded-lg text-xs font-semibold" style={{ background: sc[0], color: sc[1] }}>Aa <span className="rounded-full px-2 py-0.5" style={{ background: sc[2], color: sc[3] }}>Button</span></div>
+              {SCHEME_PARTS.map((part, ci) => (
+                <label key={ci} className="flex items-center justify-between gap-2 text-xs">
+                  {part}
+                  <span className="flex items-center gap-1.5">
+                    <input type="color" value={sc[ci]} onChange={(e) => setSchemeColor(si, ci, e.target.value)} className="h-7 w-9 cursor-pointer rounded border border-[#d4d4d4] bg-white p-0.5" aria-label={`Scheme ${si + 1} ${part}`} />
+                    <span className="w-16 font-mono text-[11px] text-[#616161]">{sc[ci]}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          <button type="button" onClick={() => setTheme({ schemes: SCHEMES[doc.theme.preset].map((x) => [...x] as Scheme) })} className="min-h-9 rounded-lg border border-[#d4d4d4] text-xs font-medium">Reset to {THEME_INFO[doc.theme.preset].name} colours</button>
+        </>
+      ))}
+      {group("type", "Typography", (
+        <>
+          {seg("Heading font", HEADING_FONTS, doc.theme.heading_font, (v) => setTheme({ heading_font: v }))}
+          {seg("Heading size", SCALES, doc.theme.heading_scale, (v) => setTheme({ heading_scale: v }))}
+          {seg("Body font", BODY_FONTS, doc.theme.body_font, (v) => setTheme({ body_font: v }))}
+          <label className="grid grid-cols-[1fr_120px_44px] items-center gap-2 text-[13px]">
+            Body text size
+            <input type="range" min={13} max={18} value={doc.theme.body_size} onChange={(e) => setTheme({ body_size: Number(e.target.value) }, "body_size")} className="accent-[#1a1a1a]" />
+            <span className="text-xs tabular-nums">{doc.theme.body_size} px</span>
           </label>
-        ))}
-      </div>
+        </>
+      ))}
+      {group("layout", "Layout", (
+        <>
+          {seg("Page width", PAGE_WIDTHS, doc.theme.width, (v) => setTheme({ width: v }))}
+          {seg("Space between sections", SPACINGS, doc.theme.spacing, (v) => setTheme({ spacing: v }))}
+          {toggle("Fade sections in on scroll", doc.theme.animations, (v) => setTheme({ animations: v }))}
+        </>
+      ))}
+      {group("buttons", "Buttons", seg("Button shape", BUTTON_SHAPES, doc.theme.buttons, (v) => setTheme({ buttons: v })))}
+      {group("cards", "Product cards", (
+        <>
+          {seg("Photo shape", CARD_RATIOS, doc.theme.card_ratio, (v) => setTheme({ card_ratio: v }))}
+          {seg("Card style", CARD_STYLES, doc.theme.card_style, (v) => setTheme({ card_style: v }))}
+        </>
+      ))}
+      {group("cart", "Order basket", (
+        <>
+          {toggle("Let buyers build an order basket", doc.theme.basket, (v) => setTheme({ basket: v }))}
+          <p className="m-0 text-xs text-[#616161]">Buyers add items, then send the list to you on WhatsApp. Your sales bot prices it and sends the invoice. When off, buyers order with the WhatsApp button only.</p>
+        </>
+      ))}
+      {group("social", "Social media", (
+        <>
+          <p className="m-0 text-xs text-[#616161]">Full links (https://…). They show in the footer&apos;s Contact block.</p>
+          {SOCIALS.map((k) => (
+            <label key={k} className="flex flex-col gap-1 text-[13px]">
+              {SOCIAL_LABELS[k]}
+              <input value={doc.theme.social[k]} placeholder={`https://${k === "x" ? "x" : k}.com/…`} onChange={(e) => setTheme({ social: { ...doc.theme.social, [k]: e.target.value } }, `social-${k}`)} className="h-9 rounded-lg border border-[#8a8a8a]/60 px-2.5 text-[13px]" />
+            </label>
+          ))}
+        </>
+      ))}
+      {group("store", "Store details", (
+        <>
+          <p className="m-0 text-xs text-[#616161]">Shown in the footer&apos;s Contact block. The WhatsApp number comes from the Catalogue link tab.</p>
+          {([["email", "Email"], ["address", "Address"], ["hours", "Opening hours"], ["instagram", "Instagram handle"]] as const).map(([k, l]) => (
+            <label key={k} className="flex flex-col gap-1 text-[13px]">
+              {l}
+              <input value={doc.store[k]} onChange={(e) => setStoreInfo(k, e.target.value)} className="h-9 rounded-lg border border-[#8a8a8a]/60 px-2.5 text-[13px]" />
+            </label>
+          ))}
+        </>
+      ))}
+      {group("css", "Custom CSS", (
+        <>
+          <p className="m-0 text-xs text-[#616161]">For small style fixes. Rules apply inside your store only, for example <code>h1 {"{ letter-spacing: .05em }"}</code>.</p>
+          <textarea value={doc.theme.custom_css} onChange={(e) => setTheme({ custom_css: e.target.value }, "css")} rows={8} spellCheck={false} aria-label="Custom CSS" className="rounded-lg border border-[#8a8a8a]/60 p-2 font-mono text-xs" />
+        </>
+      ))}
     </div>
   );
 
@@ -478,8 +575,12 @@ export function ThemeEditor() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-[13px] font-medium">
-            {THEME_INFO[doc.theme.preset].name}
-            <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", link?.enabled ? "bg-[#cdfee1] text-[#0c5132]" : "bg-[#ebebeb] text-[#4a4a4a]")}>{link?.enabled ? "Live" : "Not live"}</span>
+            {doc.theme.name || THEME_INFO[doc.theme.preset].name}
+            {themeId ? (
+              <span className="rounded-md bg-[#fff1c2] px-1.5 py-0.5 text-[11px] font-semibold text-[#5e4200]">Draft</span>
+            ) : (
+              <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-semibold", link?.enabled ? "bg-[#cdfee1] text-[#0c5132]" : "bg-[#ebebeb] text-[#4a4a4a]")}>{link?.enabled ? "Live" : "Not live"}</span>
+            )}
           </span>
           <div className="relative">
             <button type="button" aria-expanded={pageMenu} onClick={() => setPageMenu(!pageMenu)} className="flex min-h-9 items-center gap-1.5 rounded-lg bg-[#f1f1f1] px-3 text-[13px] font-medium">
@@ -512,7 +613,7 @@ export function ThemeEditor() {
           <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo} className={iconBtn}><Undo2 className="size-4" /></button>
           <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo} className={iconBtn}><Redo2 className="size-4" /></button>
           {link?.enabled && (
-            <a href={`${base}${livePath}`} target="_blank" rel="noopener noreferrer" aria-label="View live page" className={iconBtn}><ExternalLink className="size-4" /></a>
+            <a href={`${base}${livePath}${themeId ? `?theme=${themeId}` : ""}`} target="_blank" rel="noopener noreferrer" aria-label={themeId ? "Preview this draft (save first)" : "View live page"} title={themeId ? "Preview this draft (save first)" : "View live page"} className={iconBtn}><ExternalLink className="size-4" /></a>
           )}
           <button type="button" onClick={save} disabled={!dirty || saving} className={cn("ml-1 flex min-h-9 items-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold", dirty ? "bg-[#1a1a1a] text-white" : "bg-[#e3e3e3] text-[#8a8a8a]")}>
             {saving && <Loader2 className="size-4 animate-spin" />} {dirty ? "Save" : "Saved"}

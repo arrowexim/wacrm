@@ -28,14 +28,37 @@ export interface StoreInfo {
   hours: string
   instagram: string
 }
-export const HEADING_FONTS = ['Theme default', 'Serif', 'Sans'] as const
+export const HEADING_FONTS = ['Theme default', 'Serif', 'Sans', 'Classic'] as const
+export const BODY_FONTS = ['Sans', 'Serif'] as const
+export const SCALES = ['Small', 'Normal', 'Large'] as const
 export const BUTTON_SHAPES = ['Square', 'Rounded', 'Pill'] as const
 export const PAGE_WIDTHS = ['Narrow', 'Normal', 'Wide'] as const
+export const SPACINGS = ['Compact', 'Normal', 'Spacious'] as const
+export const CARD_RATIOS = ['Square', 'Portrait', 'Natural'] as const
+export const CARD_STYLES = ['Plain', 'Card'] as const
+export const SOCIALS = ['instagram', 'facebook', 'youtube', 'tiktok', 'pinterest', 'x', 'linkedin'] as const
+export type Social = (typeof SOCIALS)[number]
+export const SOCIAL_LABELS: Record<Social, string> = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', tiktok: 'TikTok', pinterest: 'Pinterest', x: 'X (Twitter)', linkedin: 'LinkedIn' }
+
 export interface ThemeSettings {
+  name: string
   preset: ThemeId
+  /** Five colour schemes; sections pick one. Start from the preset's. */
+  schemes: Scheme[]
   heading_font: (typeof HEADING_FONTS)[number]
+  body_font: (typeof BODY_FONTS)[number]
+  heading_scale: (typeof SCALES)[number]
+  body_size: number
   buttons: (typeof BUTTON_SHAPES)[number]
   width: (typeof PAGE_WIDTHS)[number]
+  spacing: (typeof SPACINGS)[number]
+  card_ratio: (typeof CARD_RATIOS)[number]
+  card_style: (typeof CARD_STYLES)[number]
+  animations: boolean
+  basket: boolean
+  favicon: string
+  social: Record<Social, string>
+  custom_css: string
 }
 export interface SiteDoc {
   v: 2
@@ -158,11 +181,34 @@ export function makeSection(type: string, settings?: Record<string, unknown>, bl
   }
 }
 
+export function defaultTheme(preset: ThemeId): ThemeSettings {
+  return {
+    name: THEME_NAMES[preset],
+    preset,
+    schemes: SCHEMES[preset].map((x) => [...x] as Scheme),
+    heading_font: 'Theme default',
+    body_font: 'Sans',
+    heading_scale: 'Normal',
+    body_size: 15,
+    buttons: preset === 'wholesale' ? 'Rounded' : 'Pill',
+    width: 'Normal',
+    spacing: 'Normal',
+    card_ratio: 'Square',
+    card_style: 'Plain',
+    animations: true,
+    basket: true,
+    favicon: '',
+    social: Object.fromEntries(SOCIALS.map((k) => [k, ''])) as Record<Social, string>,
+    custom_css: '',
+  }
+}
+const THEME_NAMES: Record<ThemeId, string> = { lustre: 'Lustre', maison: 'Maison', wholesale: 'Wholesale' }
+
 export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): SiteDoc {
   const title = opts.title ?? ''
   return {
     v: 2,
-    theme: { preset: opts.theme ?? 'lustre', heading_font: 'Theme default', buttons: 'Pill', width: 'Normal' },
+    theme: defaultTheme(opts.theme ?? 'lustre'),
     store: { email: '', address: '', hours: '', instagram: '' },
     header: [makeSection('announcement_bar'), makeSection('header', { logo_text: title })],
     footer: [makeSection('footer', { copyright: title ? `© ${title}` : '' })],
@@ -234,7 +280,6 @@ function ensure(list: Section[], type: string, atStart: boolean): Section[] {
 export function cleanDoc(input: unknown, opts: { title?: string } = {}): SiteDoc {
   const b = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   if (b.v !== 2) return migrateV1(input, opts.title)
-  const t = (b.theme && typeof b.theme === 'object' ? b.theme : {}) as Record<string, unknown>
   const st = (b.store && typeof b.store === 'object' ? b.store : {}) as Record<string, unknown>
   const tpl = (b.templates && typeof b.templates === 'object' ? b.templates : {}) as Record<string, unknown>
   const base = defaultDoc({ title: opts.title })
@@ -246,16 +291,59 @@ export function cleanDoc(input: unknown, opts: { title?: string } = {}): SiteDoc
   templates.collection = ensure(templates.collection, 'main_collection', true)
   return {
     v: 2,
-    theme: {
-      preset: (THEMES as readonly string[]).includes(t.preset as string) ? (t.preset as ThemeId) : 'lustre',
-      heading_font: (HEADING_FONTS as readonly string[]).includes(t.heading_font as string) ? (t.heading_font as ThemeSettings['heading_font']) : 'Theme default',
-      buttons: (BUTTON_SHAPES as readonly string[]).includes(t.buttons as string) ? (t.buttons as ThemeSettings['buttons']) : 'Pill',
-      width: (PAGE_WIDTHS as readonly string[]).includes(t.width as string) ? (t.width as ThemeSettings['width']) : 'Normal',
-    },
+    theme: cleanTheme(b.theme),
     store: { email: str(st.email, 200), address: str(st.address, 300), hours: str(st.hours, 200), instagram: cleanHandle(st.instagram) },
     header: ensure(cleanSections(b.header, 'header', null), 'header', false),
     footer: ensure(cleanSections(b.footer, 'footer', null), 'footer', false),
     templates,
+  }
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/
+const pick = <T extends string>(list: readonly T[], v: unknown, d: T): T => ((list as readonly string[]).includes(v as string) ? (v as T) : d)
+
+/** Store-wide CSS: no imports, no scripts, no breaking out of the style tag. */
+export function cleanCss(v: unknown): string {
+  return str(v, 10000)
+    .replace(/<\/?\s*style/gi, '')
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/expression\s*\(/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/behavior\s*:/gi, '')
+    .replace(/-moz-binding/gi, '')
+    .replace(/</g, '')
+}
+
+export function cleanTheme(raw: unknown): ThemeSettings {
+  const t = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const preset = pick(THEMES, t.preset, 'lustre')
+  const d = defaultTheme(preset)
+  const schemes = Array.isArray(t.schemes) && t.schemes.length === 5
+    ? (t.schemes as unknown[]).map((sc, i) => (Array.isArray(sc) && sc.length === 5 && sc.every((c) => typeof c === 'string' && HEX.test(c)) ? (sc.map((c: string) => c.toLowerCase()) as Scheme) : d.schemes[i]))
+    : d.schemes
+  const soc = (t.social && typeof t.social === 'object' ? t.social : {}) as Record<string, unknown>
+  const size = Number(t.body_size)
+  return {
+    name: str(t.name, 60) || d.name,
+    preset,
+    schemes,
+    heading_font: pick(HEADING_FONTS, t.heading_font, d.heading_font),
+    body_font: pick(BODY_FONTS, t.body_font, d.body_font),
+    heading_scale: pick(SCALES, t.heading_scale, d.heading_scale),
+    body_size: Number.isFinite(size) ? Math.min(18, Math.max(13, Math.round(size))) : d.body_size,
+    buttons: pick(BUTTON_SHAPES, t.buttons, d.buttons),
+    width: pick(PAGE_WIDTHS, t.width, d.width),
+    spacing: pick(SPACINGS, t.spacing, d.spacing),
+    card_ratio: pick(CARD_RATIOS, t.card_ratio, d.card_ratio),
+    card_style: pick(CARD_STYLES, t.card_style, d.card_style),
+    animations: typeof t.animations === 'boolean' ? t.animations : d.animations,
+    basket: typeof t.basket === 'boolean' ? t.basket : d.basket,
+    favicon: cleanUrl(t.favicon),
+    social: Object.fromEntries(SOCIALS.map((k) => {
+      const u = cleanUrl(soc[k])
+      return [k, u.startsWith('https://') ? u : '']
+    })) as Record<Social, string>,
+    custom_css: cleanCss(t.custom_css),
   }
 }
 

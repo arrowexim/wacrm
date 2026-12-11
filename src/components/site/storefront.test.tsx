@@ -48,3 +48,21 @@ describe('Storefront', () => {
     expect(html).toContain('Add a real buyer review')
   })
 })
+
+describe('draft preview', () => {
+  it('keeps the draft on every store link and shows the preview bar', () => {
+    const d = { ...data(), previewTheme: 't_abc123' }
+    const html = renderToStaticMarkup(<Storefront data={d} template="home" base="/c/tok" />)
+    expect(html).toContain('href="/c/tok/collections/all?theme=t_abc123"')
+    expect(html).toContain('Previewing the draft theme')
+  })
+  it('applies edited colour schemes and custom CSS scoped to the store', () => {
+    const doc = defaultDoc()
+    doc.theme.schemes[0][0] = '#123456'
+    doc.theme.custom_css = 'h1{letter-spacing:.1em}</style><script>'
+    const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    expect(html).toContain('#123456')
+    expect(html).toContain('.site-root{h1{letter-spacing:.1em}')
+    expect(html).not.toContain('<script>')
+  })
+})

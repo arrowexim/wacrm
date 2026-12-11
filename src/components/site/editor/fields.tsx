@@ -7,7 +7,7 @@ import { Bold, ImagePlus, Italic, Link2, List, Loader2, Trash2 } from "lucide-re
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { uploadAccountMedia, MEDIA_MAX_BYTES_BY_KIND } from "@/lib/storage/upload-media";
-import { cleanField, SCHEMES, type SiteDoc } from "@/lib/site/doc";
+import { cleanField, type SiteDoc } from "@/lib/site/doc";
 import { cleanUrl } from "@/lib/site/config";
 import type { Field } from "@/lib/site/schema";
 
@@ -90,7 +90,7 @@ export function FieldControl({ field, value, onChange, ctx }: { field: Field; va
       );
     }
     case "scheme": {
-      const schemes = SCHEMES[ctx.doc.theme.preset];
+      const schemes = ctx.doc.theme.schemes;
       return (
         <div className="grid grid-cols-[110px_1fr] items-start gap-2 text-[13px] text-[#303030]">
           <span className="pt-2">{field.label}</span>
@@ -160,7 +160,7 @@ function RichField({ field, value, onChange }: { field: Field; value: string; on
   );
 }
 
-function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function ImageField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const pick = async (f: File | undefined) => {

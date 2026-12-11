@@ -93,3 +93,29 @@ describe('schema', () => {
     for (const [k, d] of Object.entries(SECTIONS)) for (const b of d.defaultBlocks ?? []) expect(d.blocks?.[b.type], k).toBeTruthy()
   })
 })
+
+import { cleanCss, cleanTheme, SCHEMES } from './doc'
+describe('cleanTheme', () => {
+  it('fills defaults from the preset and keeps valid choices', () => {
+    const t = cleanTheme({ preset: 'maison', heading_font: 'Classic', body_size: 40, card_ratio: 'Portrait', social: { instagram: 'https://instagram.com/arrowexim', facebook: 'http://x.com' } })
+    expect(t.schemes).toEqual(SCHEMES.maison)
+    expect(t.heading_font).toBe('Classic')
+    expect(t.body_size).toBe(18)
+    expect(t.card_ratio).toBe('Portrait')
+    expect(t.social.instagram).toBe('https://instagram.com/arrowexim')
+    expect(t.social.facebook).toBe('')
+  })
+  it('keeps edited colours and rejects bad ones', () => {
+    const good = SCHEMES.lustre.map((x) => [...x])
+    good[0][0] = '#ABCDEF'
+    expect(cleanTheme({ schemes: good }).schemes[0][0]).toBe('#abcdef')
+    const bad = SCHEMES.lustre.map((x) => [...x])
+    bad[1][0] = 'red; background: url(x)'
+    expect(cleanTheme({ schemes: bad }).schemes[1]).toEqual(SCHEMES.lustre[1])
+  })
+  it('strips dangerous CSS', () => {
+    const css = cleanCss('h1{color:red}</style><script>x</script>@import url(evil.css); a{background:url(javascript:alert(1))}')
+    expect(css).not.toMatch(/<|@import|javascript:/i)
+    expect(css).toContain('h1{color:red}')
+  })
+})
