@@ -13,7 +13,7 @@ function Inner() {
 
 export default function SharePage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
+    <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold">Catalogue & website</h1>
         <p className="text-sm text-muted-foreground">Your shareable price list, the WhatsApp button for your website, and the photos the bot sends.</p>

@@ -200,7 +200,7 @@ export function SiteEditor() {
         )}
         {link && !link.enabled && <span className="text-xs text-muted-foreground">The site is off. Turn it on in the Catalogue link tab.</span>}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(320px,420px)_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         <div className={cn(showPreview && "hidden lg:block")}>{panel}</div>
         <div className={cn("overflow-hidden rounded-2xl border", !showPreview && "hidden lg:block")}>
           <div className="max-h-[80vh] overflow-y-auto">{previewData && <Storefront data={previewData} preview />}</div>

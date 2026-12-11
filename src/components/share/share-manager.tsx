@@ -56,7 +56,7 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
         <button onClick={() => setTab("chat")} className={chip(tab === "chat")}>Website chat</button>
         <button onClick={() => setTab("photos")} className={chip(tab === "photos")}>Product photos</button>
       </div>
-      {tab === "website" ? <SiteEditor /> : tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}
+      {tab === "website" ? <SiteEditor /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
     </div>
   );
 }
