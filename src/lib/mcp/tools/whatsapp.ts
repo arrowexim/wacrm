@@ -20,6 +20,9 @@ async function send(ctx: ToolContext, conversationIdOrNull: string | undefined, 
       if (!data) throw new ToolError('Conversation not found');
     }
     const res = await sendMessageToConversation(ctx.db, ctx.accountId, { conversationId, senderId: ctx.userId, ...params });
+    // Sent by Claude, not typed by a person: mark it so the WhatsApp bot
+    // doesn't treat it as a team reply and go quiet in this chat.
+    await ctx.db.from('messages').update({ ai_generated: true }).eq('id', res.messageId);
     return { sent: true, conversation_id: conversationId, message_id: res.messageId };
   } catch (err) {
     if (err instanceof SendMessageError) throw new ToolError(`${err.message} (${err.code})`);
