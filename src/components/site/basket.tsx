@@ -135,7 +135,7 @@ export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean })
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 @2xl:grid-cols-2">
       {rows.map((r) => {
         const lengths = LENGTH_ORDER(r.prices);
         const len = picked[r.code] ?? lengths[Math.floor(lengths.length / 2)];
