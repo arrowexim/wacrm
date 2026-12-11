@@ -7,6 +7,7 @@ import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
+import { translateContent, translateDoc, translator, UI_STRINGS } from './markets'
 
 export interface PriceRow {
   code: string
@@ -38,6 +39,10 @@ export interface StoreData {
   locked?: boolean
   /** Set when showing a draft theme from the library. */
   previewTheme?: string | null
+  /** Buyer's language ("en" when not translated). */
+  lang?: string
+  /** Translations of the storefront's fixed words for this language. */
+  ui?: Record<string, string> | null
 }
 
 interface ProductRow {
@@ -53,7 +58,7 @@ interface ProductRow {
 export async function loadStore(
   db: SupabaseClient,
   link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown; store_content?: unknown },
-  opts: { drafts?: boolean } = {},
+  opts: { drafts?: boolean; lang?: string | null } = {},
 ): Promise<StoreData> {
   const [{ data: account }, { data: own }, { data: prods }] = await Promise.all([
     db.from('accounts').select('name').eq('id', link.account_id).maybeSingle(),
@@ -106,18 +111,39 @@ export async function loadStore(
     .filter(([k]) => !shown.has(k))
     .map(([key, ph]) => ({ key, image: ph.image, caption: ph.caption, url: ph.url }))
 
+  let doc = cleanDoc(link.site, { title })
+  let content: StoreContent = (() => {
+    const c = publicContent(cleanContent(link.store_content, ((link.store_content ?? {}) as { prefs?: { password_hash?: string } }).prefs?.password_hash ?? ''))
+    return opts.drafts ? c : liveContent(c)
+  })()
+  // Another language: translate what buyers read; keep only the fixed words' map for the page.
+  const lang = opts.lang && content.markets.languages.includes(opts.lang) ? opts.lang : 'en'
+  let ui: Record<string, string> | null = null
+  let shownProducts = products
+  let shownCollections = collections
+  if (lang !== 'en') {
+    const map = content.markets.translations[lang] ?? {}
+    const tr = translator(map)
+    doc = translateDoc(doc, tr)
+    content = translateContent(content, tr)
+    shownProducts = products.map((p) => ({ ...p, name: tr(p.name), description: tr(p.description) }))
+    shownCollections = collections.map((c) => ({ ...c, name: tr(c.name) }))
+    const keys = new Set<string>([...UI_STRINGS, ...priceRows.map((r) => r.label), SAMPLE_KIT.label])
+    ui = Object.fromEntries(Object.entries(map).filter(([k]) => keys.has(k)))
+  }
+  content = { ...content, markets: { ...content.markets, translations: {} } }
+
   return {
     title,
     whatsapp: link.whatsapp,
-    doc: cleanDoc(link.site, { title }),
-    content: (() => {
-      const c = publicContent(cleanContent(link.store_content, ((link.store_content ?? {}) as { prefs?: { password_hash?: string } }).prefs?.password_hash ?? ''))
-      return opts.drafts ? c : liveContent(c)
-    })(),
+    doc,
+    content,
     priceRows,
     sampleKit: { label: SAMPLE_KIT.label, price: SAMPLE_KIT.price },
-    products,
-    collections,
+    products: shownProducts,
+    collections: shownCollections,
     gallery,
+    lang,
+    ui,
   }
 }

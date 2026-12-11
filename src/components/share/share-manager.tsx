@@ -58,11 +58,12 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
         <button onClick={() => setTab("navigation")} className={chip(tab === "navigation")}>Navigation</button>
         <button onClick={() => setTab("preferences")} className={chip(tab === "preferences")}>Preferences</button>
         <button onClick={() => setTab("embeds")} className={chip(tab === "embeds")}>App embeds</button>
+        <button onClick={() => setTab("markets")} className={chip(tab === "markets")}>Languages &amp; currencies</button>
         <button onClick={() => setTab("catalogue")} className={chip(tab === "catalogue")}>Catalogue link</button>
         <button onClick={() => setTab("chat")} className={chip(tab === "chat")}>Website chat</button>
         <button onClick={() => setTab("photos")} className={chip(tab === "photos")}>Product photos</button>
       </div>
-      {tab === "website" ? <ThemesPage /> : tab === "pages" || tab === "blog" || tab === "navigation" || tab === "preferences" || tab === "embeds" ? <StoreContentPanel key={tab} tab={tab} /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
+      {tab === "website" ? <ThemesPage /> : tab === "pages" || tab === "blog" || tab === "navigation" || tab === "preferences" || tab === "embeds" || tab === "markets" ? <StoreContentPanel key={tab} tab={tab} /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
     </div>
   );
 }

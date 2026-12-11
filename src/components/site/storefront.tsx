@@ -14,6 +14,8 @@ import type { StoreData, StoreProduct } from "@/lib/site/data";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
 import { BasketProvider, PriceList, useBasket } from "./basket";
+import { StoreI18nProvider, useStoreI18n } from "./i18n";
+import { languageOf, type Tr } from "@/lib/site/markets";
 
 export interface EditorHooks {
   selected: string | null;
@@ -31,6 +33,8 @@ interface Ctx {
   collection: string;
   page?: StorePage;
   post?: BlogPost;
+  t: Tr;
+  money: (usd: number) => string;
 }
 
 const WIDTH = { Narrow: 960, Normal: 1200, Wide: 1440 } as const;
@@ -43,7 +47,10 @@ function href(ctx: Ctx, link: string): string {
   if (!link) return "#";
   if (link.startsWith("/")) {
     const [path, hash] = link.split("#");
-    const q = ctx.data.previewTheme && !ctx.editor ? `?theme=${ctx.data.previewTheme}` : "";
+    const params = new URLSearchParams();
+    if (ctx.data.previewTheme && !ctx.editor) params.set("theme", ctx.data.previewTheme);
+    if (ctx.data.lang && ctx.data.lang !== "en" && !ctx.editor) params.set("lang", ctx.data.lang);
+    const q = params.size ? `?${params}` : "";
     return `${path === "/" ? ctx.base || "/" : `${ctx.base}${path}`}${q}${hash ? `#${hash}` : ""}`;
   }
   return link;
@@ -109,7 +116,7 @@ function WaBtn({ label, ctx, text }: { label: string; ctx: Ctx; text: string }) 
   if (!url) return null;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[46px] items-center justify-center bg-[#25D366] px-6 text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>
-      {label || "Chat on WhatsApp"}
+      {label || ctx.t("Chat on WhatsApp")}
     </a>
   );
 }
@@ -141,7 +148,7 @@ function ContentBlocks({ blocks, ctx, align, first }: { blocks: Block[]; ctx: Ct
   let headingUsed = false;
   blocks.filter((b) => b.on).forEach((b, i) => {
     if (b.type === "button") buttons.push(<Btn key={b.id} label={s(b.settings.label)} link={s(b.settings.link)} outline={b.settings.style === "Outline"} ctx={ctx} />);
-    else if (b.type === "whatsapp") buttons.push(<WaBtn key={b.id} label={s(b.settings.label)} ctx={ctx} text="Hi, I saw your website and would like to order." />);
+    else if (b.type === "whatsapp") buttons.push(<WaBtn key={b.id} label={s(b.settings.label)} ctx={ctx} text={ctx.t("Hi, I saw your website and would like to order.")} />);
     else {
       flush(`f${i}`);
       if (b.type === "heading") {
@@ -170,7 +177,7 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
         )}
       </div>
       <span className="text-sm leading-snug">{p.name}</span>
-      <span className="text-sm opacity-80">{p.options.length > 1 ? "From " : ""}${min.toFixed(2)}</span>
+      <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}{ctx.money(min)}</span>
     </a>
   );
 }
@@ -218,6 +225,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
             <nav aria-label="Main menu" className="hidden flex-wrap gap-x-6 gap-y-2 text-sm uppercase tracking-[0.12em] @3xl:flex">
               {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
             </nav>
+            <LocaleSwitch ctx={ctx} />
             <details className="relative @3xl:hidden">
               <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center text-xl">☰</summary>
               <div className="absolute right-0 top-12 z-40 flex min-w-48 flex-col rounded-xl p-2 shadow-xl" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
@@ -265,7 +273,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
             <PriceList rows={ctx.data.priceRows} dense={st.layout === "Table"} canOrder={ctx.doc.theme.basket} />
             {st.sample_kit !== false && (
               <p className="m-0 text-sm">
-                {ctx.data.sampleKit.label}: <strong>${ctx.data.sampleKit.price}</strong>
+                {ctx.t(ctx.data.sampleKit.label)}: <strong>{ctx.money(ctx.data.sampleKit.price)}</strong>
               </p>
             )}
           </div>
@@ -282,10 +290,10 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       return (
         <Wrap>
           <div className="flex flex-col gap-6">
-            <Heading text={main ? (coll?.name ?? "All products") : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
+            <Heading text={main ? (coll?.name ?? ctx.t("All products")) : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
             {main && st.filters !== false && ctx.data.collections.length > 0 && (
               <nav className="flex flex-wrap gap-2" aria-label="Collections">
-                {[{ handle: "all", name: "All" }, ...ctx.data.collections].map((c) => (
+                {[{ handle: "all", name: ctx.t("All") }, ...ctx.data.collections].map((c) => (
                   <a key={c.handle} href={href(ctx, `/collections/${c.handle}`)} aria-current={c.handle === handle ? "page" : undefined} className="inline-flex min-h-10 items-center px-4 text-sm no-underline" style={c.handle === handle ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" } : { border: "1px solid var(--border)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
                     {c.name}
                   </a>
@@ -297,7 +305,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
                 {list.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
               </Grid>
             ) : (
-              <p className="m-0 text-sm opacity-70">No products here yet.</p>
+              <p className="m-0 text-sm opacity-70">{ctx.t("No products here yet.")}</p>
             )}
             {!main && st.view_all !== false && list.length > 0 && (
               <div className="flex justify-center"><Btn label="View all" link={`/collections/${handle}`} outline ctx={ctx} /></div>
@@ -497,16 +505,16 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
     case "blog_posts": {
       const main = sec.type === "main_blog";
       const posts = ctx.data.content.posts.filter((p) => !ctx.post || p.id !== ctx.post.id).slice(0, main ? 200 : n(st.count, 3));
-      if (!posts.length) return main ? <Wrap><Heading text="Blog" size="Large" tag="h1" /><p className="mt-4 text-sm opacity-70">No posts yet.</p></Wrap> : null;
+      if (!posts.length) return main ? <Wrap><Heading text={ctx.t("Blog")} size="Large" tag="h1" /><p className="mt-4 text-sm opacity-70">{ctx.t("No posts yet.")}</p></Wrap> : null;
       return (
         <Wrap>
           <div className="flex flex-col gap-6">
-            <Heading text={main ? "Blog" : s(st.heading)} size={main ? "Large" : "Medium"} tag={main ? "h1" : "h2"} />
+            <Heading text={main ? ctx.t("Blog") : s(st.heading)} size={main ? "Large" : "Medium"} tag={main ? "h1" : "h2"} />
             <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": main ? n(st.columns, 3) : Math.min(3, posts.length) } as CSSProperties}>
               {posts.map((p) => (
                 <a key={p.id} href={href(ctx, `/blogs/news/${p.handle}`)} className="group flex flex-col gap-3 no-underline" style={{ color: "var(--text)" }}>
                   <div className="aspect-[16/10] w-full overflow-hidden" style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--gradient)" }} />
-                  {st.show_date !== false && <time dateTime={p.published_at} className="text-xs opacity-70">{new Date(p.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>}
+                  {st.show_date !== false && <time dateTime={p.published_at} className="text-xs opacity-70">{new Date(p.published_at).toLocaleDateString(ctx.data.lang && ctx.data.lang !== "en" ? ctx.data.lang : "en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>}
                   <h3 className="m-0 text-xl leading-snug group-hover:underline" style={HEAD_STYLE}>{p.title}</h3>
                   {p.excerpt && <p className="m-0 text-sm opacity-80">{p.excerpt}</p>}
                 </a>
@@ -522,10 +530,10 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       return (
         <Wrap>
           <article className="mx-auto flex max-w-3xl flex-col gap-5">
-            <a href={href(ctx, "/blogs/news")} className="text-sm opacity-75" style={{ color: "inherit" }}>← Blog</a>
+            <a href={href(ctx, "/blogs/news")} className="text-sm opacity-75" style={{ color: "inherit" }}>← {ctx.t("Blog")}</a>
             <Heading text={p.title} size="Large" tag="h1" />
             <p className="m-0 text-sm opacity-70">
-              <time dateTime={p.published_at}>{new Date(p.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>
+              <time dateTime={p.published_at}>{new Date(p.published_at).toLocaleDateString(ctx.data.lang && ctx.data.lang !== "en" ? ctx.data.lang : "en-GB", { day: "numeric", month: "long", year: "numeric" })}</time>
               {st.show_author !== false && p.author ? ` · ${p.author}` : ""}
             </p>
             {st.show_image !== false && p.image && (
@@ -533,7 +541,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
               <img src={p.image} alt="" className="w-full object-cover" />
             )}
             <Rich text={p.body} ctx={ctx} className="text-base" />
-            {p.tags.length > 0 && <p className="m-0 text-xs opacity-70">Tags: {p.tags.join(", ")}</p>}
+            {p.tags.length > 0 && <p className="m-0 text-xs opacity-70">{ctx.t("Tags:")} {p.tags.join(", ")}</p>}
           </article>
         </Wrap>
       );
@@ -615,11 +623,11 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                   <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${p.id}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
                 ) : <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
               case "price":
-                return <p key={b.id} className="m-0 text-xl">${o.price.toFixed(2)}</p>;
+                return <p key={b.id} className="m-0 text-xl">{ctx.money(o.price)}</p>;
               case "variant_picker":
                 return p.options.length > 1 ? (
                   <fieldset key={b.id} className="m-0 flex flex-col gap-2 border-0 p-0">
-                    <legend className="mb-2 text-sm opacity-80">Option</legend>
+                    <legend className="mb-2 text-sm opacity-80">{ctx.t("Option")}</legend>
                     <div className="flex flex-wrap gap-2">
                       {p.options.map((x, i) => (
                         <button key={x.id} type="button" aria-pressed={i === opt} onClick={() => setOpt(i)} className="min-h-10 px-4 text-sm" style={i === opt ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)", border: "1px solid var(--btn)" } : { border: "1px solid var(--border)", borderRadius: "var(--btn-radius)", background: "transparent", color: "var(--text)" }}>
@@ -633,7 +641,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                 return (
                   <div key={b.id} className="flex flex-col gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="text-sm opacity-80">Quantity</span>
+                      <span className="text-sm opacity-80">{ctx.t("Quantity")}</span>
                       <div className="flex items-center" style={{ border: "1px solid var(--border)" }}>
                         <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>−</button>
                         <span className="w-10 text-center" aria-live="polite">{qty}</span>
@@ -641,10 +649,10 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                       </div>
                     </div>
                     {ctx.doc.theme.basket && <button type="button" onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
-                      Add to order
+                      {ctx.t("Add to order")}
                     </button>}
                     {sec.settings.whatsapp !== false && wa && (
-                      <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>Order on WhatsApp</a>
+                      <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>{ctx.t("Order on WhatsApp")}</a>
                     )}
                   </div>
                 );
@@ -662,6 +670,44 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
   );
 }
 
+function LocaleSwitch({ ctx }: { ctx: Ctx }) {
+  const m = ctx.data.content.markets;
+  const { currency, currencies, setCurrency } = useStoreI18n();
+  const langs = m?.languages ?? [];
+  if (!langs.length && !currencies.length) return null;
+  const pick = "h-9 max-w-36 rounded-lg border bg-transparent px-2 text-xs";
+  const style = { borderColor: "var(--border)", color: "var(--text)" };
+  const goLang = (code: string) => {
+    if (ctx.editor || typeof window === "undefined") return;
+    const u = new URL(window.location.href);
+    if (code === "en") u.searchParams.delete("lang");
+    else u.searchParams.set("lang", code);
+    window.location.href = u.toString();
+  };
+  return (
+    <div className="flex items-center gap-2">
+      {langs.length > 0 && (
+        <label className="flex items-center">
+          <span className="sr-only">{ctx.t("Language")}</span>
+          <select value={ctx.data.lang ?? "en"} onChange={(e) => goLang(e.target.value)} className={pick} style={style}>
+            <option value="en">English</option>
+            {langs.map((c) => <option key={c} value={c}>{languageOf(c)?.native ?? c}</option>)}
+          </select>
+        </label>
+      )}
+      {currencies.length > 0 && (
+        <label className="flex items-center">
+          <span className="sr-only">{ctx.t("Currency")}</span>
+          <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={pick} style={style} title={ctx.t("Prices are in US dollars. Converted prices are approximate; you pay in US dollars.")}>
+            <option value="USD">USD $</option>
+            {currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 function MenuList({ items, ctx }: { items: MenuItem[]; ctx: Ctx }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -675,7 +721,7 @@ function WhatsAppFloat({ ctx }: { ctx: Ctx }) {
   const url = waLink(ctx, w.message);
   if (!w.on || !url) return null;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" aria-label={w.label || "Chat on WhatsApp"} className={`fixed bottom-5 z-40 flex min-h-14 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#062b14] no-underline shadow-lg ${w.position === "Left" ? "left-5" : "right-5"} ${ctx.editor ? "!absolute" : ""}`}>
+    <a href={url} target="_blank" rel="noopener noreferrer" aria-label={w.label || ctx.t("Chat on WhatsApp")} className={`fixed bottom-5 z-40 flex min-h-14 items-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-[#062b14] no-underline shadow-lg ${w.position === "Left" ? "left-5" : "right-5"} ${ctx.editor ? "!absolute" : ""}`}>
       <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z" /></svg>
       {w.label && <span>{w.label}</span>}
     </a>
@@ -756,13 +802,13 @@ function CollageTile({ b, ctx }: { b: Block; ctx: Ctx }) {
     if (!p) return null;
     return (
       <a href={href(ctx, `/products/${p.id}`)} className={tile} style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--surface)", color: "#fff" }}>
-        <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · ${Math.min(...p.options.map((o) => o.price)).toFixed(2)}</span>
+        <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · {ctx.money(Math.min(...p.options.map((o) => o.price)))}</span>
       </a>
     );
   }
   if (b.type === "collection") {
     const h = s(b.settings.collection) || "all";
-    const name = h === "all" ? "All products" : (ctx.data.collections.find((c) => c.handle === h)?.name ?? "Collection");
+    const name = h === "all" ? ctx.t("All products") : (ctx.data.collections.find((c) => c.handle === h)?.name ?? "Collection");
     const img = s(b.settings.image) || ctx.data.products.find((p) => (h === "all" || p.handle === h) && p.image)?.image || "";
     return (
       <a href={href(ctx, `/collections/${h}`)} className={tile} style={{ background: img ? `linear-gradient(transparent 50%, rgba(0,0,0,.55)), ${cssUrl(img)} center/cover` : "var(--gradient)", color: "#fff" }}>
@@ -810,7 +856,7 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
     try {
       const res = await fetch(`/api/public/store/${token}/form`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, kind: news ? "newsletter" : "contact", page: typeof window !== "undefined" ? window.location.pathname : "" }) });
       const b = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(b?.error ?? "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error(b?.error ?? ctx.t("Something went wrong. Please try again."));
       setState("done");
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
@@ -826,31 +872,31 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
         <Heading text={s(st.heading)} size="Medium" />
         <Rich text={s(st.text)} ctx={ctx} className="opacity-85" />
         {state === "done" ? (
-          <p role="status" className="m-0 p-4 text-base" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>{s(st.thanks) || "Thank you!"}</p>
+          <p role="status" className="m-0 p-4 text-base" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>{s(st.thanks) || ctx.t("Thank you!")}</p>
         ) : (
           <form onSubmit={submit} className={`flex w-full flex-col gap-3 ${news ? "@xl:flex-row" : ""}`} noValidate>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} className="absolute -left-[9999px] h-0 w-0 opacity-0" />
             {!news && (
-              <label className="flex flex-col gap-1 text-sm">Name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" className={field} style={fieldStyle} /></label>
+              <label className="flex flex-col gap-1 text-sm">{ctx.t("Name")}<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" className={field} style={fieldStyle} /></label>
             )}
             <label className={`flex flex-col gap-1 text-sm ${news ? "flex-1 text-left" : ""}`}>
-              Email
+              {ctx.t("Email")}
               <input type="email" required={news} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" className={field} style={fieldStyle} />
             </label>
             {!news && st.ask_phone !== false && (
-              <label className="flex flex-col gap-1 text-sm">WhatsApp number (with country code)<input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" className={field} style={fieldStyle} /></label>
+              <label className="flex flex-col gap-1 text-sm">{ctx.t("WhatsApp number (with country code)")}<input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" className={field} style={fieldStyle} /></label>
             )}
             {!news && st.ask_company === true && (
-              <label className="flex flex-col gap-1 text-sm">Company<input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} autoComplete="organization" className={field} style={fieldStyle} /></label>
+              <label className="flex flex-col gap-1 text-sm">{ctx.t("Company")}<input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} autoComplete="organization" className={field} style={fieldStyle} /></label>
             )}
             {!news && st.ask_country !== false && (
-              <label className="flex flex-col gap-1 text-sm">Country<input value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} autoComplete="country-name" className={field} style={fieldStyle} /></label>
+              <label className="flex flex-col gap-1 text-sm">{ctx.t("Country")}<input value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} autoComplete="country-name" className={field} style={fieldStyle} /></label>
             )}
             {!news && (
-              <label className="flex flex-col gap-1 text-sm">Message<textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className={`${field} py-2`} style={fieldStyle} /></label>
+              <label className="flex flex-col gap-1 text-sm">{ctx.t("Message")}<textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className={`${field} py-2`} style={fieldStyle} /></label>
             )}
             <button type="submit" disabled={state === "sending"} className={`min-h-12 border-0 px-6 text-sm font-semibold disabled:opacity-60 ${news ? "self-stretch @xl:self-end" : "self-start"}`} style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
-              {state === "sending" ? "Sending…" : s(st.button) || "Send"}
+              {state === "sending" ? ctx.t("Sending…") : s(st.button) || ctx.t("Send")}
             </button>
           </form>
         )}
@@ -866,17 +912,16 @@ const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px
 @supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
 
 // ---------- page ----------
-export function Storefront({
-  data,
-  template,
-  base,
-  product,
-  collection = "all",
-  editor,
-  doc: docOverride,
-  page,
-  post,
-}: {
+export function Storefront(props: StorefrontProps) {
+  const m = props.data.content.markets;
+  return (
+    <StoreI18nProvider lang={props.data.lang ?? "en"} ui={props.data.ui ?? null} currencies={m?.currencies ?? []} storeKey={props.base}>
+      <StoreBody {...props} />
+    </StoreI18nProvider>
+  );
+}
+
+interface StorefrontProps {
   data: StoreData;
   template: TemplateId;
   base: string;
@@ -886,14 +931,28 @@ export function Storefront({
   collection?: string;
   editor?: EditorHooks;
   doc?: SiteDoc;
-}) {
+}
+
+function StoreBody({
+  data,
+  template,
+  base,
+  product,
+  collection = "all",
+  editor,
+  doc: docOverride,
+  page,
+  post,
+}: StorefrontProps) {
+  const { t, money } = useStoreI18n();
   const doc = docOverride ?? data.doc;
   const theme = doc.theme;
   const schemes = theme.schemes;
   const font =
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
-  const ctx: Ctx = { data, doc, base, editor, product, collection, page, post };
+  const ctx: Ctx = { data, doc, base, editor, product, collection, page, post, t, money };
+  const language = languageOf(data.lang);
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
   const root = {
     "--heading-font": font,
@@ -920,6 +979,8 @@ export function Storefront({
     <div
       className={`site-root @container min-h-full pb-28 ${theme.animations ? "site-anim" : ""}`}
       style={root}
+      lang={language?.code ?? "en"}
+      dir={language?.rtl ? "rtl" : undefined}
       onClickCapture={editor ? (e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); } : undefined}
     >
       {data.previewTheme && !editor && (

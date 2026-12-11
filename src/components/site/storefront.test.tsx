@@ -109,3 +109,30 @@ describe('pages, blog and menus', () => {
     expect(html).toContain('aria-label="Chat with us"')
   })
 })
+
+describe('languages and currencies', () => {
+  it('shows a translated store with the language kept on links', () => {
+    const base = data()
+    const d: StoreData = {
+      ...base,
+      lang: 'fr',
+      ui: { 'Add to order': 'Ajouter à la commande', 'per 100 g': 'les 100 g', Wavy: 'Ondulé' },
+      content: { ...base.content, markets: { languages: ['fr', 'ar'], translations: {}, currencies: [{ code: 'EUR', rate: 0.9 }] } },
+    }
+    const html = renderToStaticMarkup(<Storefront data={d} template="home" base="/c/tok" />)
+    expect(html).toContain('lang="fr"')
+    expect(html).toContain('href="/c/tok/collections/all?lang=fr"')
+    expect(html).toContain('Ajouter à la commande')
+    expect(html).toContain('Ondulé')
+    expect(html).toContain('Français')
+    expect(html).toContain('<option value="EUR">EUR</option>')
+  })
+  it('writes Arabic right to left and leaves English links alone', () => {
+    const base = data()
+    const ar = renderToStaticMarkup(<Storefront data={{ ...base, lang: 'ar' }} template="home" base="/c/tok" />)
+    expect(ar).toContain('dir="rtl"')
+    const en = renderToStaticMarkup(<Storefront data={{ ...base, lang: 'en' }} template="home" base="/c/tok" />)
+    expect(en).toContain('href="/c/tok/collections/all"')
+    expect(en).not.toContain('<select')
+  })
+})

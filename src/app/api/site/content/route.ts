@@ -32,7 +32,7 @@ export async function PUT(request: Request) {
     return toErrorResponse(err)
   }
   const text = await request.text()
-  if (text.length > 1_500_000) return NextResponse.json({ error: 'That is too much content to save at once.' }, { status: 413 })
+  if (text.length > 4_000_000) return NextResponse.json({ error: 'That is too much content to save at once.' }, { status: 413 })
   let b: Record<string, unknown> | null = null
   try {
     b = JSON.parse(text)

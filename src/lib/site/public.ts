@@ -31,7 +31,7 @@ const THEME_ID = /^t_[a-z0-9]{1,16}$/
  * The store behind a link that is turned on, or null. With a draft
  * theme id (?theme=t_…), shows that draft instead of the live theme.
  */
-export async function storeFor(token: string, theme?: string | null): Promise<StoreData | null> {
+export async function storeFor(token: string, theme?: string | null, lang?: string | null): Promise<StoreData | null> {
   const link = await readLink(token)
   if (!link?.enabled) return null
   let site = link.site
@@ -43,7 +43,7 @@ export async function storeFor(token: string, theme?: string | null): Promise<St
       previewing = draft.id
     }
   }
-  const data = await loadStore(supabaseAdmin(), { ...link, site })
+  const data = await loadStore(supabaseAdmin(), { ...link, site }, { lang: typeof lang === 'string' ? lang : null })
   // Password-protected store: needs the unlock cookie for this password.
   const hash = ((link.store_content ?? {}) as { prefs?: { password_hash?: string; password_on?: boolean } }).prefs
   let locked = false

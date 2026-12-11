@@ -7,6 +7,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { basketMessage } from "@/lib/site/config";
 import type { PriceRow } from "@/lib/site/data";
+import { useStoreI18n } from "./i18n";
 
 export type { PriceRow }
 interface Line {
@@ -31,6 +32,7 @@ export const useBasket = () => {
 
 export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
+  const { t, money, currency } = useStoreI18n();
   const value = useMemo<Basket>(
     () => ({
       lines,
@@ -62,19 +64,20 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
                   {l.length ? ` ${l.length}"` : ""}
                 </span>
                 <button type="button" onClick={() => value.remove(l.key)} className="min-h-[32px] rounded-lg px-2 text-xs text-[#6b6474] underline">
-                  Remove
+                  {t("Remove")}
                 </button>
               </li>
             ))}
           </ul>
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-col">
-              <span className="text-xs text-[#6b6474]">{count} items · before shipping</span>
-              <span className="text-lg font-semibold">${total.toFixed(2)}</span>
+              <span className="text-xs text-[#6b6474]">{count} {t("items · before shipping")}</span>
+              <span className="text-lg font-semibold">{money(total)}</span>
+              {currency !== "USD" && <span className="text-[11px] text-[#6b6474]">${total.toFixed(2)} USD</span>}
             </div>
             {href ? (
               <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-xl bg-[#25D366] px-4 text-sm font-semibold text-[#062b14]">
-                Send order on WhatsApp
+                {t("Send order on WhatsApp")}
               </a>
             ) : (
               <span className="text-xs" style={{ color: accent }}>
@@ -97,6 +100,7 @@ const LENGTH_ORDER = (p: Record<number, number>) =>
 
 export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; dense: boolean; canOrder?: boolean }) {
   const { add } = useBasket();
+  const { t, money } = useStoreI18n();
   const [picked, setPicked] = useState<Record<string, number>>({});
   if (dense) {
     const lengths = Array.from(new Set(rows.flatMap((r) => LENGTH_ORDER(r.prices)))).sort((a, b) => a - b);
@@ -105,7 +109,7 @@ export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; 
         <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr className="border-b border-[var(--border)] bg-[var(--surface)] text-left text-xs text-[var(--muted)]">
-              <th className="p-2">Product (100 g)</th>
+              <th className="p-2">{t("Product (100 g)")}</th>
               {lengths.map((l) => (
                 <th key={l} className="p-2 text-right">{l}&quot;</th>
               ))}
@@ -114,14 +118,14 @@ export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; 
           <tbody>
             {rows.map((r) => (
               <tr key={r.code} className="border-b border-[var(--border)] last:border-0">
-                <td className="p-2 font-medium">{r.label}</td>
+                <td className="p-2 font-medium">{t(r.label)}</td>
                 {lengths.map((l) => (
                   <td key={l} className="p-1 text-right">
                     {r.prices[l] && !canOrder ? (
-                      <span className="px-2 tabular-nums">${r.prices[l]}</span>
+                      <span className="px-2 tabular-nums">{money(r.prices[l])}</span>
                     ) : r.prices[l] ? (
                       <button type="button" onClick={() => add({ key: `${r.code}:${l}`, label: r.label, length: l, unit: r.prices[l] })} className="min-h-[36px] rounded-md px-2 tabular-nums hover:bg-[var(--surface)]" aria-label={`Add ${r.label} ${l} inch`}>
-                        ${r.prices[l]}
+                        {money(r.prices[l])}
                       </button>
                     ) : (
                       "–"
@@ -132,7 +136,7 @@ export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; 
             ))}
           </tbody>
         </table>
-        {canOrder && <p className="p-2 text-xs text-[var(--muted)]">Tap a price to add it to your order.</p>}
+        {canOrder && <p className="p-2 text-xs text-[var(--muted)]">{t("Tap a price to add it to your order.")}</p>}
       </div>
     );
   }
@@ -149,13 +153,13 @@ export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; 
                 <img src={r.photo} alt="" className="size-14 flex-none rounded-xl object-cover" loading="lazy" />
               )}
               <div className="flex flex-col">
-                <span className="font-semibold">{r.label}</span>
+                <span className="font-semibold">{t(r.label)}</span>
                 <span className="text-sm text-[var(--muted)]">
-                  {len}&quot; · <span className="font-semibold text-[var(--text)]">${r.prices[len]}</span> per 100 g
+                  {len}&quot; · <span className="font-semibold text-[var(--text)]">{money(r.prices[len])}</span> {t("per 100 g")}
                 </span>
               </div>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${r.label} length`}>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${t(r.label)} length`}>
               {lengths.map((l) => (
                 <button key={l} type="button" onClick={() => setPicked({ ...picked, [r.code]: l })} className={`min-h-[36px] min-w-[44px] rounded-full border px-2 text-xs ${l === len ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]" : "border-[var(--border)]"}`}>
                   {l}&quot;
@@ -163,7 +167,7 @@ export function PriceList({ rows, dense, canOrder = true }: { rows: PriceRow[]; 
               ))}
             </div>
             {canOrder && <button type="button" onClick={() => add({ key: `${r.code}:${len}`, label: r.label, length: len, unit: r.prices[len] })} className="min-h-[44px] rounded-xl text-sm font-semibold" style={{ background: "var(--accent)", color: "var(--accent-text)" }}>
-              Add to order
+              {t("Add to order")}
             </button>}
           </div>
         );

@@ -7,19 +7,20 @@ import { storeFor, storeMeta } from '@/lib/site/public'
 import { richToText } from '@/lib/site/richtext'
 
 export const dynamic = 'force-dynamic'
-type P = { params: Promise<{ token: string; handle: string }>; searchParams: Promise<{ theme?: string | string[] }> }
+type P = { params: Promise<{ token: string; handle: string }>; searchParams: Promise<{ theme?: string | string[]; lang?: string | string[] }> }
 
-export async function generateMetadata({ params }: P): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const { token, handle } = await params
-  const data = await storeFor(token)
+  const { lang } = await searchParams
+  const data = await storeFor(token, null, typeof lang === 'string' ? lang : null)
   const post = data?.content.posts.find((p) => p.handle === handle)
   return storeMeta(data, post ? post.seo_title || post.title : undefined, post ? post.seo_description || post.excerpt || richToText(post.body) : undefined, post?.image)
 }
 
 export default async function StoreArticle({ params, searchParams }: P) {
   const { token, handle } = await params
-  const { theme } = await searchParams
-  const data = await storeFor(token, typeof theme === 'string' ? theme : null)
+  const { theme, lang } = await searchParams
+  const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
   if (!data) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
   const post = data.content.posts.find((p) => p.handle === handle)

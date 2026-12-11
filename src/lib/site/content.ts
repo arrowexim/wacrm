@@ -7,6 +7,7 @@
 
 import { cleanLink, newId } from './doc'
 import { cleanUrl } from './config'
+import { cleanMarkets, defaultMarkets, type Markets } from './markets'
 
 export interface StorePage {
   id: string
@@ -57,6 +58,8 @@ export interface StoreContent {
   menus: { main: MenuItem[]; footer: MenuItem[] }
   prefs: Prefs
   embeds: Embeds
+  /** Other languages and currencies. */
+  markets: Markets
 }
 
 export const MAX_PAGES = 50
@@ -108,6 +111,7 @@ export function defaultContent(): StoreContent {
     },
     prefs: { title: '', description: '', share_image: '', password_on: false, password_hash: '', password_message: 'Opening soon.', ga4: '', meta_pixel: '', google_verify: '' },
     embeds: { whatsapp: { on: true, position: 'Right', label: 'Chat with us', message: 'Hi! I have a question.' } },
+    markets: defaultMarkets(),
   }
 }
 
@@ -201,6 +205,7 @@ export function cleanContent(input: unknown, keepHash = ''): StoreContent {
         message: str(wa.message, 200) || d.embeds.whatsapp.message,
       },
     },
+    markets: cleanMarkets(b.markets),
   }
 }
 

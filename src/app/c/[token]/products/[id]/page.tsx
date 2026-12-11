@@ -6,19 +6,20 @@ import { PasswordPage } from '@/components/site/password-page'
 import { storeFor, storeMeta } from '@/lib/site/public'
 
 export const dynamic = 'force-dynamic'
-type P = { params: Promise<{ token: string; id: string }>; searchParams: Promise<{ theme?: string | string[] }> }
+type P = { params: Promise<{ token: string; id: string }>; searchParams: Promise<{ theme?: string | string[]; lang?: string | string[] }> }
 
-export async function generateMetadata({ params }: P): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const { token, id } = await params
-  const data = await storeFor(token)
+  const { lang } = await searchParams
+  const data = await storeFor(token, null, typeof lang === 'string' ? lang : null)
   const p = data?.products.find((x) => x.id === id)
   return storeMeta(data, p?.name, p?.description)
 }
 
 export default async function StoreProduct({ params, searchParams }: P) {
   const { token, id } = await params
-  const { theme } = await searchParams
-  const data = await storeFor(token, typeof theme === 'string' ? theme : null)
+  const { theme, lang } = await searchParams
+  const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
   const product = data?.products.find((x) => x.id === id)
   if (!data || !product) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />

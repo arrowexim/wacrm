@@ -10,10 +10,11 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { newPage, newPost, slugify, type BlogPost, type MenuItem, type StoreContent, type StorePage } from "@/lib/site/content";
 import { defaultDoc } from "@/lib/site/doc";
+import { CURRENCIES, LANGUAGES, languageOf, MAX_CURRENCIES, MAX_LANGUAGES } from "@/lib/site/markets";
 import { FieldControl, ImageField, type FieldCtx } from "./editor/fields";
 
 type Content = StoreContent & { prefs: StoreContent["prefs"] & { password_set?: boolean } };
-export type ContentTab = "pages" | "blog" | "navigation" | "preferences" | "embeds";
+export type ContentTab = "pages" | "blog" | "navigation" | "preferences" | "embeds" | "markets";
 
 const input = "h-10 w-full rounded-xl border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 const card = "flex flex-col gap-3 rounded-2xl border bg-card p-4 text-sm";
@@ -109,6 +110,7 @@ export function StoreContentPanel({ tab }: { tab: ContentTab }) {
       {tab === "navigation" && <NavigationEditor content={content} set={set} />}
       {tab === "preferences" && <PreferencesEditor content={content} set={set} newPassword={newPassword} setNewPassword={setNewPassword} />}
       {tab === "embeds" && <EmbedsEditor content={content} set={set} />}
+      {tab === "markets" && <MarketsEditor content={content} set={set} dirty={dirty} reload={load} store={store} />}
       {bar}
     </div>
   );
@@ -342,6 +344,151 @@ function EmbedsEditor({ content, set }: { content: Content; set: (p: Partial<Con
         <Label text="First message" hint="Typed for the buyer when the chat opens."><input className={input} maxLength={200} value={w.message} onChange={(e) => upd({ message: e.target.value })} /></Label>
       </div>
       <p className="m-0 text-xs text-muted-foreground">Google Analytics and Meta Pixel are in Preferences. The website chat widget for other sites is in the Website chat tab.</p>
+    </>
+  );
+}
+
+// ---------- languages & currencies ----------
+function MarketsEditor({ content, set, dirty, reload, store }: { content: Content; set: (p: Partial<Content>) => void; dirty: boolean; reload: () => Promise<void>; store: string | null }) {
+  const m = content.markets;
+  const upd = (patch: Partial<Content["markets"]>) => set({ markets: { ...m, ...patch } });
+  const [addLang, setAddLang] = useState("");
+  const [addCur, setAddCur] = useState("");
+  const [busy, setBusy] = useState<{ lang: string; done: number; total: number } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [ratesBusy, setRatesBusy] = useState(false);
+
+  const translate = async (code: string, redo: boolean) => {
+    if (dirty) return toast.error("Save your changes first.");
+    if (redo && !window.confirm(`Translate everything into ${languageOf(code)?.name} again? Your own corrections for this language will be replaced.`)) return;
+    setBusy({ lang: code, done: 0, total: 0 });
+    try {
+      let first = true;
+      for (let i = 0; i < 60; i++) {
+        const b = await call("/api/site/translate", "POST", { lang: code, redo: redo && first });
+        first = false;
+        setBusy({ lang: code, done: b.total - b.remaining, total: b.total });
+        if (!b.remaining || !b.done) break;
+      }
+      await reload();
+      toast.success(`${languageOf(code)?.name} is ready`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+      await reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const fetchRates = async () => {
+    setRatesBusy(true);
+    try {
+      const b = await call("/api/site/rates");
+      upd({ currencies: m.currencies.map((c) => (typeof b.rates?.[c.code] === "number" ? { ...c, rate: Math.round(b.rates[c.code] * 10000) / 10000 } : c)) });
+      toast.success("Rates updated. Save to use them.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRatesBusy(false);
+    }
+  };
+
+  const map = editing ? (m.translations[editing] ?? {}) : {};
+  const rows = Object.entries(map).filter(([k, v]) => !query || (k + " " + v).toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <>
+      <div className={card}>
+        <h2 className="m-0 text-base font-semibold">Languages</h2>
+        <p className="m-0 text-xs text-muted-foreground">English is your main language. Turn on others and AI translates every word buyers see: your theme, pages, blog, menus and products. Buyers pick their language at the top of your store. Translate again after you change text, so new words are covered.</p>
+        {m.languages.length === 0 && <p className="m-0 rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">Only English so far.</p>}
+        <ul className="m-0 flex list-none flex-col divide-y rounded-xl border p-0">
+          {m.languages.map((code) => {
+            const l = languageOf(code)!;
+            const count = Object.keys(m.translations[code] ?? {}).length;
+            const running = busy?.lang === code;
+            return (
+              <li key={code} className="flex flex-wrap items-center gap-2 p-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{l.name} <span className="text-muted-foreground">· {l.native}</span></div>
+                  <div className="text-xs text-muted-foreground">
+                    {running ? `Translating… ${busy!.total ? `${busy!.done} of ${busy!.total}` : ""}` : count ? `${count} texts translated` : "Not translated yet"}
+                  </div>
+                </div>
+                <button type="button" className={btn} disabled={!!busy} onClick={() => void translate(code, false)}>{running && <Loader2 className="size-4 animate-spin" />} {count ? "Translate new text" : "Translate with AI"}</button>
+                {count > 0 && <button type="button" className={btn} disabled={!!busy} onClick={() => { setEditing(editing === code ? null : code); setQuery(""); }}>{editing === code ? "Close" : "Edit"}</button>}
+                {count > 0 && <button type="button" className={btn} disabled={!!busy} onClick={() => void translate(code, true)}>Redo all</button>}
+                {store && count > 0 && <a href={`${store}?lang=${code}`} target="_blank" rel="noopener noreferrer" aria-label={`View store in ${l.name}`} className="flex size-10 items-center justify-center rounded-xl border"><ExternalLink className="size-4" /></a>}
+                <button type="button" aria-label={`Remove ${l.name}`} disabled={!!busy} onClick={() => { if (window.confirm(`Remove ${l.name}? Its translations are deleted when you save.`)) { const { [code]: _gone, ...rest } = m.translations; void _gone; upd({ languages: m.languages.filter((c) => c !== code), translations: rest }); if (editing === code) setEditing(null); } }} className="flex size-10 items-center justify-center rounded-xl border text-destructive"><Trash2 className="size-4" /></button>
+              </li>
+            );
+          })}
+        </ul>
+        {m.languages.length < MAX_LANGUAGES && (
+          <div className="flex gap-2">
+            <select aria-label="Add a language" className={input} value={addLang} onChange={(e) => setAddLang(e.target.value)}>
+              <option value="">Add a language…</option>
+              {LANGUAGES.filter((l) => !m.languages.includes(l.code)).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.native})</option>)}
+            </select>
+            <button type="button" className={btn} disabled={!addLang} onClick={() => { upd({ languages: [...m.languages, addLang] }); setAddLang(""); }}><Plus className="size-4" /> Add</button>
+          </div>
+        )}
+        {dirty && m.languages.some((c) => !Object.keys(m.translations[c] ?? {}).length) && <p className="m-0 text-xs text-amber-600">Save, then click Translate with AI.</p>}
+      </div>
+
+      {editing && (
+        <div className={card}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="m-0 text-base font-semibold">{languageOf(editing)?.name} translations</h2>
+            <span className="text-xs text-muted-foreground">{rows.length} shown</span>
+          </div>
+          <input className={input} placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <ul className="m-0 flex max-h-[60vh] list-none flex-col gap-3 overflow-y-auto p-0">
+            {rows.slice(0, 200).map(([k, v]) => (
+              <li key={k} className="flex flex-col gap-1">
+                <span className="whitespace-pre-line text-xs text-muted-foreground">{k.length > 300 ? k.slice(0, 300) + "…" : k}</span>
+                <textarea
+                  rows={Math.min(6, Math.max(1, Math.ceil(v.length / 70)))}
+                  className={cn(input, "h-auto py-2")}
+                  dir={languageOf(editing)?.rtl ? "rtl" : undefined}
+                  value={v}
+                  onChange={(e) => upd({ translations: { ...m.translations, [editing]: { ...map, [k]: e.target.value } } })}
+                />
+              </li>
+            ))}
+          </ul>
+          {rows.length > 200 && <p className="m-0 text-xs text-muted-foreground">Showing the first 200. Search to find others.</p>}
+        </div>
+      )}
+
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="m-0 text-base font-semibold">Currencies</h2>
+          {m.currencies.length > 0 && <button type="button" className={btn} disabled={ratesBusy} onClick={() => void fetchRates()}>{ratesBusy && <Loader2 className="size-4 animate-spin" />} Get today&apos;s rates</button>}
+        </div>
+        <p className="m-0 text-xs text-muted-foreground">Your prices stay in US dollars. Buyers can switch to see an approximate price in their currency (shown with ≈); orders, WhatsApp messages and invoices stay in US dollars. Update rates now and then.</p>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {m.currencies.map((c, i) => (
+            <li key={c.code} className="flex items-center gap-2">
+              <span className="w-28 text-sm">1 USD =</span>
+              <input type="number" min={0} step="any" aria-label={`${c.code} per US dollar`} className={input} value={c.rate} onChange={(e) => upd({ currencies: m.currencies.map((x, j) => (j === i ? { ...x, rate: Number(e.target.value) } : x)) })} />
+              <span className="w-14 text-sm font-medium">{c.code}</span>
+              <button type="button" aria-label={`Remove ${c.code}`} onClick={() => upd({ currencies: m.currencies.filter((_, j) => j !== i) })} className="flex size-10 flex-none items-center justify-center rounded-xl border text-destructive"><Trash2 className="size-4" /></button>
+            </li>
+          ))}
+        </ul>
+        {m.currencies.length < MAX_CURRENCIES && (
+          <div className="flex gap-2">
+            <select aria-label="Add a currency" className={input} value={addCur} onChange={(e) => setAddCur(e.target.value)}>
+              <option value="">Add a currency…</option>
+              {CURRENCIES.filter((c) => !m.currencies.some((x) => x.code === c)).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <button type="button" className={btn} disabled={!addCur} onClick={() => { upd({ currencies: [...m.currencies, { code: addCur, rate: 1 }] }); setAddCur(""); }}><Plus className="size-4" /> Add</button>
+          </div>
+        )}
+        {m.currencies.some((c) => c.rate === 1) && <p className="m-0 text-xs text-amber-600">Set each rate, or click Get today&apos;s rates, before you save.</p>}
+      </div>
     </>
   );
 }
