@@ -406,14 +406,14 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
       {group("style", "Theme style", (
         <>
           {THEMES.map((t) => (
-            <button key={t} type="button" aria-pressed={doc.theme.preset === t} onClick={() => { const d = defaultTheme(t); setTheme({ preset: t, schemes: d.schemes, buttons: d.buttons }); }} className={cn("flex items-center gap-3 rounded-xl border-2 p-2 text-left", doc.theme.preset === t ? "border-[#5b3df0]" : "border-[#e3e3e3]")}>
+            <button key={t} type="button" aria-pressed={doc.theme.preset === t} onClick={() => { const d = defaultTheme(t); setTheme({ preset: t, schemes: d.schemes, buttons: d.buttons, heading_font: d.heading_font, body_font: d.body_font, heading_scale: d.heading_scale, body_size: d.body_size, width: d.width, spacing: d.spacing, card_ratio: d.card_ratio, card_style: d.card_style }); }} className={cn("flex items-center gap-3 rounded-xl border-2 p-2 text-left", doc.theme.preset === t ? "border-[#5b3df0]" : "border-[#e3e3e3]")}>
               <span className="flex h-10 w-14 flex-none overflow-hidden rounded-md border border-black/10">
                 {SCHEMES[t].slice(0, 3).map((c, i) => <span key={i} className="flex-1" style={{ background: c[0] }} />)}
               </span>
               <span className="flex flex-col"><span className="text-[13px] font-semibold">{THEME_INFO[t].name}</span><span className="text-xs text-[#616161]">{THEME_INFO[t].description}</span></span>
             </button>
           ))}
-          <p className="m-0 text-xs text-[#616161]">Changing style resets the colour schemes to that style&apos;s colours.</p>
+          <p className="m-0 text-xs text-[#616161]">Changing style resets colours, fonts and spacing to that style. Your sections and words stay. For the style&apos;s demo layout, add it from Themes instead.</p>
         </>
       ))}
       {group("logo", "Logo & favicon", (

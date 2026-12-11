@@ -97,6 +97,48 @@ export const SCHEMES: Record<ThemeId, Scheme[]> = {
     ['#0f766e', '#ffffff', '#ffffff', '#0f766e', '#14857c'],
     ['#f1f5f9', '#0f172a', '#0f766e', '#ffffff', '#ffffff'],
   ],
+  velocity: [
+    ['#ffffff', '#111827', '#1d4ed8', '#ffffff', '#f3f4f6'],
+    ['#111827', '#ffffff', '#ffffff', '#111827', '#1f2937'],
+    ['#1d4ed8', '#ffffff', '#ffffff', '#1d4ed8', '#2563eb'],
+    ['#0b1220', '#e5e7eb', '#facc15', '#0b1220', '#111827'],
+    ['#eff6ff', '#0b1220', '#06b6d4', '#ffffff', '#ffffff'],
+  ],
+  spark: [
+    ['#fffaf5', '#1c1917', '#ea580c', '#ffffff', '#ffffff'],
+    ['#1c1917', '#fff7ed', '#f97316', '#1c1917', '#292524'],
+    ['#ea580c', '#ffffff', '#ffffff', '#9a3412', '#f97316'],
+    ['#0c0a09', '#fafaf9', '#fb923c', '#0c0a09', '#1c1917'],
+    ['#ffedd5', '#431407', '#be123c', '#ffffff', '#ffffff'],
+  ],
+  atelier: [
+    ['#f7f3ec', '#1f1b16', '#1f1b16', '#f7f3ec', '#efe8dc'],
+    ['#1f1b16', '#f2ebdf', '#c8a96a', '#1f1b16', '#2a251e'],
+    ['#3b3027', '#f2ebdf', '#f2ebdf', '#3b3027', '#4a3d31'],
+    ['#14110d', '#d9cdb8', '#c8a96a', '#14110d', '#1f1b16'],
+    ['#ebe2d3', '#1f1b16', '#8a6d3b', '#ffffff', '#f7f3ec'],
+  ],
+  launch: [
+    ['#ffffff', '#0f0a2a', '#6d28d9', '#ffffff', '#f5f3ff'],
+    ['#0f0a2a', '#ffffff', '#22d3ee', '#0f0a2a', '#1e1648'],
+    ['#6d28d9', '#ffffff', '#ffffff', '#6d28d9', '#7c3aed'],
+    ['#0f0a2a', '#c4b5fd', '#22d3ee', '#0f0a2a', '#1e1648'],
+    ['#ecfeff', '#083344', '#06b6d4', '#ffffff', '#ffffff'],
+  ],
+  saffron: [
+    ['#fff8ee', '#3b1d0e', '#c2410c', '#ffffff', '#ffffff'],
+    ['#7c2d12', '#fff8ee', '#fbbf24', '#3b1d0e', '#8a3a1a'],
+    ['#f59e0b', '#3b1d0e', '#3b1d0e', '#fff8ee', '#fbbf24'],
+    ['#3b1d0e', '#fde7c8', '#fbbf24', '#3b1d0e', '#4a2614'],
+    ['#fde7c8', '#3b1d0e', '#9f1239', '#ffffff', '#fff8ee'],
+  ],
+  prism: [
+    ['#ffffff', '#0a0a0a', '#0a0a0a', '#ffffff', '#f5f5f5'],
+    ['#0a0a0a', '#ffffff', '#ffffff', '#0a0a0a', '#171717'],
+    ['#404040', '#ffffff', '#ffffff', '#0a0a0a', '#525252'],
+    ['#0a0a0a', '#d4d4d4', '#ffffff', '#0a0a0a', '#171717'],
+    ['#f5f5f5', '#0a0a0a', '#737373', '#ffffff', '#ffffff'],
+  ],
 }
 export const SERIF_STACK = 'var(--font-site-serif), Georgia, serif'
 export const SANS_STACK = 'var(--font-site-sans), Inter, system-ui, sans-serif'
@@ -104,6 +146,12 @@ export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> 
   lustre: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
   maison: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   wholesale: { heading: 'Inter, system-ui, sans-serif', serif: false },
+  velocity: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  spark: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  atelier: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
+  launch: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  saffron: { heading: "Georgia, 'Times New Roman', serif", serif: true },
+  prism: { heading: 'Inter, system-ui, sans-serif', serif: false },
 }
 
 // ---------- ids ----------
@@ -204,7 +252,24 @@ export function makeSection(type: string, settings?: Record<string, unknown>, bl
   }
 }
 
+/** Each theme's own look, on top of the shared defaults. */
+const PRESET_LOOK: Partial<Record<ThemeId, Partial<ThemeSettings>>> = {
+  wholesale: { buttons: 'Rounded' },
+  velocity: { buttons: 'Square', width: 'Wide', spacing: 'Compact', card_style: 'Card', body_size: 14 },
+  spark: { buttons: 'Pill', heading_scale: 'Large', card_style: 'Card' },
+  atelier: { buttons: 'Square', width: 'Narrow', spacing: 'Spacious', card_ratio: 'Natural', body_font: 'Serif', body_size: 16 },
+  launch: { buttons: 'Rounded', heading_scale: 'Large', spacing: 'Spacious', card_style: 'Card' },
+  saffron: { buttons: 'Rounded', card_ratio: 'Portrait', heading_scale: 'Large' },
+  prism: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Small' },
+}
+
 export function defaultTheme(preset: ThemeId): ThemeSettings {
+  return {
+    ...defaultThemeBase(preset),
+    ...PRESET_LOOK[preset],
+  }
+}
+function defaultThemeBase(preset: ThemeId): ThemeSettings {
   return {
     name: THEME_NAMES[preset],
     preset,
@@ -213,7 +278,7 @@ export function defaultTheme(preset: ThemeId): ThemeSettings {
     body_font: 'Sans',
     heading_scale: 'Normal',
     body_size: 15,
-    buttons: preset === 'wholesale' ? 'Rounded' : 'Pill',
+    buttons: 'Pill',
     width: 'Normal',
     spacing: 'Normal',
     card_ratio: 'Square',
@@ -225,7 +290,165 @@ export function defaultTheme(preset: ThemeId): ThemeSettings {
     custom_css: '',
   }
 }
-const THEME_NAMES: Record<ThemeId, string> = { lustre: 'Lustre', maison: 'Maison', wholesale: 'Wholesale' }
+const THEME_NAMES: Record<ThemeId, string> = {
+  lustre: 'Lustre',
+  maison: 'Maison',
+  wholesale: 'Wholesale',
+  velocity: 'Velocity',
+  spark: 'Spark',
+  atelier: 'Atelier',
+  launch: 'Launch',
+  saffron: 'Saffron',
+  prism: 'Prism',
+}
+
+
+// ---------- theme demo content ----------
+// Starting words and layout for each theme. Everything here is sample
+// copy the owner edits; no prices, reviews or claims about a real store.
+type BlockSeed = { type: string; settings?: Record<string, unknown> }
+const h = (text: string, size = 'Medium'): BlockSeed => ({ type: 'heading', settings: { text, size } })
+const p = (text: string): BlockSeed => ({ type: 'text', settings: { text } })
+const btn = (label: string, link: string, style = 'Solid'): BlockSeed => ({ type: 'button', settings: { label, link, style } })
+const col = (title: string, text: string): BlockSeed => ({ type: 'column', settings: { title, text } })
+const q = (question: string, answer: string): BlockSeed => ({ type: 'question', settings: { q: question, a: answer } })
+const badge = (value: string, label: string): BlockSeed => ({ type: 'badge', settings: { value, label } })
+const ann = (text: string, link = ''): BlockSeed => ({ type: 'announcement', settings: { text, link } })
+
+const PRESET_ANNOUNCEMENT: Partial<Record<ThemeId, BlockSeed[]>> = {
+  velocity: [ann('Fast dispatch on every order', '/collections/all'), ann('New stock added every week')],
+  spark: [ann('Limited stock · order today on WhatsApp', '/collections/all')],
+  atelier: [ann('Complimentary gift wrapping on every order')],
+  launch: [ann('We just launched · say hello on WhatsApp', '/pages/contact')],
+  saffron: [ann('Made with care · shipped with love')],
+  prism: [ann('New collection now online', '/collections/all')],
+}
+
+function presetHome(preset: ThemeId): Section[] | null {
+  switch (preset) {
+    case 'velocity':
+      return [
+        makeSection('slideshow', { height: 'Medium', align: 'Left' }, [
+          { type: 'slide', settings: { heading: 'New season stock is in', text: 'Hundreds of products, ready to ship.', button_label: 'Shop new arrivals', button_link: '/collections/all' } },
+          { type: 'slide', settings: { heading: 'Buy more, pay less', text: 'Better prices on bigger orders. Ask us on WhatsApp.', button_label: 'See best sellers', button_link: '/collections/all' } },
+        ]),
+        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Fast', 'dispatch'), badge('Secure', 'payments'), badge('Real', 'human support'), badge('Worldwide', 'shipping')]),
+        makeSection('collection_list', { heading: 'Shop by category', columns: 4, count: 8 }),
+        makeSection('featured_collection', { heading: 'Best sellers', count: 8, columns: 4 }),
+        makeSection('multicolumn', { heading: 'Shop with confidence', columns: 3, scheme: 4 }, [
+          col('Easy ordering', 'Add products to your order and send it to us in one tap.'),
+          col('Tracked shipping', 'Every parcel ships with tracking so you always know where it is.'),
+          col('Help when you need it', 'Questions about a product? Message us and a person replies.'),
+        ]),
+        makeSection('featured_collection', { heading: 'New arrivals', count: 8, columns: 4 }),
+        makeSection('newsletter', { heading: 'Get new stock alerts', text: 'One short email when new products land. No spam.' }),
+      ]
+    case 'spark':
+      return [
+        makeSection('image_banner', { height: 'Large', align: 'Left', overlay: 40 }, [
+          h('The one you will keep coming back to', 'Large'),
+          p('Made for everyday wear, built to last. See why customers order it again and again.'),
+          btn('Shop now', '/collections/all'),
+          { type: 'whatsapp', settings: { label: 'Ask us on WhatsApp' } },
+        ]),
+        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Quality', 'checked by hand'), badge('Tracked', 'shipping'), badge('Secure', 'payment'), badge('Friendly', 'support')]),
+        makeSection('featured_product', { media: 'Left' }, [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }, { type: 'description' }]),
+        makeSection('multicolumn', { heading: 'Why it works', columns: 3, image_ratio: 'Round' }, [
+          col('Looks natural', 'Blends in from day one, no fuss.'),
+          col('Lasts longer', 'Quality materials that keep their shape wear after wear.'),
+          col('Easy to care for', 'Simple care steps, explained in the box.'),
+        ]),
+        makeSection('image_with_text', { placement: 'Image second', align: 'Left', scheme: 4 }, [
+          h('Made the right way'),
+          p('We check every piece before it leaves us. If something is not right, it does not ship.'),
+          btn('Our story', '/pages/about', 'Outline'),
+        ]),
+        makeSection('testimonials', { heading: 'What customers say' }),
+        makeSection('faq', { heading: 'Before you buy' }, [
+          q('How long does delivery take?', 'Delivery times depend on where you are. Message us your country and we will tell you.'),
+          q('How do I pay?', 'Add what you want to your order and send it on WhatsApp. We reply with a secure payment link.'),
+          q('Can I ask questions first?', 'Of course. Tap the WhatsApp button and a person will help you choose.'),
+        ]),
+        makeSection('newsletter', { heading: 'Be first to hear about offers', text: 'Join the list for restocks and launch-day prices.' }),
+      ]
+    case 'atelier':
+      return [
+        makeSection('image_banner', { height: 'Large', align: 'Center', overlay: 25 }, [h('Crafted slowly. Made to last.', 'Large'), p('A small collection, made with care.'), btn('Discover the collection', '/collections/all', 'Outline')]),
+        makeSection('rich_text', { align: 'Center', pad_top: 72, pad_bottom: 72 }, [
+          h('Our philosophy', 'Small'),
+          p('We make fewer things, and we make them well. Every piece is chosen, checked and finished by hand before it reaches you.'),
+        ]),
+        makeSection('collage', { heading: 'The collection', layout: 'Left' }),
+        makeSection('image_with_text', { placement: 'Image first', align: 'Left', scheme: 4 }, [
+          h('Inside the atelier'),
+          p('Visit us by appointment, or book a video call and see every detail before you decide.'),
+          btn('Book a call', '/pages/contact', 'Outline'),
+        ]),
+        makeSection('featured_collection', { heading: 'Selected pieces', count: 6, columns: 3 }),
+        makeSection('testimonials', { heading: 'In their words' }),
+        makeSection('newsletter', { heading: 'Join the list', text: 'Private previews and new pieces, a few times a year.', scheme: 1 }),
+      ]
+    case 'launch':
+      return [
+        makeSection('image_banner', { height: 'Large', align: 'Left', overlay: 0, scheme: 2 }, [
+          h('Built for people who move fast', 'Large'),
+          p('Everything you need, nothing you do not. Start in minutes and get help from real people.'),
+          btn('Get started', '/collections/all'),
+          btn('Talk to us', '/pages/contact', 'Outline'),
+        ]),
+        makeSection('trust_badges', { columns: 3 }, [badge('Minutes', 'to get started'), badge('Real', 'people on WhatsApp'), badge('Secure', 'payments')]),
+        makeSection('multicolumn', { heading: 'Everything you need', columns: 3, align: 'Left' }, [
+          col('Simple', 'Pick what you need and order in a few taps.'),
+          col('Fast', 'We process orders quickly and keep you updated.'),
+          col('Supported', 'Questions answered by the team that makes it.'),
+        ]),
+        makeSection('image_with_text', { placement: 'Image second', align: 'Left', scheme: 4 }, [
+          h('How it works'),
+          p('- Choose your products\n- Send your order on WhatsApp\n- Pay with a secure link\n- Track it to your door'),
+        ]),
+        makeSection('video', { heading: 'See it in action', description: 'Add a YouTube or Vimeo link to show your product.' }),
+        makeSection('testimonials', { heading: 'Early customers' }),
+        makeSection('faq', { heading: 'Questions' }, [
+          q('Who is this for?', 'Anyone who wants a great product without the hassle. Tell us what you need and we will help.'),
+          q('How do I order?', 'Add products to your order, then send it on WhatsApp. We reply with the total and a payment link.'),
+        ]),
+        makeSection('contact_form', { heading: 'Talk to us', text: 'Tell us what you are working on and we will get back to you.' }),
+      ]
+    case 'saffron':
+      return [
+        makeSection('slideshow', { height: 'Large', align: 'Center' }, [
+          { type: 'slide', settings: { heading: 'Warm, honest, made with care', text: 'Products you will love, from people who care.', button_label: 'Shop now', button_link: '/collections/all' } },
+          { type: 'slide', settings: { heading: 'New this season', text: 'Fresh arrivals, in limited quantities.', button_label: 'See what is new', button_link: '/collections/all' } },
+        ]),
+        makeSection('featured_collection', { heading: 'Customer favourites', count: 8, columns: 4 }),
+        makeSection('image_with_text', { placement: 'Image first', align: 'Left', scheme: 4 }, [
+          h('Our story'),
+          p('We started small, with one idea: make good things and treat people well. That has not changed.'),
+          btn('Read our story', '/pages/about'),
+        ]),
+        makeSection('multicolumn', { heading: 'Why you will love it', columns: 3, image_ratio: 'Round' }, [
+          col('Thoughtfully made', 'Chosen and checked by our own team.'),
+          col('Kind to you', 'Simple care, lasting quality.'),
+          col('Here to help', 'Message us any time on WhatsApp.'),
+        ]),
+        makeSection('photo_gallery', { heading: 'From our community', columns: 4 }),
+        makeSection('testimonials', { heading: 'Kind words' }),
+        makeSection('newsletter', { heading: 'Stay in touch', text: 'Offers, new arrivals and care tips, once a month.' }),
+      ]
+    case 'prism':
+      return [
+        makeSection('image_banner', { height: 'Large', align: 'Center', overlay: 20 }, [h('New collection', 'Large'), p('Clean lines. Considered details.'), btn('Shop the collection', '/collections/all')]),
+        makeSection('collection_list', { heading: 'Shop by category', columns: 3, count: 6 }),
+        makeSection('featured_collection', { heading: 'New in', count: 8, columns: 4 }),
+        makeSection('image_with_text', { placement: 'Image first', align: 'Left' }, [h('Designed to last'), p('Pieces that work together and keep their shape season after season.'), btn('Shop all', '/collections/all', 'Outline')]),
+        makeSection('image_with_text', { placement: 'Image second', align: 'Left' }, [h('Made with care'), p('Every order is packed by hand and checked before it ships.'), btn('About us', '/pages/about', 'Outline')]),
+        makeSection('blog_posts', { heading: 'Journal', count: 3 }),
+        makeSection('newsletter', { heading: 'Subscribe', text: 'New arrivals and stories, straight to your inbox.', scheme: 1 }),
+      ]
+    default:
+      return null
+  }
+}
 
 export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): SiteDoc {
   const title = opts.title ?? ''
@@ -233,10 +456,10 @@ export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): Site
     v: 2,
     theme: defaultTheme(opts.theme ?? 'lustre'),
     store: { email: '', address: '', hours: '', instagram: '' },
-    header: [makeSection('announcement_bar'), makeSection('header', { logo_text: title })],
+    header: [makeSection('announcement_bar', {}, PRESET_ANNOUNCEMENT[opts.theme ?? 'lustre']), makeSection('header', { logo_text: title, ...(opts.theme === 'atelier' || opts.theme === 'prism' ? { logo_position: 'Center' } : {}) })],
     footer: [makeSection('footer', { copyright: title ? `© ${title}` : '' })],
     templates: {
-      home: [
+      home: presetHome(opts.theme ?? 'lustre') ?? [
         makeSection('image_banner'),
         makeSection('trust_badges'),
         makeSection('price_list'),

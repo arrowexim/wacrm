@@ -6,7 +6,7 @@
 // and the page all agree on what a valid config is.
 // ============================================================
 
-export const THEMES = ['lustre', 'maison', 'wholesale'] as const
+export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism'] as const
 export type ThemeId = (typeof THEMES)[number]
 
 export const ACCENTS = ['violet', 'rose', 'gold', 'teal', 'ink'] as const
@@ -31,12 +31,56 @@ export interface ThemeInfo {
   name: string
   industry: string
   description: string
+  /** What it's built for, shown in the theme library. */
+  features?: string[]
 }
 
 export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
   lustre: { id: 'lustre', name: 'Lustre', industry: 'Hair & beauty', description: 'Dark and glossy, photo-led, with a quote basket.' },
   maison: { id: 'maison', name: 'Maison', industry: 'Hair & beauty', description: 'Light and elegant, salon feel, serif headings.' },
   wholesale: { id: 'wholesale', name: 'Wholesale', industry: 'Hair & beauty (B2B)', description: 'Clean price tables, minimum order, trade terms.' },
+  velocity: {
+    id: 'velocity',
+    name: 'Velocity',
+    industry: 'Large catalogues',
+    description: 'Fast and dense: wide grid, category tiles, best sellers and new arrivals up front.',
+    features: ['Slideshow hero', 'Shop by category', 'Two product rows', 'Compact spacing, wide page'],
+  },
+  spark: {
+    id: 'spark',
+    name: 'Spark',
+    industry: 'One hero product',
+    description: 'Built to convert: bold banner, one featured product, reasons to buy, FAQ.',
+    features: ['Big product spotlight', 'Trust badges', 'Answers to objections', 'Bold buttons'],
+  },
+  atelier: {
+    id: 'atelier',
+    name: 'Atelier',
+    industry: 'Luxury & premium',
+    description: 'Editorial and calm: serif type, wide margins, story first, products second.',
+    features: ['Brand story', 'Photo collage', 'Narrow, spacious pages', 'Natural image shapes'],
+  },
+  launch: {
+    id: 'launch',
+    name: 'Launch',
+    industry: 'New brands & startups',
+    description: 'Bright and modern: gradient colours, big headings, how-it-works and a video.',
+    features: ['Gradient hero', 'Features grid', 'Video section', 'Contact form'],
+  },
+  saffron: {
+    id: 'saffron',
+    name: 'Saffron',
+    industry: 'Lifestyle & beauty',
+    description: 'Warm and friendly: saffron and cream, classic headings, community photos.',
+    features: ['Slideshow', 'Community photo wall', 'Portrait product cards', 'Newsletter'],
+  },
+  prism: {
+    id: 'prism',
+    name: 'Prism',
+    industry: 'Fashion & clean minimal',
+    description: 'Black and white, perfectly balanced: mirrored image rows and a journal.',
+    features: ['Collection tiles', 'Mirrored image-with-text', 'Blog on the home page', 'Square buttons'],
+  },
 }
 
 export interface FaqItem {

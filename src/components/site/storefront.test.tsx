@@ -136,3 +136,16 @@ describe('languages and currencies', () => {
     expect(en).not.toContain('<select')
   })
 })
+
+describe('theme presets', () => {
+  it('renders every preset home page with its demo text', async () => {
+    const { THEMES } = await import('@/lib/site/config')
+    for (const t of THEMES) {
+      const html = renderToStaticMarkup(<Storefront data={data(defaultDoc({ title: 'ARROW EXIM', theme: t }))} template="home" base="/c/tok" />)
+      expect(html.length, t).toBeGreaterThan(1000)
+    }
+    const spark = renderToStaticMarkup(<Storefront data={data(defaultDoc({ theme: 'spark' }))} template="home" base="/c/tok" />)
+    expect(spark).toContain('The one you will keep coming back to')
+    expect(spark).toContain('Swiss Lace Closure 4x4')
+  })
+})

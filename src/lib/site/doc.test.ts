@@ -136,3 +136,20 @@ describe('video links', () => {
     expect(cleanDoc(raw).templates.home[0].settings.product).toBe('')
   })
 })
+
+describe('theme presets', () => {
+  it('every preset builds a clean document with its own look and demo home page', async () => {
+    const { THEMES } = await import('./config')
+    for (const t of THEMES) {
+      const d = defaultDoc({ title: 'Test', theme: t })
+      expect(cleanDoc(JSON.parse(JSON.stringify(d)))).toEqual(d)
+      expect(d.theme.preset).toBe(t)
+      expect(d.theme.schemes).toHaveLength(5)
+      expect(d.templates.home.length).toBeGreaterThan(3)
+      expect(JSON.stringify(d)).not.toMatch(/lorem|ipsum/i)
+    }
+    expect(defaultDoc({ theme: 'atelier' }).theme.heading_font).toBe('Theme default')
+    expect(defaultDoc({ theme: 'atelier' }).theme.width).toBe('Narrow')
+    expect(defaultDoc({ theme: 'velocity' }).templates.home[0].type).toBe('slideshow')
+  })
+})

@@ -244,7 +244,7 @@ export function ThemesPage() {
 
       {/* starting points */}
       <section aria-label="Free themes" className="flex flex-col gap-3">
-        <h2 className="m-0 text-base font-semibold">Free themes</h2>
+        <h2 className="m-0 text-base font-semibold">Free themes <span className="text-sm font-normal text-muted-foreground">({THEMES.length})</span></h2>
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
           {THEMES.map((t) => (
             <li key={t} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
@@ -252,6 +252,12 @@ export function ThemesPage() {
               <div className="flex flex-1 flex-col gap-1 px-3 pb-3">
                 <span className="font-semibold">{THEME_INFO[t].name}</span>
                 <span className="text-xs text-muted-foreground">{THEME_INFO[t].industry} · {THEME_INFO[t].description}</span>
+                {THEME_INFO[t].features && (
+                  <ul className="m-0 mt-1 flex flex-wrap gap-1 p-0">
+                    {THEME_INFO[t].features!.map((f) => <li key={f} className="list-none rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{f}</li>)}
+                  </ul>
+                )}
+                {!["lustre", "maison", "wholesale"].includes(t) && <span className="text-[11px] text-muted-foreground">Comes with demo text and layout to edit.</span>}
                 <button type="button" disabled={full || busy === `create-${t}`} onClick={() => void act(`create-${t}`, { action: "create", preset: t }, `${THEME_INFO[t].name} added to your library`)} className="mt-2 inline-flex h-10 items-center justify-center rounded-xl border bg-background font-medium disabled:opacity-50">
                   Add to library
                 </button>
