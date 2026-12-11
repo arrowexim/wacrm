@@ -3,6 +3,8 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { newShareToken } from '@/lib/share'
 import { THEMES, type ThemeId } from '@/lib/site/config'
+import { loadStore } from '@/lib/site/data'
+import { fillDemoImages, storePhotos } from '@/lib/site/demo'
 import { cleanDoc, type SiteDoc } from '@/lib/site/doc'
 import { cleanLibrary, cleanName, freshDraft, MAX_DRAFTS, newDraft, publish, summary, type LibraryTheme } from '@/lib/site/library'
 
@@ -76,6 +78,13 @@ export async function POST(request: Request) {
       if (full()) return NextResponse.json({ error: `Your library holds ${MAX_DRAFTS} themes. Delete one first.` }, { status: 400 })
       const preset = (THEMES as readonly string[]).includes(b.preset as string) ? (b.preset as ThemeId) : 'lustre'
       const t = freshDraft(preset, r.title)
+      // Start with the store's own photos in the theme's photo spots.
+      try {
+        const store = await loadStore(supabaseAdmin(), { account_id: ctx.accountId, title: r.title, whatsapp: null })
+        t.doc = fillDemoImages(t.doc, storePhotos(store))
+      } catch {
+        /* photos are a nice-to-have */
+      }
       library = [t, ...library]
       result = { id: t.id }
       break

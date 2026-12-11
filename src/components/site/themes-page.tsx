@@ -257,10 +257,13 @@ export function ThemesPage() {
                     {THEME_INFO[t].features!.map((f) => <li key={f} className="list-none rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{f}</li>)}
                   </ul>
                 )}
-                {!["lustre", "maison", "wholesale"].includes(t) && <span className="text-[11px] text-muted-foreground">Comes with demo text and layout to edit.</span>}
-                <button type="button" disabled={full || busy === `create-${t}`} onClick={() => void act(`create-${t}`, { action: "create", preset: t }, `${THEME_INFO[t].name} added to your library`)} className="mt-2 inline-flex h-10 items-center justify-center rounded-xl border bg-background font-medium disabled:opacity-50">
-                  Add to library
-                </button>
+                <span className="text-[11px] text-muted-foreground">Comes with demo text, layout and your own photos to edit.</span>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <a href={`/theme-demo?t=${t}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border bg-background text-sm font-medium"><Eye className="size-4" /> Preview demo</a>
+                  <button type="button" disabled={full || busy === `create-${t}`} onClick={() => void act(`create-${t}`, { action: "create", preset: t }, `${THEME_INFO[t].name} added to your library`)} className="inline-flex h-10 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                    Add to library
+                  </button>
+                </div>
               </div>
             </li>
           ))}
