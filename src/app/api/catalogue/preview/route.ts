@@ -12,9 +12,11 @@ export async function GET() {
   try {
     const { accountId } = await getCurrentAccount()
     const db = supabaseAdmin()
-    let { data: link, error } = await db.from('catalogue_links').select('title, whatsapp, store_content').eq('account_id', accountId).maybeSingle()
-    if (error) ({ data: link } = await db.from('catalogue_links').select('title, whatsapp').eq('account_id', accountId).maybeSingle())
-    const data = await loadStore(db, { account_id: accountId, title: link?.title ?? null, whatsapp: link?.whatsapp ?? null, store_content: (link as { store_content?: unknown } | null)?.store_content }, { drafts: true })
+    const first = await db.from('catalogue_links').select('title, whatsapp, store_content').eq('account_id', accountId).maybeSingle()
+    const link: { title: string | null; whatsapp: string | null; store_content?: unknown } | null = first.error
+      ? (await db.from('catalogue_links').select('title, whatsapp').eq('account_id', accountId).maybeSingle()).data
+      : first.data
+    const data = await loadStore(db, { account_id: accountId, title: link?.title ?? null, whatsapp: link?.whatsapp ?? null, store_content: link?.store_content }, { drafts: true })
     return NextResponse.json({ data }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     return toErrorResponse(err)
