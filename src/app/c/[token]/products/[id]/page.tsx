@@ -1,0 +1,23 @@
+// Public product page.
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Storefront } from '@/components/site/storefront'
+import { storeFor, storeMeta } from '@/lib/site/public'
+
+export const dynamic = 'force-dynamic'
+type P = { params: Promise<{ token: string; id: string }> }
+
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const { token, id } = await params
+  const data = await storeFor(token)
+  const p = data?.products.find((x) => x.id === id)
+  return storeMeta(data, p?.name, p?.description)
+}
+
+export default async function StoreProduct({ params }: P) {
+  const { token, id } = await params
+  const data = await storeFor(token)
+  const product = data?.products.find((x) => x.id === id)
+  if (!data || !product) notFound()
+  return <Storefront data={data} template="product" base={`/c/${token}`} product={product} />
+}

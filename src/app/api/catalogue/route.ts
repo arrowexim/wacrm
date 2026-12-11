@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { cleanWhatsApp, newShareToken } from '@/lib/share'
-import { cleanSite } from '@/lib/site/config'
+import { cleanDoc } from '@/lib/site/doc'
 
 // The account's shareable catalogue link: off until an admin turns it on.
 export async function GET() {
@@ -13,11 +13,11 @@ export async function GET() {
     if (full.error && /site/.test(full.error.message)) {
       const { data, error } = await supabase.from('catalogue_links').select('token, enabled, title, note, whatsapp, updated_at').maybeSingle()
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-      return NextResponse.json({ link: data ? { ...data, site: cleanSite(null) } : null, siteReady: false })
+      return NextResponse.json({ link: data ? { ...data, site: cleanDoc(null, { title: data.title ?? undefined }) } : null, siteReady: false })
     }
     if (full.error) return NextResponse.json({ error: full.error.message }, { status: 500 })
     const data = full.data
-    return NextResponse.json({ link: data ? { ...data, site: cleanSite(data.site) } : null, siteReady: true })
+    return NextResponse.json({ link: data ? { ...data, site: cleanDoc(data.site, { title: data.title ?? undefined }) } : null, siteReady: true })
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -50,7 +50,10 @@ export async function PATCH(request: Request) {
   if (typeof b?.enabled === 'boolean') patch.enabled = b.enabled
   if (typeof b?.title === 'string') patch.title = b.title.trim().slice(0, 120) || null
   if (typeof b?.note === 'string') patch.note = b.note.trim().slice(0, 1000) || null
-  if (b?.site && typeof b.site === 'object') patch.site = cleanSite(b.site)
+  if (b?.site && typeof b.site === 'object') {
+    if (JSON.stringify(b.site).length > 500_000) return NextResponse.json({ error: 'The website is too large to save. Remove some sections.' }, { status: 413 })
+    patch.site = cleanDoc(b.site)
+  }
   if (typeof b?.whatsapp === 'string') {
     if (b.whatsapp.trim() && !cleanWhatsApp(b.whatsapp)) return NextResponse.json({ error: 'WhatsApp number: 6 to 15 digits with country code.' }, { status: 400 })
     patch.whatsapp = cleanWhatsApp(b.whatsapp)

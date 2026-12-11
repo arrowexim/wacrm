@@ -1,21 +1,35 @@
 // Everything the storefront shows, loaded for one account. Used by the
-// public page and by the editor's live preview, so both render the same.
+// public pages and by the editor's live preview, so both render the same.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mergeBotPhotos, PRICE_PHOTO_KEY, type BotPhotoRow } from '@/lib/share'
 import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
-import { cleanSite, type SiteConfig } from './config'
-import type { CatalogProduct, PriceRow } from '@/components/site/basket'
+import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 
+export interface PriceRow {
+  code: string
+  label: string
+  prices: Record<number, number>
+  photo?: string | null
+}
+export interface StoreProduct {
+  id: string
+  name: string
+  image: string | null
+  category: string | null
+  handle: string | null
+  description: string
+  options: { id: string; name: string; price: number }[]
+}
 export interface StoreData {
   title: string
-  note: string | null
   whatsapp: string | null
-  site: SiteConfig
+  doc: SiteDoc
   priceRows: PriceRow[]
   sampleKit: { label: string; price: number }
-  products: CatalogProduct[]
+  products: StoreProduct[]
+  collections: { handle: string; name: string }[]
   gallery: { key: string; image: string; caption: string; url: string }[]
 }
 
@@ -23,30 +37,29 @@ interface ProductRow {
   id: string
   name: string
   category: string | null
+  description: string | null
   image_url: string | null
-  page_url: string | null
-  product_variants: { id: string; name: string; price: number | null }[]
+  price: number | null
+  product_variants: { id: string; name: string; price: number | null; position: number | null }[]
 }
-
-/** Bundle rows are already in the price list; skip plain bundles in Products. */
-const isPlainBundle = (name: string) => /\bbundle\b/i.test(name) && !/(deal|\+|closure|frontal|double|drawn)/i.test(name)
 
 export async function loadStore(
   db: SupabaseClient,
-  link: { account_id: string; title: string | null; note: string | null; whatsapp: string | null; site?: unknown },
+  link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown },
 ): Promise<StoreData> {
   const [{ data: account }, { data: own }, { data: prods }] = await Promise.all([
     db.from('accounts').select('name').eq('id', link.account_id).maybeSingle(),
     db.from('bot_photos').select('key, image_url, caption, page_url').eq('account_id', link.account_id),
     db
       .from('products')
-      .select('id, name, category, image_url, page_url, product_variants(id, name, price)')
+      .select('id, name, category, description, image_url, price, product_variants(id, name, price, position)')
       .eq('account_id', link.account_id)
       .eq('active', true)
       .order('name')
-      .limit(400),
+      .limit(500),
   ])
   const photos = mergeBotPhotos(own as BotPhotoRow[] | null)
+  const title = link.title || account?.name || 'Store'
 
   const priceRows: PriceRow[] = Object.entries(PRICE_LIST).map(([code, p]) => ({
     code,
@@ -55,20 +68,27 @@ export async function loadStore(
     photo: photos[PRICE_PHOTO_KEY[code]]?.image ?? null,
   }))
 
-  const products: CatalogProduct[] = ((prods ?? []) as ProductRow[])
-    .filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? '') && !isPlainBundle(p.name))
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      image: p.image_url,
-      url: p.page_url,
-      options: (p.product_variants ?? [])
-        .filter((v) => typeof v.price === 'number' && v.price > 0)
-        .map((v) => ({ id: v.id, name: v.name || 'Standard', price: Number(v.price) }))
-        .sort((a, b) => a.price - b.price),
-    }))
+  const products: StoreProduct[] = ((prods ?? []) as ProductRow[])
+    .filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
+    .map((p) => {
+      const variants = [...(p.product_variants ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      let options = variants.filter((v) => typeof v.price === 'number' && v.price > 0).map((v) => ({ id: v.id, name: v.name || 'Standard', price: Number(v.price) }))
+      if (!options.length && typeof p.price === 'number' && p.price > 0 && variants[0]) options = [{ id: variants[0].id, name: 'Standard', price: Number(p.price) }]
+      return {
+        id: p.id,
+        name: p.name,
+        image: p.image_url,
+        category: p.category,
+        handle: p.category ? collectionHandle(p.category) : null,
+        description: (p.description ?? '').slice(0, 4000),
+        options,
+      }
+    })
     .filter((p) => p.options.length > 0)
-    .slice(0, 60)
+
+  const collections = Array.from(new Map(products.filter((p) => p.handle && p.category).map((p) => [p.handle!, p.category!])).entries())
+    .map(([handle, name]) => ({ handle, name }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   const shown = new Set(Object.values(PRICE_PHOTO_KEY))
   const gallery = Object.entries(photos)
@@ -76,13 +96,13 @@ export async function loadStore(
     .map(([key, ph]) => ({ key, image: ph.image, caption: ph.caption, url: ph.url }))
 
   return {
-    title: link.title || account?.name || 'Catalogue',
-    note: link.note,
+    title,
     whatsapp: link.whatsapp,
-    site: cleanSite(link.site),
+    doc: cleanDoc(link.site, { title }),
     priceRows,
     sampleKit: { label: SAMPLE_KIT.label, price: SAMPLE_KIT.price },
     products,
+    collections,
     gallery,
   }
 }

@@ -1,0 +1,349 @@
+// ============================================================
+// Website theme schema: every section and block the builder offers,
+// with the settings each one has. The editor builds its settings panel
+// from this, the cleaner validates saved JSON against it, and the
+// storefront renders by type. Pure data, safe on client and server.
+// ============================================================
+
+export type GroupId = 'header' | 'template' | 'footer'
+export const TEMPLATE_IDS = ['home', 'product', 'collection', 'about', 'contact'] as const
+export type TemplateId = (typeof TEMPLATE_IDS)[number]
+
+export const TEMPLATE_LABELS: Record<TemplateId, string> = {
+  home: 'Home page',
+  product: 'Products › Default product',
+  collection: 'Collections › Default collection',
+  about: 'Pages › About us',
+  contact: 'Pages › Contact',
+}
+
+export type Field =
+  | { type: 'text'; id: string; label: string; default?: string; max?: number; placeholder?: string }
+  | { type: 'textarea'; id: string; label: string; default?: string; max?: number }
+  | { type: 'richtext'; id: string; label: string; default?: string }
+  | { type: 'image'; id: string; label: string }
+  | { type: 'link'; id: string; label: string; default?: string }
+  | { type: 'select'; id: string; label: string; options: readonly string[]; default: string }
+  | { type: 'range'; id: string; label: string; min: number; max: number; step?: number; unit?: string; default: number }
+  | { type: 'toggle'; id: string; label: string; default: boolean }
+  | { type: 'scheme'; id: string; label: string; default: number }
+  | { type: 'collection'; id: string; label: string; default?: string }
+
+export interface BlockDef {
+  name: string
+  fields: Field[]
+  /** Most of this block per section. */
+  limit?: number
+}
+
+export interface SectionDef {
+  name: string
+  group: GroupId
+  /** Templates it can be added to; omitted = every template. */
+  templates?: TemplateId[]
+  /** One per group/template (header, footer, main product …). */
+  single?: boolean
+  /** Can't be removed (the page breaks without it). */
+  required?: boolean
+  fields: Field[]
+  blocks?: Record<string, BlockDef>
+  defaultBlocks?: { type: string; settings?: Record<string, unknown> }[]
+  /** Shown in the add-section library. */
+  description: string
+}
+
+const scheme = (d = 0): Field => ({ type: 'scheme', id: 'scheme', label: 'Color scheme', default: d })
+const padding = (top = 36, bottom = 36): Field[] => [
+  { type: 'range', id: 'pad_top', label: 'Top padding', min: 0, max: 120, step: 4, unit: 'px', default: top },
+  { type: 'range', id: 'pad_bottom', label: 'Bottom padding', min: 0, max: 120, step: 4, unit: 'px', default: bottom },
+]
+const align: Field = { type: 'select', id: 'align', label: 'Alignment', options: ['Left', 'Center', 'Right'], default: 'Center' }
+
+const HEADING: BlockDef = {
+  name: 'Heading',
+  fields: [
+    { type: 'text', id: 'text', label: 'Heading', default: 'Your heading', max: 160 },
+    { type: 'select', id: 'size', label: 'Size', options: ['Small', 'Medium', 'Large'], default: 'Medium' },
+  ],
+  limit: 2,
+}
+const TEXT: BlockDef = { name: 'Text', fields: [{ type: 'richtext', id: 'text', label: 'Text', default: 'Share a few words about this.' }], limit: 3 }
+const BUTTON: BlockDef = {
+  name: 'Button',
+  fields: [
+    { type: 'text', id: 'label', label: 'Label', default: 'Shop all', max: 40 },
+    { type: 'link', id: 'link', label: 'Link', default: '/collections/all' },
+    { type: 'select', id: 'style', label: 'Style', options: ['Solid', 'Outline'], default: 'Solid' },
+  ],
+  limit: 2,
+}
+const WHATSAPP_BUTTON: BlockDef = {
+  name: 'WhatsApp button',
+  fields: [{ type: 'text', id: 'label', label: 'Label', default: 'Chat on WhatsApp', max: 40 }],
+  limit: 1,
+}
+
+export const SECTIONS: Record<string, SectionDef> = {
+  announcement_bar: {
+    name: 'Announcement bar',
+    group: 'header',
+    single: true,
+    description: 'A thin bar of news at the very top',
+    fields: [scheme(3)],
+    blocks: {
+      announcement: {
+        name: 'Announcement',
+        fields: [
+          { type: 'text', id: 'text', label: 'Text', default: 'Free shipping on orders over $500', max: 160 },
+          { type: 'link', id: 'link', label: 'Link' },
+        ],
+        limit: 3,
+      },
+    },
+    defaultBlocks: [{ type: 'announcement' }],
+  },
+  header: {
+    name: 'Header',
+    group: 'header',
+    single: true,
+    required: true,
+    description: 'Logo and menu',
+    fields: [
+      { type: 'image', id: 'logo', label: 'Logo image' },
+      { type: 'text', id: 'logo_text', label: 'Logo text (when no image)', default: '', max: 60 },
+      { type: 'text', id: 'tagline', label: 'Line under the logo', default: '', max: 60 },
+      { type: 'select', id: 'logo_position', label: 'Logo position', options: ['Left', 'Center'], default: 'Left' },
+      { type: 'toggle', id: 'sticky', label: 'Stay at the top when scrolling', default: true },
+      scheme(0),
+    ],
+    blocks: {
+      link: {
+        name: 'Menu link',
+        fields: [
+          { type: 'text', id: 'label', label: 'Label', default: 'Shop all', max: 40 },
+          { type: 'link', id: 'link', label: 'Link', default: '/collections/all' },
+        ],
+        limit: 8,
+      },
+    },
+    defaultBlocks: [
+      { type: 'link', settings: { label: 'Home', link: '/' } },
+      { type: 'link', settings: { label: 'Shop all', link: '/collections/all' } },
+      { type: 'link', settings: { label: 'About us', link: '/pages/about' } },
+      { type: 'link', settings: { label: 'Contact', link: '/pages/contact' } },
+    ],
+  },
+  image_banner: {
+    name: 'Image banner',
+    group: 'template',
+    description: 'Big photo with a headline and buttons',
+    fields: [
+      { type: 'image', id: 'image', label: 'Image' },
+      { type: 'range', id: 'overlay', label: 'Overlay opacity', min: 0, max: 90, step: 5, unit: '%', default: 30 },
+      { type: 'select', id: 'height', label: 'Height', options: ['Small', 'Medium', 'Large'], default: 'Medium' },
+      { type: 'select', id: 'position', label: 'Content position', options: ['Top', 'Middle', 'Bottom'], default: 'Middle' },
+      align,
+      scheme(1),
+      ...padding(0, 0),
+    ],
+    blocks: { heading: HEADING, text: TEXT, button: BUTTON, whatsapp: WHATSAPP_BUTTON },
+    defaultBlocks: [
+      { type: 'heading', settings: { text: 'Raw Indian temple hair, factory direct', size: 'Large' } },
+      { type: 'text', settings: { text: 'Bundles, closures, frontals and wigs.' } },
+      { type: 'button', settings: { label: 'Shop all', link: '/collections/all' } },
+      { type: 'whatsapp' },
+    ],
+  },
+  trust_badges: {
+    name: 'Trust badges',
+    group: 'template',
+    description: 'Short facts in a row, like years and countries',
+    fields: [{ type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 6, default: 4 }, scheme(0), ...padding(24, 24)],
+    blocks: {
+      badge: {
+        name: 'Badge',
+        fields: [
+          { type: 'text', id: 'value', label: 'Big text', default: '100%', max: 20 },
+          { type: 'text', id: 'label', label: 'Small text', default: 'raw human hair', max: 60 },
+        ],
+        limit: 6,
+      },
+    },
+    defaultBlocks: [
+      { type: 'badge', settings: { value: '100%', label: 'raw human hair' } },
+      { type: 'badge', settings: { value: '10–30"', label: 'lengths' } },
+    ],
+  },
+  price_list: {
+    name: 'Price list & quote basket',
+    group: 'template',
+    single: true,
+    description: 'Bundle prices by length; buyers build an order and send it on WhatsApp',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Bundle prices', max: 120 },
+      { type: 'richtext', id: 'note', label: 'Note under the heading', default: 'US dollars per 100 g bundle. Shipping is added to your invoice.' },
+      { type: 'select', id: 'layout', label: 'Layout', options: ['Cards', 'Table'], default: 'Cards' },
+      { type: 'toggle', id: 'sample_kit', label: 'Show the sample kit', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  featured_collection: {
+    name: 'Featured collection',
+    group: 'template',
+    description: 'A grid of products from your Products',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Featured products', max: 120 },
+      { type: 'collection', id: 'collection', label: 'Collection', default: 'all' },
+      { type: 'range', id: 'count', label: 'Product count', min: 2, max: 16, default: 4 },
+      { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 5, default: 4 },
+      { type: 'toggle', id: 'view_all', label: '"View all" button', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  image_with_text: {
+    name: 'Image with text',
+    group: 'template',
+    description: 'A photo beside a heading, text and button',
+    fields: [
+      { type: 'image', id: 'image', label: 'Image' },
+      { type: 'select', id: 'placement', label: 'Image placement', options: ['Image first', 'Image second'], default: 'Image first' },
+      align,
+      scheme(0),
+      ...padding(),
+    ],
+    blocks: { heading: HEADING, text: TEXT, button: BUTTON },
+    defaultBlocks: [
+      { type: 'heading', settings: { text: 'Our factory', size: 'Medium' } },
+      { type: 'text', settings: { text: 'We collect, sort and ship our hair ourselves.' } },
+      { type: 'button', settings: { label: 'About us', link: '/pages/about' } },
+    ],
+  },
+  rich_text: {
+    name: 'Rich text',
+    group: 'template',
+    description: 'Heading, words and a button, no photo',
+    fields: [align, scheme(0), ...padding()],
+    blocks: { heading: HEADING, text: TEXT, button: BUTTON },
+    defaultBlocks: [{ type: 'heading', settings: { text: 'Talk about your brand', size: 'Medium' } }, { type: 'text' }],
+  },
+  testimonials: {
+    name: 'Testimonials',
+    group: 'template',
+    description: 'Reviews from your buyers',
+    fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'What buyers say', max: 120 }, scheme(0), ...padding()],
+    blocks: {
+      review: {
+        name: 'Review',
+        fields: [
+          { type: 'textarea', id: 'quote', label: 'Review', default: '', max: 600 },
+          { type: 'text', id: 'author', label: 'Name and country', default: '', max: 80 },
+          { type: 'range', id: 'stars', label: 'Stars', min: 1, max: 5, default: 5 },
+        ],
+        limit: 12,
+      },
+    },
+    defaultBlocks: [{ type: 'review' }, { type: 'review' }],
+  },
+  faq: {
+    name: 'FAQ',
+    group: 'template',
+    description: 'Questions that open to show the answer',
+    fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'Questions', max: 120 }, scheme(0), ...padding()],
+    blocks: {
+      question: {
+        name: 'Question',
+        fields: [
+          { type: 'text', id: 'q', label: 'Question', default: 'How long does shipping take?', max: 200 },
+          { type: 'richtext', id: 'a', label: 'Answer', default: '' },
+        ],
+        limit: 20,
+      },
+    },
+    defaultBlocks: [{ type: 'question' }],
+  },
+  photo_gallery: {
+    name: 'Photo gallery',
+    group: 'template',
+    description: 'Your product photos in a grid',
+    fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'Photos', max: 120 }, { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 6, default: 4 }, scheme(0), ...padding()],
+  },
+  main_product: {
+    name: 'Product information',
+    group: 'template',
+    templates: ['product'],
+    single: true,
+    required: true,
+    description: 'Photo, price, options and order buttons',
+    fields: [
+      { type: 'select', id: 'media', label: 'Photo position', options: ['Left', 'Right'], default: 'Left' },
+      { type: 'toggle', id: 'whatsapp', label: 'Order on WhatsApp button', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+    blocks: {
+      title: { name: 'Title', fields: [], limit: 1 },
+      price: { name: 'Price', fields: [], limit: 1 },
+      variant_picker: { name: 'Option picker', fields: [], limit: 1 },
+      buy_buttons: { name: 'Buy buttons', fields: [], limit: 1 },
+      description: { name: 'Description', fields: [], limit: 1 },
+      text: TEXT,
+    },
+    defaultBlocks: [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }, { type: 'description' }],
+  },
+  main_collection: {
+    name: 'Product grid',
+    group: 'template',
+    templates: ['collection'],
+    single: true,
+    required: true,
+    description: 'Every product in the collection, with category filters',
+    fields: [
+      { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 5, default: 4 },
+      { type: 'toggle', id: 'filters', label: 'Category buttons', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  footer: {
+    name: 'Footer',
+    group: 'footer',
+    single: true,
+    required: true,
+    description: 'Links, contact details and copyright',
+    fields: [{ type: 'text', id: 'copyright', label: 'Copyright line', default: '', max: 120 }, scheme(3)],
+    blocks: {
+      text: { name: 'Text', fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'About', max: 60 }, { type: 'richtext', id: 'text', label: 'Text', default: '' }], limit: 3 },
+      links: {
+        name: 'Links',
+        fields: [
+          { type: 'text', id: 'heading', label: 'Heading', default: 'Shop', max: 60 },
+          { type: 'textarea', id: 'items', label: 'One link per line: Label | /link', default: 'Shop all | /collections/all\nAbout us | /pages/about', max: 1000 },
+        ],
+        limit: 3,
+      },
+      contact: { name: 'Contact details', fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'Contact', max: 60 }], limit: 1 },
+    },
+    defaultBlocks: [{ type: 'links' }, { type: 'contact' }],
+  },
+}
+
+/** Sections a person may add to a group on a template. */
+export function addableSections(group: GroupId, template: TemplateId): string[] {
+  return Object.keys(SECTIONS).filter((k) => {
+    const d = SECTIONS[k]
+    if (d.group !== group) return false
+    if (d.templates && !d.templates.includes(template)) return false
+    return !(d.required && d.templates) // main_product etc. come with the template
+  })
+}
+
+export function fieldDefaults(fields: Field[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const f of fields) {
+    if ('default' in f && f.default !== undefined) out[f.id] = f.default
+    else if (f.type === 'image' || f.type === 'link' || f.type === 'text' || f.type === 'textarea' || f.type === 'richtext') out[f.id] = ''
+  }
+  return out
+}

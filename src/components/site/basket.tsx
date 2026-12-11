@@ -6,20 +6,9 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { basketMessage } from "@/lib/site/config";
+import type { PriceRow } from "@/lib/site/data";
 
-export interface PriceRow {
-  code: string;
-  label: string;
-  prices: Record<number, number>;
-  photo?: string | null;
-}
-export interface CatalogProduct {
-  id: string;
-  name: string;
-  image: string | null;
-  url: string | null;
-  options: { id: string; name: string; price: number }[];
-}
+export type { PriceRow }
 interface Line {
   key: string;
   label: string;
@@ -34,7 +23,7 @@ interface Basket {
 }
 
 const Ctx = createContext<Basket | null>(null);
-const useBasket = () => {
+export const useBasket = () => {
   const b = useContext(Ctx);
   if (!b) throw new Error("Basket missing");
   return b;
@@ -174,45 +163,6 @@ export function PriceList({ rows, dense }: { rows: PriceRow[]; dense: boolean })
             <button type="button" onClick={() => add({ key: `${r.code}:${len}`, label: r.label, length: len, unit: r.prices[len] })} className="min-h-[44px] rounded-xl text-sm font-semibold" style={{ background: "var(--accent)", color: "var(--accent-text)" }}>
               Add to order
             </button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-export function ProductGrid({ products }: { products: CatalogProduct[] }) {
-  const { add } = useBasket();
-  const [picked, setPicked] = useState<Record<string, string>>({});
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-      {products.map((p) => {
-        const opt = p.options.find((o) => o.id === picked[p.id]) ?? p.options[0];
-        const min = Math.min(...p.options.map((o) => o.price));
-        return (
-          <div key={p.id} className="flex flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
-            {p.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image} alt={p.name} className="aspect-square w-full object-cover" loading="lazy" />
-            ) : (
-              <div className="aspect-square w-full" style={{ background: "var(--gradient)" }} />
-            )}
-            <div className="flex flex-1 flex-col gap-2 p-3">
-              <span className="text-sm font-semibold leading-snug">{p.name}</span>
-              <span className="text-xs text-[var(--muted)]">from ${min}</span>
-              {p.options.length > 1 && (
-                <select aria-label={`${p.name} option`} value={opt.id} onChange={(e) => setPicked({ ...picked, [p.id]: e.target.value })} className="min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]">
-                  {p.options.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name} · ${o.price}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button type="button" onClick={() => add({ key: `cat:${opt.id}`, label: `${p.name} (${opt.name})`, unit: opt.price })} className="mt-auto min-h-[44px] rounded-xl border text-sm font-semibold" style={{ borderColor: "var(--text)" }}>
-                Add to order
-              </button>
-            </div>
           </div>
         );
       })}

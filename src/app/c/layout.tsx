@@ -2,6 +2,7 @@
 // key, so keep it out of Referer headers and search engines.
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { siteFontVars } from '@/lib/site/fonts'
 
 export const metadata: Metadata = {
   referrer: 'no-referrer',
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 }
 
 export default function ShareLayout({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen bg-background">{children}</div>
+  return <div className={`min-h-screen bg-background ${siteFontVars}`}>{children}</div>
 }

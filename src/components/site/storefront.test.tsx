@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Storefront } from './storefront'
+import { defaultDoc, makeSection } from '@/lib/site/doc'
+import type { StoreData } from '@/lib/site/data'
+import { TEMPLATE_IDS } from '@/lib/site/schema'
+
+const data = (doc = defaultDoc({ title: 'ARROW EXIM' })): StoreData => ({
+  title: 'ARROW EXIM',
+  whatsapp: '919884111108',
+  doc,
+  priceRows: [{ code: 'wavy', label: 'Wavy', prices: { 16: 65, 18: 85 }, photo: null }],
+  sampleKit: { label: 'Sample kit', price: 199 },
+  products: [{ id: 'p1', name: 'Swiss Lace Closure 4x4', image: null, category: 'Closures', handle: 'closures', description: 'Soft lace.', options: [{ id: 'v1', name: '16"', price: 82 }, { id: 'v2', name: '18"', price: 83 }] }],
+  collections: [{ handle: 'closures', name: 'Closures' }],
+  gallery: [],
+})
+
+describe('Storefront', () => {
+  it('renders every template', () => {
+    for (const t of TEMPLATE_IDS) {
+      const d = data()
+      const html = renderToStaticMarkup(<Storefront data={d} template={t} base="/c/tok" product={d.products[0]} />)
+      expect(html.length, t).toBeGreaterThan(200)
+    }
+  })
+  it('renders the home page with links under the store address and no empty reviews', () => {
+    const html = renderToStaticMarkup(<Storefront data={data()} template="home" base="/c/tok" />)
+    expect(html).toContain('href="/c/tok/collections/all"')
+    expect(html).toContain('Raw Indian temple hair, factory direct')
+    expect(html).toContain('https://wa.me/919884111108')
+    expect(html).not.toContain('Add a real buyer review')
+    expect(html).toContain('Bundle prices')
+  })
+  it('renders rich text safely', () => {
+    const doc = defaultDoc()
+    doc.templates.home = [makeSection('rich_text', {}, [{ type: 'text', settings: { text: '**Hi** <script>x</script> [a](javascript:alert(1))' } }])]
+    const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    expect(html).toContain('<strong>')
+    expect(html).not.toContain('<script>')
+    expect(html).not.toContain('javascript:')
+  })
+  it('marks the selected section in the editor', () => {
+    const d = data()
+    const id = d.doc.templates.home[0].id
+    const html = renderToStaticMarkup(<Storefront data={d} template="home" base="" editor={{ selected: id, onSelect: () => {} }} />)
+    expect(html).toContain('Select Image banner')
+    expect(html).toContain('Add a real buyer review')
+  })
+})
