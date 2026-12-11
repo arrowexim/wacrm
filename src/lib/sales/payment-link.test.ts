@@ -26,6 +26,12 @@ describe('payment link builders', () => {
     const shipping = cents(inv.amount.breakdown.shipping.amount.value)
     expect(items - discount + shipping).toBe(Math.round(q.total * 100))
   })
+
+  it('addresses the PayPal invoice to the buyer when we have their email', () => {
+    const q = quoteOrder(orders[0])
+    expect(buildPaypalInvoice(q, 'n', 'buyer@example.com')).toMatchObject({ primary_recipients: [{ billing_info: { email_address: 'buyer@example.com' } }] })
+    expect(buildPaypalInvoice(q, 'n')).not.toHaveProperty('primary_recipients')
+  })
 })
 
 describe('createPaymentLink', () => {

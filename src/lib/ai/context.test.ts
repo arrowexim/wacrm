@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { buildConversationContext } from './context'
+import { buildConversationContext, messageAsText } from './context'
 
 /** Minimal fake matching the query chain in buildConversationContext:
  *  from().select().eq().eq().order().limit() → { data, error }. */
@@ -49,5 +49,18 @@ describe('buildConversationContext', () => {
       'conv-1',
     )
     expect(out).toEqual([{ role: 'user', content: 'real' }])
+  })
+})
+
+
+describe('messageAsText', () => {
+  it('keeps a buyer photo with its caption', () => {
+    expect(messageAsText({ sender_type: 'customer', content_type: 'image', content_text: 'How much is this?' })).toBe('[Buyer sent a photo] How much is this?')
+  })
+  it('marks a photo with no caption', () => {
+    expect(messageAsText({ sender_type: 'customer', content_type: 'image', content_text: null })).toBe('[Buyer sent a photo with no text]')
+  })
+  it('shortens our own photo captions', () => {
+    expect(messageAsText({ sender_type: 'bot', content_type: 'image', content_text: 'Raw wavy\nhttps://x' })).toBe('[We sent a photo: Raw wavy]')
   })
 })

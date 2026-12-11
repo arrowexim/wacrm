@@ -68,6 +68,9 @@ export async function POST(request: Request, { params }: Params) {
     const update: Record<string, unknown> = { ai_autoreply_disabled: paused }
 
     if (paused) {
+      // A pause set by hand is a hard off: clearing the handoff note tells
+      // the bot this was not its own temporary handoff.
+      update.ai_handoff_summary = null
       if (assignToMe) update.assigned_agent_id = userId
     } else {
       // Resuming hands the thread *back to the bot*. Clear the pause and

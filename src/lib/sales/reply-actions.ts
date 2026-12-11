@@ -2,13 +2,13 @@
 // Action tags the sales bot may add to a reply.
 //
 //   [[PHOTO wavy]]                       send that product photo
-//   [[ORDER {"items":[...],"shipping":"express"}]]   create a payment link
+//   [[ORDER {"items":[...],"shipping":"express","email":"a@b.com"}]]   create a payment link (and email the invoice)
 //
 // Tags are stripped from the text the customer sees.
 // ============================================================
 
 import { PRODUCT_PHOTOS } from './product-photos'
-import type { OrderInput } from './pricing'
+import { cleanEmail, type OrderInput } from './pricing'
 
 export const MAX_PHOTOS_PER_REPLY = 2
 
@@ -41,7 +41,7 @@ export function parseReplyActions(raw: string): ReplyActions {
     try {
       const parsed = JSON.parse(om[1])
       if (parsed && Array.isArray(parsed.items)) {
-        order = { items: parsed.items, shipping: parsed.shipping }
+        order = { items: parsed.items, shipping: parsed.shipping, email: cleanEmail(parsed.email) }
       } else {
         orderInvalid = true
       }

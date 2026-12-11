@@ -98,12 +98,17 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count')
+      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
-    if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
+    // A person is actively handling this chat: stay out of their way.
+    if (await humanRepliedRecently(db, conversationId)) return
+    // Turned off by hand (no handoff note) → stay off. A pause the bot
+    // put on itself after a handoff is NOT permanent: if nobody from the
+    // team has replied, the bot keeps answering so the buyer is never
+    // left waiting on a price or a payment link.
+    if (conv.ai_autoreply_disabled && !conv.ai_handoff_summary) return
 
     // Country-code opt-out (AI_AUTOREPLY_SKIP_PREFIXES, e.g. "91"):
     // leave those contacts for a human.
@@ -183,11 +188,32 @@ export async function dispatchInboundToAiReply(
       orderFormUrl,
     })
 
-    const { text, handoff, usage } = await generateReply({
-      config,
-      systemPrompt,
-      messages,
-    })
+    let generated: Awaited<ReturnType<typeof generateReply>>
+    try {
+      generated = await generateWithRetry({ config, systemPrompt, messages })
+    } catch (err) {
+      // The model failed twice (timeout / provider error). Never leave
+      // the buyer with silence: send a holding line and alert the owner.
+      console.error('[ai auto-reply] generation failed twice:', err)
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: HANDOFF_HOLDING_REPLY,
+        aiGenerated: true,
+      }).catch((e) => console.warn('[ai auto-reply] holding reply failed:', e))
+      void alertOwner({
+        accountId,
+        kind: 'buyer',
+        title: 'Bot could not answer - reply needed',
+        message: `${await contactLabel(db, contactId)}\n${latestUserMessage(messages).slice(0, 400)}`,
+        priority: 'high',
+        click: inboxLink(conversationId),
+      })
+      return
+    }
+    const { text, handoff, usage } = generated
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -229,9 +255,11 @@ export async function dispatchInboundToAiReply(
         messages,
         replyCount: conv.ai_reply_count ?? 0,
       })
+      // Note for the team, but the bot is NOT switched off: until someone
+      // replies, it keeps answering the buyer's next messages.
       await db
         .from('conversations')
-        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
+        .update({ ai_handoff_summary: summary })
         .eq('id', conversationId)
       void alertOwner({
         accountId,
@@ -431,7 +459,8 @@ async function contactLabel(
   return data?.name ? `${data.name} (${phone})` : phone
 }
 
-/** Stop the bot on this chat so a human finishes it. */
+/** Leave the team a note on this chat. The bot keeps answering until a
+ *  person replies (see humanRepliedRecently). */
 async function pauseForHuman(
   db: ReturnType<typeof supabaseAdmin>,
   conversationId: string,
@@ -439,8 +468,44 @@ async function pauseForHuman(
 ): Promise<void> {
   await db
     .from('conversations')
-    .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
+    .update({ ai_handoff_summary: summary })
     .eq('id', conversationId)
+}
+
+/** Hours after a team member's own reply during which the bot stays quiet. */
+function humanQuietHours(): number {
+  const raw = Number(process.env.AI_HUMAN_QUIET_HOURS)
+  return Number.isFinite(raw) && raw >= 0 ? raw : 4
+}
+
+/** True when a person (not the bot) sent a message here recently. */
+export async function humanRepliedRecently(
+  db: ReturnType<typeof supabaseAdmin>,
+  conversationId: string,
+  now = Date.now(),
+): Promise<boolean> {
+  const hours = humanQuietHours()
+  if (hours === 0) return false
+  const since = new Date(now - hours * 3_600_000).toISOString()
+  const { data } = await db
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .eq('sender_type', 'agent')
+    .eq('ai_generated', false)
+    .gte('created_at', since)
+    .limit(1)
+  return Boolean(data && data.length > 0)
+}
+
+/** One retry on a failed or timed-out model call. */
+async function generateWithRetry(args: Parameters<typeof generateReply>[0]) {
+  try {
+    return await generateReply(args)
+  } catch (first) {
+    console.warn('[ai auto-reply] first generation failed, retrying:', first)
+    return await generateReply(args)
+  }
 }
 
 async function handleOrder(args: {
@@ -470,6 +535,10 @@ async function handleOrder(args: {
   }
 
   const breakdown = formatQuote(quote)
+  if (order?.email) {
+    // Keep the buyer's email on the contact (only fills an empty field).
+    await db.from('contacts').update({ email: order.email }).eq('id', contactId).is('email', null)
+  }
   if (quote.total > autoInvoiceMaxUsd()) {
     await send(fallbackText)
     await pauseForHuman(db, conversationId, `Large order $${quote.total.toFixed(2)} - send invoice manually.\n${breakdown}`)
@@ -517,8 +586,9 @@ async function handleOrder(args: {
     return
   }
 
+  const emailed = result.provider === 'paypal' && order?.email ? `\nThe invoice is also in your email (${order.email}).` : ''
   await send(
-    `Here's your secure payment link (${result.provider === 'paypal' ? 'PayPal - card or PayPal' : 'card'}):\n${result.url}\n\n${breakdown}\n\nWe ship within 48-72 working hours after payment.`,
+    `Here's your secure payment link (${result.provider === 'paypal' ? 'PayPal - card or PayPal' : 'card'}):\n${result.url}\n\n${breakdown}${emailed}\n\nWe ship within 48-72 working hours after payment.`,
   )
   await alertOwner({
     accountId,

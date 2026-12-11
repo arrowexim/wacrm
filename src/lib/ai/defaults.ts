@@ -27,7 +27,7 @@ export const HANDOFF_SENTINEL = '[[HANDOFF]]'
  *  bounds token spend on the caller's own key. */
 export const MAX_OUTPUT_TOKENS = 1024
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000
+const DEFAULT_REQUEST_TIMEOUT_MS = 60_000
 const DEFAULT_CONTEXT_MESSAGE_LIMIT = 20
 
 /** Per-call provider timeout. Override with `AI_REQUEST_TIMEOUT_MS`. */
@@ -72,6 +72,12 @@ export function buildSystemPrompt(args: {
   ]
 
   if (mode === 'auto_reply') {
+    parts.push(
+      'Closing the sale: when the buyer asks a price, give the exact number from the price list in the same message, never just a question. ' +
+        'When the buyer is ready to buy, in ONE message ask for anything still missing among: shipping (Standard or Express) and their email address for the invoice. ' +
+        'Once you have them, create the order tag (if the business instructions use one) and include the email as "email" in its JSON, e.g. [[ORDER {"items":[...],"shipping":"standard","email":"name@example.com"}]]. ' +
+        'If the buyer prefers not to share an email, still create the order without it. Never ask for card numbers or passwords.',
+    )
     parts.push(
       `You are replying automatically with no human in the loop. Always answer every part of the message you can from the information you have — never guess prices, policies or facts you were not given. If some of it needs a person (information you do not have, a custom or very large order, a complaint, or the customer asks for a human), answer what you can, say the team will follow up on the rest, and end your reply with ${HANDOFF_SENTINEL}. If you cannot help with any of it, reply with exactly ${HANDOFF_SENTINEL} and nothing else. Either way a human then takes over the chat.`,
     )

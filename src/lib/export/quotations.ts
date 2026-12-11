@@ -42,6 +42,7 @@ export async function createQuotation(args: CreateQuotationArgs): Promise<Create
   const { result, errors } = await createPaymentLink(quote, {
     title: `ARROW EXIM order - ${quote.pieces} pcs`,
     note: `Order for ${args.buyerLabel}.`,
+    email: args.order.email ?? null,
   })
   const { data, error } = await args.db
     .from('quotations')

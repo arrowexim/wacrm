@@ -161,7 +161,10 @@ export const whatsappTools: ToolDef[] = [
       if (status) patch.status = status;
       if (bool(a, 'mark_read')) patch.unread_count = 0;
       const ai = bool(a, 'ai_autoreply');
-      if (ai !== undefined) patch.ai_autoreply_disabled = !ai;
+      if (ai !== undefined) {
+        patch.ai_autoreply_disabled = !ai;
+        if (!ai) patch.ai_handoff_summary = null; // hard off, not a bot handoff
+      }
       if (!Object.keys(patch).length) throw new ToolError('Nothing to change');
       const { data, error } = await db.from('conversations').update({ ...patch, updated_at: new Date().toISOString() }).eq('account_id', accountId).eq('id', cid).select('id');
       check(error, 'update the conversation');

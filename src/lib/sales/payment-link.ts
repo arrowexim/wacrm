@@ -61,7 +61,7 @@ async function paypalToken(): Promise<string> {
   return token
 }
 
-export function buildPaypalInvoice(q: Quote, note: string) {
+export function buildPaypalInvoice(q: Quote, note: string, email?: string | null) {
   const items = q.lines.map((l) => ({
     name: l.description.slice(0, 200),
     quantity: String(l.qty),
@@ -81,6 +81,7 @@ export function buildPaypalInvoice(q: Quote, note: string) {
       terms_and_conditions: 'Ready stock ships within 48-72 working hours after payment. Transit times exclude customs clearance.',
     },
     invoicer: { business_name: 'ARROW EXIM', email_address: 'sales@arrowexim.com', website: 'https://arrowexim.com' },
+    ...(email ? { primary_recipients: [{ billing_info: { email_address: email } }] } : {}),
     items,
     amount: {
       breakdown: {
@@ -93,13 +94,13 @@ export function buildPaypalInvoice(q: Quote, note: string) {
   }
 }
 
-async function createPaypalLink(q: Quote, note: string): Promise<PaymentLinkResult> {
+async function createPaypalLink(q: Quote, note: string, email?: string | null): Promise<PaymentLinkResult> {
   const token = await paypalToken()
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' }
   const created = await fetchJson(`${paypalBase()}/v2/invoicing/invoices`, {
     method: 'POST',
     headers,
-    body: JSON.stringify(buildPaypalInvoice(q, note)),
+    body: JSON.stringify(buildPaypalInvoice(q, note, email)),
   })
   const inv = created.data as { id?: string; href?: string } | null
   const id = inv?.id ?? inv?.href?.split('/').pop()
@@ -108,7 +109,7 @@ async function createPaypalLink(q: Quote, note: string): Promise<PaymentLinkResu
   const sent = await fetchJson(`${paypalBase()}/v2/invoicing/invoices/${id}/send`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ send_to_invoicer: true, send_to_recipient: false }),
+    body: JSON.stringify({ send_to_invoicer: true, send_to_recipient: Boolean(email) }),
   })
   const link = (sent.data as { href?: string; rel?: string; links?: { href: string; rel: string }[] } | null)
   const url =
@@ -174,12 +175,12 @@ async function createWixLink(q: Quote, title: string): Promise<PaymentLinkResult
  */
 export async function createPaymentLink(
   q: Quote,
-  opts: { title: string; note: string },
+  opts: { title: string; note: string; email?: string | null },
 ): Promise<{ result: PaymentLinkResult | null; errors: string[] }> {
   const errors: string[] = []
   if (paypalConfigured()) {
     try {
-      return { result: await createPaypalLink(q, opts.note), errors }
+      return { result: await createPaypalLink(q, opts.note, opts.email), errors }
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }

@@ -14,7 +14,7 @@ describe('parseReplyActions', () => {
 
   it('extracts an order', () => {
     const r = parseReplyActions('Great, sending your link now.\n[[ORDER {"items":[{"product":"wavy_1b","length":18,"qty":3}],"shipping":"express"}]]')
-    expect(r.order).toEqual({ items: [{ product: 'wavy_1b', length: 18, qty: 3 }], shipping: 'express' })
+    expect(r.order).toEqual({ items: [{ product: 'wavy_1b', length: 18, qty: 3 }], shipping: 'express', email: null })
     expect(r.text).toBe('Great, sending your link now.')
   })
 
@@ -27,5 +27,12 @@ describe('parseReplyActions', () => {
 
   it('removes any stray tag', () => {
     expect(parseReplyActions('Hello [[SOMETHING]]').text).toBe('Hello')
+  })
+
+  it('keeps a valid buyer email from the order and drops a bad one', () => {
+    const ok = parseReplyActions('[[ORDER {"items":[{"product":"wavy_1b","length":22,"qty":4}],"shipping":"standard","email":" Sari@Example.com "}]]')
+    expect(ok.order?.email).toBe('sari@example.com')
+    const bad = parseReplyActions('[[ORDER {"items":[{"product":"wavy_1b","length":22,"qty":4}],"shipping":"standard","email":"not an email"}]]')
+    expect(bad.order?.email).toBeNull()
   })
 })

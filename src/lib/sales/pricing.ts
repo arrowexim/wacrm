@@ -41,6 +41,17 @@ export interface OrderItemInput {
 export interface OrderInput {
   items: OrderItemInput[]
   shipping: ShippingMethod
+  /** Buyer's email: PayPal also emails them the invoice. */
+  email?: string | null
+}
+
+const EMAIL_RE = /^[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[a-z]{2,}$/i
+
+/** A usable email, or null. */
+export function cleanEmail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const e = raw.trim().toLowerCase()
+  return e.length <= 254 && EMAIL_RE.test(e) ? e : null
 }
 
 export interface QuoteLine {

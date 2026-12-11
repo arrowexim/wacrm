@@ -948,7 +948,10 @@ async function processMessage(
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  // Photos, videos, voice notes and files count too, with or without a
+  // caption: a buyer's "how much is this?" is often a photo.
+  const isBuyerMedia = ['image', 'video', 'audio', 'document'].includes(message.type)
+  if (!contentConsumed && !interactiveReplyId && (inboundText.trim() || isBuyerMedia)) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,

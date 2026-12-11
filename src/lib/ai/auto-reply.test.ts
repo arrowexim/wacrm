@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
     updates: [] as { payload: Record<string, unknown>; isNull: string[] }[],
     rpcCalls: [] as { name: string; args: unknown }[],
     latestInbound: [] as { message_id: string }[],
+    humanRecent: [] as { id: string }[],
   },
 }))
 
@@ -47,12 +48,21 @@ vi.mock('./admin-client', () => ({
         return chain
       }
       if (table === 'messages') {
+        // .gte() marks the "did a person reply recently?" query.
+        let recentQuery = false
         const chain = {
           select: () => chain,
           eq: () => chain,
+          gte: () => {
+            recentQuery = true
+            return chain
+          },
           order: () => chain,
           limit: () =>
-            Promise.resolve({ data: h.state.latestInbound, error: null }),
+            Promise.resolve({
+              data: recentQuery ? h.state.humanRecent : h.state.latestInbound,
+              error: null,
+            }),
         }
         return chain
       }
@@ -124,6 +134,7 @@ beforeEach(() => {
   h.state.updates = []
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
+  h.state.humanRecent = []
   h.loadAiConfig.mockResolvedValue(aiConfig())
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
@@ -208,15 +219,31 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
-  it('skips when a human agent is assigned', async () => {
-    h.state.conv = {
-      assigned_agent_id: 'agent-9',
-      ai_autoreply_disabled: false,
-      ai_reply_count: 0,
-    }
+  it('skips when a team member replied recently', async () => {
+    h.state.humanRecent = [{ id: 'msg-human' }]
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).not.toHaveBeenCalled()
     expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+  })
+
+  it('still answers when assigned to someone who has not replied', async () => {
+    h.state.conv = { assigned_agent_id: 'agent-9', ai_autoreply_disabled: false, ai_reply_count: 0 }
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps answering after its own handoff while nobody has replied', async () => {
+    h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: true, ai_reply_count: 1, ai_handoff_summary: 'AI agent handed off' }
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a holding reply when the model fails twice', async () => {
+    h.generateReply.mockRejectedValue(new Error('timeout'))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).toHaveBeenCalledTimes(2)
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText.mock.calls[0][0].text).toMatch(/our team will get back to you/)
   })
 
   it('skips when auto-reply was disabled on this conversation', async () => {
@@ -313,13 +340,13 @@ describe('dispatchInboundToAiReply — typing indicator (#527)', () => {
 })
 
 describe('dispatchInboundToAiReply — handoff', () => {
-  it('disables auto-reply, writes a summary, and sends a holding reply on handoff', async () => {
+  it('writes a summary and sends a holding reply on handoff, without switching itself off', async () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).toHaveBeenCalledTimes(1)
     expect(h.engineSendText.mock.calls[0][0].text).toMatch(/our team will get back to you/)
     expect(h.state.rpcCalls).toHaveLength(0)
-    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
+    expect(h.state.updatePayload).not.toHaveProperty('ai_autoreply_disabled')
     expect(h.state.updatePayload?.ai_handoff_summary).toContain(
       'AI agent handed off',
     )
@@ -332,7 +359,6 @@ describe('dispatchInboundToAiReply — handoff', () => {
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.updatePayload).toMatchObject({
-      ai_autoreply_disabled: true,
       assigned_agent_id: 'agent-7',
     })
   })
@@ -341,7 +367,7 @@ describe('dispatchInboundToAiReply — handoff', () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
     h.generateReply.mockResolvedValue({ text: '', handoff: true })
     await dispatchInboundToAiReply(ARGS)
-    const pause = h.state.updates.find((u) => 'ai_autoreply_disabled' in u.payload)
+    const pause = h.state.updates.find((u) => 'ai_handoff_summary' in u.payload)
     const assign = h.state.updates.find((u) => 'assigned_agent_id' in u.payload)
     expect(pause?.payload).not.toHaveProperty('assigned_agent_id')
     expect(pause?.isNull).toEqual([])
