@@ -6,8 +6,8 @@
 // Layout follows the width of the store frame (container queries), so
 // the editor's phone view looks like a real phone.
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { cleanCss, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { SECTIONS, type TemplateId } from "@/lib/site/schema";
 import type { StoreData, StoreProduct } from "@/lib/site/data";
@@ -382,6 +382,100 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       );
     case "main_product":
       return <MainProduct sec={sec} ctx={ctx} />;
+    case "featured_product": {
+      const p = ctx.data.products.find((x) => x.id === st.product) ?? ctx.data.products[0];
+      return <MainProduct key={p?.id ?? "none"} sec={sec} ctx={ctx} product={p} />;
+    }
+    case "slideshow":
+      return <Slideshow sec={sec} ctx={ctx} first={isFirst} />;
+    case "multicolumn": {
+      const cols = sec.blocks.filter((b) => b.on);
+      const a = ALIGN[s(st.align)] ?? ALIGN.Center;
+      const ratio = st.image_ratio === "Square" ? "aspect-square" : st.image_ratio === "Round" ? "aspect-square rounded-full" : "aspect-[16/10]";
+      return (
+        <Wrap>
+          <div className="flex flex-col gap-8">
+            {s(st.heading) && <div className={a.text}><Heading text={s(st.heading)} size="Medium" /></div>}
+            <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": n(st.columns, 3) } as CSSProperties}>
+              {cols.map((b) => (
+                <div key={b.id} className={`flex flex-col gap-3 ${a.items} ${a.text}`}>
+                  {s(b.settings.image) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s(b.settings.image)} alt="" loading="lazy" className={`w-full object-cover ${ratio} ${st.image_ratio === "Round" ? "max-w-40" : ""}`} />
+                  )}
+                  {s(b.settings.title) && <h3 className="m-0 text-lg font-semibold" style={{ fontFamily: "var(--heading-font)" }}>{s(b.settings.title)}</h3>}
+                  <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-85" />
+                  {s(b.settings.link_label) && <a href={href(ctx, s(b.settings.link))} className="text-sm font-semibold underline underline-offset-4" style={{ color: "inherit" }}>{s(b.settings.link_label)}</a>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Wrap>
+      );
+    }
+    case "collage": {
+      const tiles = sec.blocks.filter((b) => b.on).slice(0, 3);
+      if (!tiles.length) return null;
+      const right = st.layout === "Right";
+      return (
+        <Wrap>
+          <div className="flex flex-col gap-6">
+            {s(st.heading) && <Heading text={s(st.heading)} size="Medium" />}
+            <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @2xl:grid-rows-2">
+              {tiles.map((b, i) => (
+                <div key={b.id} className={`min-h-56 ${i === 0 ? `@2xl:row-span-2 @2xl:min-h-[460px] ${right ? "@2xl:order-2" : ""}` : ""}`}>
+                  <CollageTile b={b} ctx={ctx} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </Wrap>
+      );
+    }
+    case "video":
+      return (
+        <Wrap>
+          <div className={`mx-auto flex flex-col gap-6 ${st.full_width ? "" : "max-w-4xl"}`}>
+            {s(st.heading) && <Heading text={s(st.heading)} size="Medium" />}
+            <VideoPlayer url={s(st.url)} cover={s(st.cover)} label={s(st.description) || s(st.heading) || "Video"} editor={!!ctx.editor} />
+          </div>
+        </Wrap>
+      );
+    case "collection_list": {
+      const chosen = sec.blocks.filter((b) => b.on);
+      const items = (chosen.length
+        ? chosen.map((b) => ({ handle: s(b.settings.collection) || "all", image: s(b.settings.image) }))
+        : ctx.data.collections.slice(0, n(st.count, 8)).map((c) => ({ handle: c.handle, image: "" }))
+      ).map((c) => {
+        const name = c.handle === "all" ? "All products" : (ctx.data.collections.find((x) => x.handle === c.handle)?.name ?? "");
+        const first = ctx.data.products.find((p) => (c.handle === "all" || p.handle === c.handle) && p.image);
+        return { ...c, name, image: c.image || first?.image || "" };
+      }).filter((c) => c.name);
+      if (!items.length) return null;
+      return (
+        <Wrap>
+          <div className="flex flex-col gap-6">
+            <Heading text={s(st.heading)} size="Medium" />
+            <Grid cols={n(st.columns, 4)} className="gap-4">
+              {items.map((c, i) => (
+                <a key={`${c.handle}-${i}`} href={href(ctx, `/collections/${c.handle}`)} className="group flex flex-col gap-2 no-underline" style={{ color: "var(--text)" }}>
+                  <div className="aspect-square w-full overflow-hidden" style={{ background: "var(--surface)" }}>
+                    {c.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                    )}
+                  </div>
+                  <span className="text-sm font-medium">{c.name} →</span>
+                </a>
+              ))}
+            </Grid>
+          </div>
+        </Wrap>
+      );
+    }
+    case "contact_form":
+    case "newsletter":
+      return <StoreForm sec={sec} ctx={ctx} />;
     case "footer": {
       const store = ctx.doc.store;
       const wa = waLink(ctx, "Hi!");
@@ -429,8 +523,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
   }
 }
 
-function MainProduct({ sec, ctx }: { sec: Section; ctx: Ctx }) {
-  const p = ctx.product;
+function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
+  const p = product ?? ctx.product;
   const { add } = useBasket();
   const [opt, setOpt] = useState(0);
   const [qty, setQty] = useState(1);
@@ -452,7 +546,9 @@ function MainProduct({ sec, ctx }: { sec: Section; ctx: Ctx }) {
           {sec.blocks.filter((b) => b.on).map((b) => {
             switch (b.type) {
               case "title":
-                return <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
+                return product ? (
+                  <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${p.id}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
+                ) : <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
               case "price":
                 return <p key={b.id} className="m-0 text-xl">${o.price.toFixed(2)}</p>;
               case "variant_picker":
@@ -496,6 +592,165 @@ function MainProduct({ sec, ctx }: { sec: Section; ctx: Ctx }) {
             }
           })}
         </div>
+      </div>
+    </Wrap>
+  );
+}
+
+// ---------- new sections ----------
+function Slideshow({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boolean }) {
+  const slides = sec.blocks.filter((b) => b.on);
+  const st = sec.settings;
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const auto = st.autoplay !== false && !ctx.editor && slides.length > 1;
+  const speed = n(st.speed, 5);
+  useEffect(() => {
+    if (!auto || paused) return;
+    const t = setInterval(() => setI((x) => (x + 1) % slides.length), speed * 1000);
+    return () => clearInterval(t);
+  }, [auto, paused, speed, slides.length]);
+  if (!slides.length) return null;
+  const cur = slides[i % slides.length];
+  const ov = n(st.overlay, 30) / 100;
+  const shade = `linear-gradient(rgba(0,0,0,${ov}),rgba(0,0,0,${ov}))`;
+  const img = s(cur.settings.image);
+  const h = st.height === "Small" ? "min-h-[280px] @3xl:min-h-[360px]" : st.height === "Large" ? "min-h-[460px] @3xl:min-h-[680px]" : "min-h-[360px] @3xl:min-h-[520px]";
+  const a = ALIGN[s(st.align)] ?? ALIGN.Center;
+  const go = (d: number) => setI((x) => (x + d + slides.length) % slides.length);
+  return (
+    <div aria-roledescription="carousel" aria-label="Slideshow" className={`relative flex flex-col justify-center ${h}`} style={{ background: img ? `${shade}, ${cssUrl(img)} center/cover` : `${shade}, var(--gradient)`, color: "#fff" }}>
+      <Wrap>
+        <div key={cur.id} aria-roledescription="slide" aria-label={`${(i % slides.length) + 1} of ${slides.length}`} className={`flex flex-col gap-5 py-14 ${a.items} ${a.text}`}>
+          <Heading text={s(cur.settings.heading)} size="Large" tag={first ? "h1" : "h2"} />
+          <Rich text={s(cur.settings.text)} ctx={ctx} className="max-w-2xl opacity-90" />
+          <Btn label={s(cur.settings.button_label)} link={s(cur.settings.button_link)} ctx={ctx} />
+        </div>
+      </Wrap>
+      {slides.length > 1 && (
+        <div className="absolute inset-x-0 bottom-3 z-[1] flex items-center justify-center gap-2">
+          <button type="button" aria-label="Previous slide" onClick={() => go(-1)} className="flex size-9 items-center justify-center rounded-full border-0 bg-black/35 text-white">‹</button>
+          {slides.map((b, j) => (
+            <button key={b.id} type="button" aria-label={`Go to slide ${j + 1}`} aria-current={j === i % slides.length} onClick={() => setI(j)} className="size-6 rounded-full border-0 bg-transparent p-2">
+              <span className={`block size-2 rounded-full ${j === i % slides.length ? "bg-white" : "bg-white/50"}`} />
+            </button>
+          ))}
+          <button type="button" aria-label="Next slide" onClick={() => go(1)} className="flex size-9 items-center justify-center rounded-full border-0 bg-black/35 text-white">›</button>
+          {auto && (
+            <button type="button" onClick={() => setPaused(!paused)} className="ml-2 min-h-9 rounded-full border-0 bg-black/35 px-3 text-xs text-white">{paused ? "Play" : "Pause"}</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CollageTile({ b, ctx }: { b: Block; ctx: Ctx }) {
+  const tile = "relative flex h-full min-h-56 flex-col justify-end overflow-hidden p-4 no-underline";
+  if (b.type === "product") {
+    const p = ctx.data.products.find((x) => x.id === b.settings.product) ?? ctx.data.products[0];
+    if (!p) return null;
+    return (
+      <a href={href(ctx, `/products/${p.id}`)} className={tile} style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--surface)", color: "#fff" }}>
+        <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · ${Math.min(...p.options.map((o) => o.price)).toFixed(2)}</span>
+      </a>
+    );
+  }
+  if (b.type === "collection") {
+    const h = s(b.settings.collection) || "all";
+    const name = h === "all" ? "All products" : (ctx.data.collections.find((c) => c.handle === h)?.name ?? "Collection");
+    const img = s(b.settings.image) || ctx.data.products.find((p) => (h === "all" || p.handle === h) && p.image)?.image || "";
+    return (
+      <a href={href(ctx, `/collections/${h}`)} className={tile} style={{ background: img ? `linear-gradient(transparent 50%, rgba(0,0,0,.55)), ${cssUrl(img)} center/cover` : "var(--gradient)", color: "#fff" }}>
+        <span className="text-xl" style={HEAD_STYLE}>{name} →</span>
+      </a>
+    );
+  }
+  const img = s(b.settings.image);
+  const inner = (
+    <>
+      {s(b.settings.caption) && <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm text-white">{s(b.settings.caption)}</span>}
+    </>
+  );
+  const style = { background: img ? `${cssUrl(img)} center/cover` : "var(--surface)" };
+  return s(b.settings.link) ? <a href={href(ctx, s(b.settings.link))} className={tile} style={style}>{inner}</a> : <div className={tile} style={style} role={img ? "img" : undefined} aria-label={img ? s(b.settings.caption) || "Photo" : undefined}>{inner}</div>;
+}
+
+function VideoPlayer({ url, cover, label, editor }: { url: string; cover: string; label: string; editor: boolean }) {
+  const [play, setPlay] = useState(false);
+  const v = parseVideo(url);
+  if (!v) return editor ? <div className="flex aspect-video items-center justify-center text-sm opacity-60" style={{ border: "1px dashed var(--border)" }}>Paste a YouTube, Vimeo or .mp4 link in this section</div> : null;
+  if (v.kind === "file") return <video src={v.url} poster={cover || undefined} controls preload="metadata" className="aspect-video w-full bg-black" aria-label={label} />;
+  if (cover && !play)
+    return (
+      <button type="button" onClick={() => setPlay(true)} aria-label={`Play video: ${label}`} className="relative flex aspect-video w-full items-center justify-center border-0 p-0" style={{ background: `${cssUrl(cover)} center/cover` }}>
+        <span className="flex size-16 items-center justify-center rounded-full bg-black/60 text-2xl text-white">▶</span>
+      </button>
+    );
+  const src = v.kind === "youtube" ? `https://www.youtube-nocookie.com/embed/${v.id}${play ? "?autoplay=1" : ""}` : `https://player.vimeo.com/video/${v.id}${play ? "?autoplay=1" : ""}`;
+  return <iframe src={src} title={label} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="aspect-video w-full border-0" />;
+}
+
+function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const news = sec.type === "newsletter";
+  const [f, setF] = useState({ name: "", email: "", phone: "", company: "", country: "", message: "", website: "" });
+  const [state, setState] = useState<"idle" | "sending" | "done">("idle");
+  const [err, setErr] = useState("");
+  const token = ctx.base.startsWith("/c/") ? ctx.base.slice(3) : "";
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ctx.editor) return setErr("Forms send on your live store, not in the editor.");
+    setState("sending");
+    setErr("");
+    try {
+      const res = await fetch(`/api/public/store/${token}/form`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, kind: news ? "newsletter" : "contact", page: typeof window !== "undefined" ? window.location.pathname : "" }) });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b?.error ?? "Something went wrong. Please try again.");
+      setState("done");
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x));
+      setState("idle");
+    }
+  };
+  const field = "min-h-12 w-full border px-3 text-base outline-none focus:ring-2";
+  const fieldStyle = { background: "var(--bg)", color: "var(--text)", borderColor: "var(--border)", borderRadius: "calc(var(--btn-radius) / 4)" };
+  const a = ALIGN[s(st.align)] ?? (news ? ALIGN.Center : ALIGN.Left);
+  return (
+    <Wrap>
+      <div id={news ? "newsletter" : "contact"} className={`mx-auto flex max-w-2xl flex-col gap-4 ${news ? `${a.items} ${a.text}` : ""}`}>
+        <Heading text={s(st.heading)} size="Medium" />
+        <Rich text={s(st.text)} ctx={ctx} className="opacity-85" />
+        {state === "done" ? (
+          <p role="status" className="m-0 p-4 text-base" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>{s(st.thanks) || "Thank you!"}</p>
+        ) : (
+          <form onSubmit={submit} className={`flex w-full flex-col gap-3 ${news ? "@xl:flex-row" : ""}`} noValidate>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+            {!news && (
+              <label className="flex flex-col gap-1 text-sm">Name<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" className={field} style={fieldStyle} /></label>
+            )}
+            <label className={`flex flex-col gap-1 text-sm ${news ? "flex-1 text-left" : ""}`}>
+              Email
+              <input type="email" required={news} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" className={field} style={fieldStyle} />
+            </label>
+            {!news && st.ask_phone !== false && (
+              <label className="flex flex-col gap-1 text-sm">WhatsApp number (with country code)<input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" className={field} style={fieldStyle} /></label>
+            )}
+            {!news && st.ask_company === true && (
+              <label className="flex flex-col gap-1 text-sm">Company<input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} autoComplete="organization" className={field} style={fieldStyle} /></label>
+            )}
+            {!news && st.ask_country !== false && (
+              <label className="flex flex-col gap-1 text-sm">Country<input value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} autoComplete="country-name" className={field} style={fieldStyle} /></label>
+            )}
+            {!news && (
+              <label className="flex flex-col gap-1 text-sm">Message<textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className={`${field} py-2`} style={fieldStyle} /></label>
+            )}
+            <button type="submit" disabled={state === "sending"} className={`min-h-12 border-0 px-6 text-sm font-semibold disabled:opacity-60 ${news ? "self-stretch @xl:self-end" : "self-start"}`} style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+              {state === "sending" ? "Sending…" : s(st.button) || "Send"}
+            </button>
+          </form>
+        )}
+        {err && <p role="alert" className="m-0 text-sm" style={{ color: "#e5484d" }}>{err}</p>}
       </div>
     </Wrap>
   );

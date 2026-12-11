@@ -66,3 +66,19 @@ describe('draft preview', () => {
     expect(html).not.toContain('<script>')
   })
 })
+
+describe('phase 3 sections', () => {
+  it('renders every new section type', () => {
+    const doc = defaultDoc()
+    doc.templates.home = ['slideshow', 'multicolumn', 'collage', 'video', 'collection_list', 'featured_product', 'contact_form', 'newsletter'].map((t) => makeSection(t))
+    doc.templates.home[3].settings.url = 'https://youtu.be/dQw4w9WgXcQ'
+    const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    expect(html).toContain('aria-roledescription="carousel"')
+    expect(html).toContain('Factory direct')
+    expect(html).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    expect(html).toContain('href="/c/tok/collections/closures"')
+    expect(html).toContain('Swiss Lace Closure 4x4')
+    expect(html).toContain('Send us a message')
+    expect(html).toContain('Subscribe')
+  })
+})

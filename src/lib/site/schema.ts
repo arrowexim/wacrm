@@ -28,6 +28,8 @@ export type Field =
   | { type: 'toggle'; id: string; label: string; default: boolean }
   | { type: 'scheme'; id: string; label: string; default: number }
   | { type: 'collection'; id: string; label: string; default?: string }
+  | { type: 'product'; id: string; label: string }
+  | { type: 'video'; id: string; label: string }
 
 export interface BlockDef {
   name: string
@@ -303,6 +305,160 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 5, default: 4 },
       { type: 'toggle', id: 'filters', label: 'Category buttons', default: true },
       scheme(0),
+      ...padding(),
+    ],
+  },
+  slideshow: {
+    name: 'Slideshow',
+    group: 'template',
+    description: 'Several banners that slide one after another',
+    fields: [
+      { type: 'toggle', id: 'autoplay', label: 'Change slides automatically', default: true },
+      { type: 'range', id: 'speed', label: 'Seconds per slide', min: 3, max: 10, default: 5, unit: 's' },
+      { type: 'select', id: 'height', label: 'Height', options: ['Small', 'Medium', 'Large'], default: 'Medium' },
+      { type: 'range', id: 'overlay', label: 'Overlay opacity', min: 0, max: 90, step: 5, unit: '%', default: 30 },
+      align,
+      ...padding(0, 0),
+    ],
+    blocks: {
+      slide: {
+        name: 'Slide',
+        fields: [
+          { type: 'image', id: 'image', label: 'Image' },
+          { type: 'text', id: 'heading', label: 'Heading', default: 'Your slide heading', max: 160 },
+          { type: 'richtext', id: 'text', label: 'Text', default: '' },
+          { type: 'text', id: 'button_label', label: 'Button label', default: 'Shop now', max: 40 },
+          { type: 'link', id: 'button_link', label: 'Button link', default: '/collections/all' },
+        ],
+        limit: 8,
+      },
+    },
+    defaultBlocks: [
+      { type: 'slide', settings: { heading: 'Raw Indian temple hair' } },
+      { type: 'slide', settings: { heading: 'Wholesale prices, factory direct', button_label: 'See prices', button_link: '#prices' } },
+    ],
+  },
+  multicolumn: {
+    name: 'Multicolumn',
+    group: 'template',
+    description: 'Columns of photo, title and text, like features or steps',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Why buyers choose us', max: 120 },
+      { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 4, default: 3 },
+      { type: 'select', id: 'image_ratio', label: 'Photo shape', options: ['Square', 'Wide', 'Round'], default: 'Wide' },
+      align,
+      scheme(0),
+      ...padding(),
+    ],
+    blocks: {
+      column: {
+        name: 'Column',
+        fields: [
+          { type: 'image', id: 'image', label: 'Image' },
+          { type: 'text', id: 'title', label: 'Title', default: 'Column title', max: 120 },
+          { type: 'richtext', id: 'text', label: 'Text', default: '' },
+          { type: 'text', id: 'link_label', label: 'Link label', default: '', max: 40 },
+          { type: 'link', id: 'link', label: 'Link' },
+        ],
+        limit: 12,
+      },
+    },
+    defaultBlocks: [
+      { type: 'column', settings: { title: 'Factory direct' } },
+      { type: 'column', settings: { title: 'Shipped worldwide' } },
+      { type: 'column', settings: { title: 'Raw, unprocessed hair' } },
+    ],
+  },
+  collage: {
+    name: 'Collage',
+    group: 'template',
+    description: 'Two or three photos and products in a mosaic',
+    fields: [{ type: 'text', id: 'heading', label: 'Heading', default: '', max: 120 }, { type: 'select', id: 'layout', label: 'Big tile', options: ['Left', 'Right'], default: 'Left' }, scheme(0), ...padding()],
+    blocks: {
+      image: { name: 'Image', fields: [{ type: 'image', id: 'image', label: 'Image' }, { type: 'text', id: 'caption', label: 'Caption', default: '', max: 80 }, { type: 'link', id: 'link', label: 'Link' }] },
+      product: { name: 'Product', fields: [{ type: 'product', id: 'product', label: 'Product' }] },
+      collection: { name: 'Collection', fields: [{ type: 'collection', id: 'collection', label: 'Collection', default: 'all' }, { type: 'image', id: 'image', label: 'Image (optional)' }] },
+    },
+    defaultBlocks: [{ type: 'collection' }, { type: 'image' }, { type: 'image' }],
+  },
+  video: {
+    name: 'Video',
+    group: 'template',
+    description: 'A YouTube, Vimeo or MP4 video',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Inside our factory', max: 120 },
+      { type: 'video', id: 'url', label: 'Video link (YouTube, Vimeo or .mp4)' },
+      { type: 'image', id: 'cover', label: 'Cover image (optional)' },
+      { type: 'text', id: 'description', label: 'Description for screen readers', default: '', max: 200 },
+      { type: 'toggle', id: 'full_width', label: 'Full width', default: false },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  collection_list: {
+    name: 'Collection list',
+    group: 'template',
+    description: 'Your product categories as clickable tiles',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Shop by category', max: 120 },
+      { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 6, default: 4 },
+      { type: 'range', id: 'count', label: 'Most to show (when no blocks)', min: 2, max: 12, default: 8 },
+      scheme(0),
+      ...padding(),
+    ],
+    blocks: {
+      collection: { name: 'Collection', fields: [{ type: 'collection', id: 'collection', label: 'Collection', default: 'all' }, { type: 'image', id: 'image', label: 'Image (optional)' }], limit: 12 },
+    },
+    defaultBlocks: [],
+  },
+  featured_product: {
+    name: 'Featured product',
+    group: 'template',
+    description: 'One product with photo, options and order buttons',
+    fields: [
+      { type: 'product', id: 'product', label: 'Product' },
+      { type: 'select', id: 'media', label: 'Photo position', options: ['Left', 'Right'], default: 'Left' },
+      { type: 'toggle', id: 'whatsapp', label: 'Order on WhatsApp button', default: true },
+      scheme(0),
+      ...padding(),
+    ],
+    blocks: {
+      title: { name: 'Title', fields: [], limit: 1 },
+      price: { name: 'Price', fields: [], limit: 1 },
+      variant_picker: { name: 'Option picker', fields: [], limit: 1 },
+      buy_buttons: { name: 'Buy buttons', fields: [], limit: 1 },
+      description: { name: 'Description', fields: [], limit: 1 },
+      text: TEXT,
+    },
+    defaultBlocks: [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }],
+  },
+  contact_form: {
+    name: 'Contact form',
+    group: 'template',
+    description: 'A form buyers fill in; each one becomes a lead',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Send us a message', max: 120 },
+      { type: 'richtext', id: 'text', label: 'Text above the form', default: 'Tell us what you need. We reply within a day.' },
+      { type: 'toggle', id: 'ask_phone', label: 'Ask for WhatsApp number', default: true },
+      { type: 'toggle', id: 'ask_company', label: 'Ask for company', default: false },
+      { type: 'toggle', id: 'ask_country', label: 'Ask for country', default: true },
+      { type: 'text', id: 'button', label: 'Button label', default: 'Send', max: 40 },
+      { type: 'text', id: 'thanks', label: 'Message after sending', default: 'Thank you! We will reply soon.', max: 200 },
+      scheme(0),
+      ...padding(),
+    ],
+  },
+  newsletter: {
+    name: 'Email signup',
+    group: 'template',
+    description: 'Collect emails for offers and news; each signup becomes a lead',
+    fields: [
+      { type: 'text', id: 'heading', label: 'Heading', default: 'Get new stock and offers first', max: 120 },
+      { type: 'richtext', id: 'text', label: 'Text', default: '' },
+      { type: 'text', id: 'button', label: 'Button label', default: 'Subscribe', max: 40 },
+      { type: 'text', id: 'thanks', label: 'Message after signing up', default: 'Thanks for subscribing!', max: 200 },
+      align,
+      scheme(1),
       ...padding(),
     ],
   },

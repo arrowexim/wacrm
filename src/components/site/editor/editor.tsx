@@ -160,6 +160,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
     return {
       doc,
       collections: store.collections,
+      products: store.products.slice(0, 300).map((p) => ({ id: p.id, name: p.name })),
       linkOptions: [
         { value: "/", label: "Home" },
         { value: "/collections/all", label: "All products" },

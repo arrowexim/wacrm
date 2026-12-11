@@ -7,7 +7,7 @@ import { Bold, ImagePlus, Italic, Link2, List, Loader2, Trash2 } from "lucide-re
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { uploadAccountMedia, MEDIA_MAX_BYTES_BY_KIND } from "@/lib/storage/upload-media";
-import { cleanField, type SiteDoc } from "@/lib/site/doc";
+import { cleanField, parseVideo, type SiteDoc } from "@/lib/site/doc";
 import { cleanUrl } from "@/lib/site/config";
 import type { Field } from "@/lib/site/schema";
 
@@ -17,6 +17,7 @@ const labelCls = "flex flex-col gap-1.5 text-[13px] text-[#303030]";
 export interface FieldCtx {
   doc: SiteDoc;
   collections: { handle: string; name: string }[];
+  products: { id: string; name: string }[];
   linkOptions: { value: string; label: string }[];
 }
 
@@ -103,6 +104,27 @@ export function FieldControl({ field, value, onChange, ctx }: { field: Field; va
             ))}
           </div>
         </div>
+      );
+    }
+    case "product":
+      return (
+        <label className="flex flex-col gap-1.5 text-[13px] text-[#303030]">
+          {field.label}
+          <select className={input} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)}>
+            <option value="">First product</option>
+            {ctx.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      );
+    case "video": {
+      const v = String(value ?? "");
+      const ok = !v || !!parseVideo(v);
+      return (
+        <label className="flex flex-col gap-1.5 text-[13px] text-[#303030]">
+          {field.label}
+          <input className={cn(input, !ok && "border-[#c70a24]")} value={v} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => onChange(e.target.value.trim(), true)} aria-invalid={!ok} />
+          {!ok && <span className="text-xs text-[#c70a24]">Use a YouTube or Vimeo link, or an https link to an .mp4 file.</span>}
+        </label>
       );
     }
     case "collection":

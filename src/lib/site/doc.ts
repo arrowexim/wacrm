@@ -113,6 +113,23 @@ export function newId(prefix = 's'): string {
 const ID_RE = /^[a-z]_[a-z0-9]{1,16}$/
 
 // ---------- value cleaning ----------
+export type VideoSource = { kind: 'youtube' | 'vimeo'; id: string } | { kind: 'file'; url: string } | null
+
+/** YouTube / Vimeo page link or an https .mp4/.webm file; anything else is dropped. */
+export function parseVideo(url: string): VideoSource {
+  if (!url) return null
+  const yt = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(url)
+  if (yt) return { kind: 'youtube', id: yt[1] }
+  const vm = /^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d{5,12})/.exec(url)
+  if (vm) return { kind: 'vimeo', id: vm[1] }
+  if (/^https:\/\/[^\s"'<>]+\.(mp4|webm)(\?[^\s"'<>]*)?$/i.test(url)) return { kind: 'file', url }
+  return null
+}
+export function cleanVideo(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim().slice(0, 500) : ''
+  return parseVideo(s) ? s : ''
+}
+
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\u0000/g, '').trim().slice(0, max) : '')
 
 /** Internal path (/collections/all, /pages/about#faq), #anchor, or an external https/mailto/tel link. */
@@ -150,6 +167,12 @@ export function cleanField(f: Field, v: unknown): unknown {
       return typeof v === 'boolean' ? v : f.default
     case 'scheme':
       return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 4 ? v : f.default
+    case 'product': {
+      const s = str(v, 40)
+      return /^[0-9a-f-]{36}$/i.test(s) ? s : ''
+    }
+    case 'video':
+      return cleanVideo(v)
     case 'collection': {
       const s = str(v, 60)
       return s === 'all' || /^[a-z0-9][a-z0-9-]{0,59}$/.test(s) ? s : (f.default ?? 'all')

@@ -119,3 +119,20 @@ describe('cleanTheme', () => {
     expect(css).toContain('h1{color:red}')
   })
 })
+
+import { cleanVideo, parseVideo } from './doc'
+describe('video links', () => {
+  it('reads YouTube, Vimeo and mp4 links only', () => {
+    expect(parseVideo('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toEqual({ kind: 'youtube', id: 'dQw4w9WgXcQ' })
+    expect(parseVideo('https://youtube.com/shorts/dQw4w9WgXcQ')).toEqual({ kind: 'youtube', id: 'dQw4w9WgXcQ' })
+    expect(parseVideo('https://vimeo.com/123456789')).toEqual({ kind: 'vimeo', id: '123456789' })
+    expect(parseVideo('https://cdn.x.com/a.mp4')).toEqual({ kind: 'file', url: 'https://cdn.x.com/a.mp4' })
+    expect(cleanVideo('javascript:alert(1)')).toBe('')
+    expect(cleanVideo('https://evil.com/page')).toBe('')
+  })
+  it('keeps only product ids in product fields', () => {
+    const raw = JSON.parse(JSON.stringify(defaultDoc()))
+    raw.templates.home = [{ ...makeSection('featured_product'), settings: { product: '"><script>' } }]
+    expect(cleanDoc(raw).templates.home[0].settings.product).toBe('')
+  })
+})
