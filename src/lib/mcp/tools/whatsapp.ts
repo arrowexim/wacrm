@@ -114,7 +114,7 @@ export const whatsappTools: ToolDef[] = [
     inputSchema: S.obj({ include_unapproved: S.bool('Also show draft/pending/rejected') }),
     async handler(a, { db, accountId }) {
       let q = db.from('message_templates').select('id, name, category, language, body_text, header_type, footer_text, status').eq('account_id', accountId).order('name');
-      if (!bool(a, 'include_unapproved')) q = q.eq('status', 'Approved');
+      if (!bool(a, 'include_unapproved')) q = q.ilike('status', 'approved');
       const { data, error } = await q;
       check(error, 'list templates');
       return data ?? [];
