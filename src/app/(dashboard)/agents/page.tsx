@@ -1,90 +1,54 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Bot, Sparkles, Settings2, BarChart3 } from 'lucide-react';
+import { Activity, Bot, Settings2, Sparkles } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { AiPlayground } from '@/components/agents/ai-playground';
-import { AiUsageCard } from '@/components/agents/ai-usage';
-import { AiConfig } from '@/components/settings/ai-config';
+import { AgentsBoard } from '@/components/agents/agents-board';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 
-type Tab = 'playground' | 'setup' | 'usage';
+type Tab = 'work' | 'playground';
 
+// AI agents at work. Setup and routing (keys, instructions, who gets
+// handed-off chats, usage) live in Settings → AI agents setup.
 export default function AgentsPage() {
   const t = useTranslations('Agents');
   const { accountRole } = useAuth();
-  const canViewUsage = accountRole ? canEditSettings(accountRole) : false;
-  const [tab, setTab] = useState<Tab>('playground');
-  const [decided, setDecided] = useState(false);
-
-  // Land first-time users on Setup, returning users on the Playground.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/ai/config');
-        const data = await res.json().catch(() => ({}));
-        if (!cancelled) setTab(data?.configured ? 'playground' : 'setup');
-      } catch {
-        if (!cancelled) setTab('setup');
-      } finally {
-        if (!cancelled) setDecided(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const canSetup = accountRole ? canEditSettings(accountRole) : false;
+  const [tab, setTab] = useState<Tab>('work');
 
   return (
     <div>
-      <div className="flex items-center gap-2">
-        <Bot className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t('title')}
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Bot className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('title')}</h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">Your AI team: what each agent is doing, who is waiting for you, follow-ups sent and tasks done.</p>
+        </div>
+        {canSetup && (
+          <Link href="/settings?tab=ai" className="flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium">
+            <Settings2 className="h-4 w-4" /> Setup
+          </Link>
+        )}
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {t('description')}
-      </p>
 
-      {decided && (
-        <Tabs
-          value={tab}
-          onValueChange={(v) => setTab(v as Tab)}
-          className="mt-6"
-        >
-          <TabsList>
-            <TabsTrigger value="playground">
-              <Sparkles className="mr-1.5 h-4 w-4" /> {t('tabPlayground')}
-            </TabsTrigger>
-            <TabsTrigger value="setup">
-              <Settings2 className="mr-1.5 h-4 w-4" /> {t('tabSetup')}
-            </TabsTrigger>
-            {canViewUsage && (
-              <TabsTrigger value="usage">
-                <BarChart3 className="mr-1.5 h-4 w-4" /> {t('tabUsage')}
-              </TabsTrigger>
-            )}
-          </TabsList>
-
-          <TabsContent value="playground" className="mt-4">
-            <AiPlayground onGoToSetup={() => setTab('setup')} />
-          </TabsContent>
-
-          <TabsContent value="setup" className="mt-4">
-            <AiConfig />
-          </TabsContent>
-
-          {canViewUsage && (
-            <TabsContent value="usage" className="mt-4">
-              <AiUsageCard />
-            </TabsContent>
-          )}
-        </Tabs>
-      )}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="mt-6">
+        <TabsList>
+          <TabsTrigger value="work"><Activity className="mr-1.5 h-4 w-4" /> Agents at work</TabsTrigger>
+          <TabsTrigger value="playground"><Sparkles className="mr-1.5 h-4 w-4" /> {t('tabPlayground')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="work" className="mt-4">
+          <AgentsBoard />
+        </TabsContent>
+        <TabsContent value="playground" className="mt-4">
+          <AiPlayground onGoToSetup={() => { window.location.href = '/settings?tab=ai'; }} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

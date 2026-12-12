@@ -1,5 +1,6 @@
 // Email campaigns, social posts, ads, and a one-call business overview.
 
+import { stockCounts, type StockRow } from '@/lib/inventory/managed';
 import { cleanAudience, EMAIL_STATUSES, loadSender, startCampaign } from '@/lib/email/campaigns';
 import { cleanMedia, cleanNetworks, NETWORKS, postProblems, publishPost } from '@/lib/social/service';
 import { setStatus, type AdCampaign } from '@/lib/ads/service';
@@ -30,9 +31,10 @@ export const marketingTools: ToolDef[] = [
         n(head('invoices').eq('status', 'issued')),
         n(head('social_posts').eq('status', 'scheduled')),
         n(head('ad_campaigns').eq('status', 'active')),
-        db.from('product_variants').select('qty, low_stock_at').eq('account_id', accountId).limit(5000),
+        db.from('product_variants').select('id, qty, low_stock_at').eq('account_id', accountId).limit(5000),
       ]);
-      const v = (variants.data ?? []) as Array<{ qty: number; low_stock_at: number | null }>;
+      // Made-to-order options (never stocked) are not counted as out of stock.
+      const stock = await stockCounts(db, accountId, (variants.data ?? []) as StockRow[]);
       return {
         unread_chats: unreadChats,
         new_leads: newLeads,
@@ -42,8 +44,9 @@ export const marketingTools: ToolDef[] = [
         open_quotations: openQuotes,
         paid_not_shipped: unshipped,
         unpaid_invoices: unpaidInvoices,
-        out_of_stock_options: v.filter((x) => Number(x.qty) <= 0).length,
-        low_stock_options: v.filter((x) => Number(x.qty) > 0 && x.low_stock_at != null && Number(x.qty) <= Number(x.low_stock_at)).length,
+        out_of_stock_options: stock.out,
+        low_stock_options: stock.low,
+        made_to_order_options: stock.madeToOrder,
         scheduled_posts: scheduledPosts,
         live_ad_campaigns: liveAds,
       };

@@ -2001,7 +2001,8 @@
       "api": "Chaves de API",
       "alerts": "Alertas",
       "email-verify": "Verificação de e-mail",
-      "menu": "Menu"
+      "menu": "Menu",
+      "ai": "Configuração dos agentes de IA"
     },
     "groups": {
       "account": "Conta",

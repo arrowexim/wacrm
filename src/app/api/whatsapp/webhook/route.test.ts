@@ -278,6 +278,7 @@ vi.mock('@/lib/whatsapp/message-status-sync', () => ({
 }))
 
 import { POST } from './route'
+import { UNSUPPORTED_TEXT } from '@/lib/whatsapp/unsupported'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { findExistingContact } from '@/lib/contacts/dedupe'
 import { handleTemplateWebhookChange } from '@/lib/whatsapp/template-webhook'
@@ -542,7 +543,7 @@ describe('inbound webhook: unsupported messages keep Meta’s reason', () => {
 
     expect(h.state.upsertCalls[0].row).toMatchObject({
       content_text:
-        '[Unsupported message type: unsupported — Message type is not currently supported.]',
+        UNSUPPORTED_TEXT,
       error_code: 131051,
       error_title: 'Unsupported message type',
       error_details: 'Message type is not currently supported.',
@@ -556,7 +557,7 @@ describe('inbound webhook: unsupported messages keep Meta’s reason', () => {
     await runWebhook({ ...unsupported, errors: undefined })
 
     expect(h.state.upsertCalls[0].row).toMatchObject({
-      content_text: '[Unsupported message type: unsupported]',
+      content_text: UNSUPPORTED_TEXT,
       error_code: null,
       error_title: null,
       error_details: null,

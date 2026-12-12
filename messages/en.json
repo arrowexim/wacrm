@@ -2001,7 +2001,8 @@
       "api": "API keys",
       "alerts": "Alerts",
       "email-verify": "Email verification",
-      "menu": "Menu"
+      "menu": "Menu",
+      "ai": "AI agents setup"
     },
     "groups": {
       "account": "Account",

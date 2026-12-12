@@ -23,6 +23,8 @@ import { MenuSettings } from '@/components/settings/menu-settings';
 import { EmailVerifySettings } from '@/components/settings/email-verify-settings';
 import { EmailSendingSettings } from '@/components/settings/email-sending-settings';
 import { AlertSettings } from '@/components/notifications/alert-settings';
+import { AiConfig } from '@/components/settings/ai-config';
+import { AiUsageCard } from '@/components/agents/ai-usage';
 import {
   resolveSection,
   type SettingsSection,
@@ -81,6 +83,12 @@ function SettingsPageInner() {
     appearance: <AppearancePanel />,
     alerts: <AlertSettings />,
     whatsapp: <WhatsAppConfig />,
+    ai: (
+      <div className="flex flex-col gap-6">
+        <AiConfig />
+        <AiUsageCard />
+      </div>
+    ),
     templates: <TemplateManager />,
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,

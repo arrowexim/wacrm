@@ -1,3 +1,4 @@
+import { stockCounts, type StockRow } from '@/lib/inventory/managed'
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
@@ -39,10 +40,14 @@ export async function GET() {
       count(supabase.from('quotations').select('id', { count: 'exact', head: true }).eq('status', 'sent')),
       supabase
         .from('product_variants')
-        .select('qty, low_stock_at, product:products!inner(active)')
+        .select('id, qty, low_stock_at, product:products!inner(active)')
         .eq('product.active', true)
         .limit(5000)
-        .then((r) => (r.data ?? []).filter((v) => Number(v.qty) <= 0 || Number(v.qty) <= Number(v.low_stock_at)).length),
+        .then(async (r) => {
+          // Made-to-order options (never stocked) are not "out of stock".
+          const c = await stockCounts(admin, accountId, (r.data ?? []) as StockRow[])
+          return c.out + c.low
+        }),
       supabase.from('quotations').select('total_usd, profit_inr').eq('status', 'paid').gte('paid_at', monthStart),
       getInrPerUsd(admin),
       count(supabase.from('tasks').select('id', { count: 'exact', head: true }).is('done_at', null).lte('due_at', endOfDay)),

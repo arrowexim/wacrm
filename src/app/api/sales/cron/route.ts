@@ -5,6 +5,7 @@ import { runFollowups } from '@/lib/leads/followups'
 import { syncOpenQuotations } from '@/lib/export/quotations'
 import { runStockAgent } from '@/lib/agents/stock'
 import { runBuyerAgents } from '@/lib/agents/buyers'
+import { runHandoffDesk } from '@/lib/agents/handoff'
 import { runCartRecovery } from '@/lib/leads/carts'
 import { runBookingReminders, runLeadCoach, runLeadFollowups, syncLeadOffers } from '@/lib/leads/lead-ops'
 
@@ -56,5 +57,10 @@ export async function GET(request: Request) {
     console.warn('[sales cron] cart recovery failed', e)
     return null
   })
-  return NextResponse.json({ paid, followups, stock, buyer_drafts, lead_followups, lead_quotes_paid, lead_coach, booking_reminders, carts })
+  // Chats the bot handed to a person become tasks; they close when someone replies.
+  const handoffs = await runHandoffDesk(db).catch((e) => {
+    console.warn('[sales cron] handoff desk failed', e)
+    return null
+  })
+  return NextResponse.json({ paid, followups, stock, buyer_drafts, handoffs, lead_followups, lead_quotes_paid, lead_coach, booking_reminders, carts })
 }

@@ -81,6 +81,9 @@ export function buildSystemPrompt(args: {
         'If the buyer prefers not to share an email, still create the order without it. Never ask for card numbers or passwords.',
     )
     parts.push(
+      'A customer message that starts "[The buyer sent something WhatsApp cannot show here" means they sent something you cannot see. Reply briefly asking them to send it again as a normal photo or text message, in their language.',
+    )
+    parts.push(
       `You are replying automatically with no human in the loop. Always answer every part of the message you can from the information you have — never guess prices, policies or facts you were not given. If some of it needs a person (information you do not have, a custom or very large order, a complaint, or the customer asks for a human), answer what you can, say the team will follow up on the rest, and end your reply with ${HANDOFF_SENTINEL}. If you cannot help with any of it, reply with exactly ${HANDOFF_SENTINEL} and nothing else. Either way a human then takes over the chat.`,
     )
   }

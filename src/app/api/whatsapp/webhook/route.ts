@@ -1,3 +1,4 @@
+import { UNSUPPORTED_TEXT } from '@/lib/whatsapp/unsupported'
 import { NextResponse, after } from 'next/server'
 import { captureWhatsAppLead } from '@/lib/leads'
 import { markLeadReply } from '@/lib/leads/lead-ops'
@@ -461,14 +462,23 @@ async function handleMessageEchoes(
   if (!configRows || configRows.length !== 1) return
   const { account_id: accountId, user_id: ownerId } = configRows[0] as { account_id: string; user_id: string }
   for (const echo of echoes) {
+    // A reaction or a deleted message is not a reply to show.
+    if (echo.type === 'reaction' || echo.type === 'unsupported' || echo.type === 'system') continue
     const identity = resolveInboundIdentity({ from: echo.to } as WhatsAppMessage)
     if (!hasUsableIdentity(identity)) continue
     const contactOutcome = await findOrCreateContact(accountId, ownerId, identity)
     if (!contactOutcome) continue
     const convResult = await findOrCreateConversation(accountId, ownerId, contactOutcome.contact.id)
     if (!convResult) continue
+    const ECHO_LABELS: Record<string, string> = { image: '[photo]', video: '[video]', audio: '[voice note]', document: '[document]', sticker: '[sticker]', location: '[location]', contacts: '[contact card]' }
     const text =
-      echo.text?.body ?? echo.image?.caption ?? echo.video?.caption ?? echo.document?.caption ?? echo.document?.filename ?? null
+      echo.text?.body ||
+      echo.image?.caption ||
+      echo.video?.caption ||
+      echo.document?.caption ||
+      echo.document?.filename ||
+      ECHO_LABELS[echo.type] ||
+      `[${echo.type}]`
     const contentType = ['text', 'image', 'document', 'audio', 'video', 'location', 'template', 'interactive'].includes(echo.type)
       ? echo.type
       : echo.type === 'sticker'
@@ -1028,7 +1038,8 @@ async function processMessage(
   // eligibility gates + try/catch and never throws.
   // Photos, videos, voice notes and files count too, with or without a
   // caption: a buyer's "how much is this?" is often a photo.
-  const isBuyerMedia = ['image', 'video', 'audio', 'document'].includes(message.type)
+  // 'unsupported' too: the bot asks the buyer to send it again.
+  const isBuyerMedia = ['image', 'video', 'audio', 'document', 'unsupported'].includes(message.type)
   if (!contentConsumed && !interactiveReplyId && (inboundText.trim() || isBuyerMedia)) {
     await dispatchInboundToAiReply({
       accountId,
@@ -1294,9 +1305,9 @@ async function parseMessageContent(
         reason?.error_data?.details || reason?.message || reason?.title
       return {
         ...empty,
-        contentText: detail
-          ? `[Unsupported message type: ${message.type} — ${detail}]`
-          : `[Unsupported message type: ${message.type}]`,
+        // Plain words for the inbox and the AI (which asks the buyer to
+        // send it again); the technical reason stays in the error columns.
+        contentText: UNSUPPORTED_TEXT,
         errorCode: reason?.code ?? null,
         errorTitle: reason?.title ?? null,
         errorDetails: reason?.error_data?.details ?? reason?.message ?? null,
