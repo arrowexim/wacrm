@@ -24,3 +24,12 @@ describe('demo photos', () => {
     expect(fillDemoImages(banner, ['https://x/1.jpg']).templates.home[0].settings.image).toBe('https://mine/hero.jpg')
   })
 })
+
+describe('live theme photos first', () => {
+  it('puts the live banner photo before gallery and product photos', () => {
+    const live = defaultDoc({ theme: 'lustre' })
+    live.templates.home[0].settings.image = 'https://x/models.jpg'
+    const photos = storePhotos({ doc: live, gallery: [{ key: 'g', image: 'https://x/g.jpg', caption: '', url: '' }], priceRows: [], products: [] })
+    expect(photos[0]).toBe('https://x/models.jpg')
+  })
+})

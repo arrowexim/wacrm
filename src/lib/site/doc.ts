@@ -390,7 +390,7 @@ function presetHome(preset: ThemeId): Section[] | null {
       ]
     case 'launch':
       return [
-        makeSection('image_banner', { height: 'Large', align: 'Left', overlay: 0, scheme: 2 }, [
+        makeSection('image_banner', { height: 'Large', align: 'Left', overlay: 45, scheme: 2 }, [
           h('Built for people who move fast', 'Large'),
           p('Everything you need, nothing you do not. Start in minutes and get help from real people.'),
           btn('Get started', '/collections/all'),
@@ -431,7 +431,7 @@ function presetHome(preset: ThemeId): Section[] | null {
           col('Kind to you', 'Simple care, lasting quality.'),
           col('Here to help', 'Message us any time on WhatsApp.'),
         ]),
-        makeSection('photo_gallery', { heading: 'From our community', columns: 4 }),
+        makeSection('photo_gallery', { heading: 'A closer look', columns: 4 }),
         makeSection('testimonials', { heading: 'Kind words' }),
         makeSection('newsletter', { heading: 'Stay in touch', text: 'Offers, new arrivals and care tips, once a month.' }),
       ]

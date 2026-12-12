@@ -655,7 +655,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
         </aside>
 
         {/* preview */}
-        <main className="isolate min-w-0 flex-1 overflow-y-auto p-3" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+        <main className="isolate min-w-0 flex-1 overflow-y-auto px-3 pb-3" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           <div className={cn("mx-auto bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)] transition-[max-width]", phone ? "max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a]" : "max-w-full")}>
             <Storefront
               data={store}

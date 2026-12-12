@@ -169,8 +169,8 @@ export const SECTIONS: Record<string, SectionDef> = {
       badge: {
         name: 'Badge',
         fields: [
-          { type: 'text', id: 'value', label: 'Big text', default: '100%', max: 20 },
-          { type: 'text', id: 'label', label: 'Small text', default: 'raw human hair', max: 60 },
+          { type: 'text', id: 'value', label: 'Big text', default: '', max: 20 },
+          { type: 'text', id: 'label', label: 'Small text', default: '', max: 60 },
         ],
         limit: 6,
       },

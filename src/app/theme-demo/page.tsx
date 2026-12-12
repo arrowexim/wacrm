@@ -35,6 +35,11 @@ function Demo() {
   }, []);
 
   const doc = useMemo(() => (store ? fillDemoImages(defaultDoc({ title: store.title, theme: preset }), storePhotos(store)) : null), [store, preset]);
+  // Shown as buyers see it (no editor hints), with tracking off.
+  const shown = useMemo<StoreData | null>(
+    () => (store ? { ...store, content: { ...store.content, prefs: { ...store.content.prefs, ga4: '', meta_pixel: '' } } } : null),
+    [store],
+  );
 
   const add = async () => {
     setAdding(true);
@@ -83,19 +88,23 @@ function Demo() {
           </button>
         </div>
       </header>
-      <main className="isolate min-h-0 flex-1 overflow-y-auto p-3">
+      <main className="isolate min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {!store || !doc ? (
           <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-[#616161]" /></div>
         ) : (
-          <div className={phone ? "mx-auto max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a] bg-white" : "mx-auto max-w-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"}>
+          <div
+            className={phone ? "mx-auto max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a] bg-white" : "mx-auto max-w-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"}
+            // A demo: links and forms do nothing; use the Page menu above.
+            onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }}
+            onSubmitCapture={(e) => e.preventDefault()}
+          >
             <Storefront
-              data={store}
+              data={shown ?? store}
               doc={doc}
               template={page}
               base=""
               product={page === "product" ? store.products[0] : undefined}
               collection="all"
-              editor={{ selected: null, onSelect: () => {} }}
             />
           </div>
         )}

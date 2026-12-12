@@ -212,7 +212,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       const center = st.logo_position === "Center";
       return (
         <Wrap>
-          <div className={`flex items-center justify-between gap-6 py-4 ${center ? "@3xl:flex-col @3xl:gap-3" : ""}`}>
+          <div className={`relative flex items-center justify-between gap-6 py-4 ${center ? "@3xl:flex-col @3xl:gap-3" : ""}`}>
             <a href={href(ctx, "/")} className="flex flex-col items-center no-underline" style={{ color: "var(--text)" }}>
               {s(st.logo) ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -225,11 +225,15 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
             <nav aria-label="Main menu" className="hidden flex-wrap gap-x-6 gap-y-2 text-sm uppercase tracking-[0.12em] @3xl:flex">
               {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
             </nav>
-            <LocaleSwitch ctx={ctx} />
+            {/* Language and currency: beside the menu on wide screens (top right when the logo is centred), inside the menu on phones. */}
+            <div className={`hidden @3xl:flex ${center ? "@3xl:absolute @3xl:right-0 @3xl:top-4" : ""}`}>
+              <LocaleSwitch ctx={ctx} />
+            </div>
             <details className="relative @3xl:hidden">
               <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center text-xl">☰</summary>
               <div className="absolute right-0 top-12 z-40 flex min-w-48 flex-col rounded-xl p-2 shadow-xl" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
                 {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="min-h-11 px-3 py-3 text-sm no-underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
+                <div className="px-3 py-2"><LocaleSwitch ctx={ctx} /></div>
               </div>
             </details>
           </div>
@@ -255,10 +259,10 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       return (
         <Wrap>
           <Grid cols={n(st.columns, 4)}>
-            {sec.blocks.filter((b) => b.on).map((b) => (
+            {sec.blocks.filter((b) => b.on && (ctx.editor || s(b.settings.value) || s(b.settings.label))).map((b) => (
               <div key={b.id} className="flex flex-col items-center gap-1 p-4 text-center" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                <span className="text-2xl" style={HEAD_STYLE}>{s(b.settings.value)}</span>
-                <span className="text-xs opacity-75">{s(b.settings.label)}</span>
+                <span className="text-2xl" style={HEAD_STYLE}>{s(b.settings.value) || (ctx.editor ? "—" : "")}</span>
+                <span className="text-xs opacity-75">{s(b.settings.label) || (ctx.editor ? "Add a badge" : "")}</span>
               </div>
             ))}
           </Grid>
@@ -464,11 +468,15 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         const first = ctx.data.products.find((p) => (c.handle === "all" || p.handle === c.handle) && p.image);
         return { ...c, name, image: c.image || first?.image || "" };
       }).filter((c) => c.name);
-      if (!items.length) return null;
+      // A "shop by category" row with one tile looks empty: hide it on the
+      // live store until there are at least two categories to show.
+      const tooFew = !chosen.length && items.length < 2;
+      if (!items.length || (tooFew && !ctx.editor)) return null;
       return (
         <Wrap>
           <div className="flex flex-col gap-6">
             <Heading text={s(st.heading)} size="Medium" />
+            {tooFew && <p className="m-0 rounded-lg border border-dashed p-3 text-xs opacity-70">Only one category so far, so buyers won&apos;t see this section. Give your products categories in Products, or pick collections in this section.</p>}
             <Grid cols={n(st.columns, 4)} className="gap-4">
               {items.map((c, i) => (
                 <a key={`${c.handle}-${i}`} href={href(ctx, `/collections/${c.handle}`)} className="group flex flex-col gap-2 no-underline" style={{ color: "var(--text)" }}>

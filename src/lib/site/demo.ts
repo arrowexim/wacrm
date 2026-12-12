@@ -6,8 +6,21 @@
 import type { SiteDoc } from './doc'
 import type { StoreData } from './data'
 
-export function storePhotos(data: Pick<StoreData, 'priceRows' | 'gallery' | 'products'>): string[] {
+/** Photos already used in a theme's banners, slides and image sections. */
+export function docPhotos(doc: SiteDoc | null | undefined): string[] {
+  if (!doc) return []
+  const out: string[] = []
+  for (const s of Object.values(doc.templates).flat()) {
+    if (s.type === 'image_banner' || s.type === 'image_with_text') out.push(String(s.settings.image ?? ''))
+    for (const b of s.blocks) if (b.type === 'slide' || b.type === 'image' || b.type === 'column') out.push(String(b.settings.image ?? ''))
+  }
+  return out
+}
+
+/** The store's photos, best first: the live theme's own banner photos, then the gallery, price list and products. */
+export function storePhotos(data: Pick<StoreData, 'priceRows' | 'gallery' | 'products'> & { doc?: SiteDoc | null }): string[] {
   const all = [
+    ...docPhotos(data.doc),
     ...data.gallery.map((g) => g.image),
     ...data.priceRows.map((r) => r.photo ?? ''),
     ...data.products.map((p) => p.image ?? ''),

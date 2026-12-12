@@ -71,8 +71,8 @@ export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
     id: 'saffron',
     name: 'Saffron',
     industry: 'Lifestyle & beauty',
-    description: 'Warm and friendly: saffron and cream, classic headings, community photos.',
-    features: ['Slideshow', 'Community photo wall', 'Portrait product cards', 'Newsletter'],
+    description: 'Warm and friendly: saffron and cream, classic headings, a photo wall.',
+    features: ['Slideshow', 'Photo wall', 'Portrait product cards', 'Newsletter'],
   },
   prism: {
     id: 'prism',

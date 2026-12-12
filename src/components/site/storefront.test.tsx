@@ -74,7 +74,8 @@ describe('phase 3 sections', () => {
     const doc = defaultDoc()
     doc.templates.home = ['slideshow', 'multicolumn', 'collage', 'video', 'collection_list', 'featured_product', 'contact_form', 'newsletter'].map((t) => makeSection(t))
     doc.templates.home[3].settings.url = 'https://youtu.be/dQw4w9WgXcQ'
-    const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    const two = { ...data(doc), collections: [{ handle: 'closures', name: 'Closures' }, { handle: 'bundles', name: 'Bundles' }] }
+    const html = renderToStaticMarkup(<Storefront data={two} template="home" base="/c/tok" />)
     expect(html).toContain('aria-roledescription="carousel"')
     expect(html).toContain('Factory direct')
     expect(html).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')
@@ -147,5 +148,13 @@ describe('theme presets', () => {
     const spark = renderToStaticMarkup(<Storefront data={data(defaultDoc({ theme: 'spark' }))} template="home" base="/c/tok" />)
     expect(spark).toContain('The one you will keep coming back to')
     expect(spark).toContain('Swiss Lace Closure 4x4')
+  })
+})
+
+describe('category row', () => {
+  it('hides a one-category row on the live store', () => {
+    const doc = defaultDoc()
+    doc.templates.home = [makeSection('collection_list')]
+    expect(renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)).not.toContain('Shop by category')
   })
 })

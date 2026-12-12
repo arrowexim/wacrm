@@ -81,7 +81,7 @@ export async function POST(request: Request) {
       // Start with the store's own photos in the theme's photo spots.
       try {
         const store = await loadStore(supabaseAdmin(), { account_id: ctx.accountId, title: r.title, whatsapp: null })
-        t.doc = fillDemoImages(t.doc, storePhotos(store))
+        t.doc = fillDemoImages(t.doc, storePhotos({ ...store, doc: r.live }))
       } catch {
         /* photos are a nice-to-have */
       }
