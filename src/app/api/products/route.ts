@@ -17,15 +17,23 @@ const currency = (v: unknown, fallback: string) =>
 export async function GET() {
   try {
     const { supabase } = await getCurrentAccount()
-    const { data, error } = await supabase
-      .from('products')
-      .select('*, variants:product_variants(id, name, sku, price, qty, avg_cost, low_stock_at, position)')
-      .order('name')
-      .limit(1000)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-    const products = (data ?? []).map((p) => ({
+    // Page through every product: a single request stops at 1000 rows,
+    // which hid the rest of large catalogues (marketplace listings).
+    const data: Record<string, unknown>[] = []
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: page, error } = await supabase
+        .from('products')
+        .select('*, variants:product_variants(id, name, sku, price, qty, avg_cost, low_stock_at, position)')
+        .order('name')
+        .order('id')
+        .range(from, from + 999)
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      data.push(...(page ?? []))
+      if (!page || page.length < 1000) break
+    }
+    const products = data.map((p) => ({
       ...p,
-      variants: [...(p.variants ?? [])].sort(
+      variants: [...((p.variants as { position: number; name: string }[] | null) ?? [])].sort(
         (a: { position: number; name: string }, b: { position: number; name: string }) =>
           a.position - b.position || a.name.localeCompare(b.name, undefined, { numeric: true }),
       ),
