@@ -39,6 +39,8 @@ export interface StoreData {
   locked?: boolean
   /** Set when showing a draft theme from the library. */
   previewTheme?: string | null
+  /** Buyers can pay for the basket on the store (PayPal connected and turned on). */
+  checkout?: boolean
   /** Buyer's language ("en" when not translated). */
   lang?: string
   /** Translations of the storefront's fixed words for this language. */

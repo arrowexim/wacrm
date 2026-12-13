@@ -1,10 +1,12 @@
 "use client";
 
-// Quote basket for the public storefront. Buyers pick bundles (by length)
-// and catalog items, then send the list to the business on WhatsApp,
-// where the sales bot prices it and sends the invoice. No payment here.
+// Basket for the public storefront. Buyers pick bundles (by length) and
+// catalog items, then either pay on the store with PayPal (when the
+// business turned checkout on) or send the list on WhatsApp, where the
+// sales bot prices it and sends an invoice.
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { CheckoutPanel } from "./checkout";
 import { basketMessage } from "@/lib/site/config";
 import type { PriceRow } from "@/lib/site/data";
 import { useStoreI18n } from "./i18n";
@@ -30,8 +32,9 @@ export const useBasket = () => {
   return b;
 };
 
-export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean }) {
+export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true, checkoutToken = null }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean; checkoutToken?: string | null }) {
   const [lines, setLines] = useState<Line[]>([]);
+  const [paying, setPaying] = useState(false);
   const { t, money, currency } = useStoreI18n();
   const value = useMemo<Basket>(
     () => ({
@@ -75,19 +78,27 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
               <span className="text-lg font-semibold">{money(total)}</span>
               {currency !== "USD" && <span className="text-[11px] text-[#6b6474]">${total.toFixed(2)} USD</span>}
             </div>
-            {href ? (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-xl bg-[#25D366] px-4 text-sm font-semibold text-[#062b14]">
-                {t("Send order on WhatsApp")}
-              </a>
-            ) : (
-              <span className="text-xs" style={{ color: accent }}>
-                Add your WhatsApp number in settings
-              </span>
-            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {checkoutToken && (
+                <button type="button" onClick={() => setPaying(true)} className="inline-flex min-h-[44px] items-center rounded-xl bg-[#1b1722] px-4 text-sm font-semibold text-white">
+                  {t("Checkout")}
+                </button>
+              )}
+              {href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-semibold ${checkoutToken ? "border border-[#25D366] text-[#0b5d2a]" : "bg-[#25D366] text-[#062b14]"}`}>
+                  {t(checkoutToken ? "Order on WhatsApp" : "Send order on WhatsApp")}
+                </a>
+              ) : !checkoutToken ? (
+                <span className="text-xs" style={{ color: accent }}>
+                  Add your WhatsApp number in settings
+                </span>
+              ) : null}
+            </div>
           </div>
           <span className="sr-only" style={{ color: accentText }} />
         </div>
       )}
+      {checkoutToken && paying && count > 0 && <CheckoutPanel token={checkoutToken} lines={lines.map((l) => ({ key: l.key, qty: l.qty, label: `${l.label}${l.length ? ` ${l.length}"` : ""}` }))} onClose={() => setPaying(false)} />}
     </Ctx.Provider>
   );
 }

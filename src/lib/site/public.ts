@@ -51,7 +51,9 @@ export async function storeFor(token: string, theme?: string | null, lang?: stri
     const jar = await cookies()
     locked = !sameHex(jar.get(unlockCookieName(token))?.value ?? '', unlockCookieValue(token, hash.password_hash))
   }
-  return { ...data, previewTheme: previewing, locked }
+  const { data: pay } = await supabaseAdmin().from('store_payments').select('checkout_enabled, paypal_client_id, paypal_secret_enc').eq('account_id', link.account_id).maybeSingle()
+  const checkout = !!(pay?.checkout_enabled && pay.paypal_client_id && pay.paypal_secret_enc)
+  return { ...data, previewTheme: previewing, locked, checkout }
 }
 
 export function storeMeta(data: StoreData | null, title?: string, description?: string, image?: string): Metadata {
@@ -68,4 +70,22 @@ export function storeMeta(data: StoreData | null, title?: string, description?: 
     ...(p.google_verify ? { verification: { google: p.google_verify } } : {}),
     ...(data.doc.theme.favicon ? { icons: { icon: [{ url: data.doc.theme.favicon }] } } : {}),
   }
+}
+
+/** The store behind a link for checkout: who sells, and whether this visitor may buy. */
+export async function checkoutLink(token: string): Promise<{ accountId: string; title: string; locked: boolean } | null> {
+  const link = await readLink(token)
+  if (!link?.enabled) return null
+  const prefs = ((link.store_content ?? {}) as { prefs?: { password_hash?: string; password_on?: boolean; title?: string } }).prefs
+  let locked = false
+  if (prefs?.password_on && prefs.password_hash) {
+    const jar = await cookies()
+    locked = !sameHex(jar.get(unlockCookieName(token))?.value ?? '', unlockCookieValue(token, prefs.password_hash))
+  }
+  let title = (prefs?.title || link.title || '').trim()
+  if (!title) {
+    const { data } = await supabaseAdmin().from('accounts').select('name').eq('id', link.account_id).maybeSingle()
+    title = (data?.name as string | undefined) || 'Store'
+  }
+  return { accountId: link.account_id, title: title.slice(0, 120), locked }
 }

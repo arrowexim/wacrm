@@ -998,7 +998,7 @@ function StoreBody({
         </div>
       )}
       <style>{SITE_CSS + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
-      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket}>
+      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket} checkoutToken={data.checkout && !editor && base.startsWith("/c/") ? base.slice(3).split("/")[0] : null}>
         {groups.map(({ list, key }) =>
           list.filter((x) => x.on).map((sec) => {
             const sc = schemes[typeof sec.settings.scheme === "number" ? sec.settings.scheme : 0] ?? schemes[0];
