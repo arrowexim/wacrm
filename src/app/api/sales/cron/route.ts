@@ -7,6 +7,7 @@ import { runStockAgent } from '@/lib/agents/stock'
 import { runBuyerAgents } from '@/lib/agents/buyers'
 import { runHandoffDesk } from '@/lib/agents/handoff'
 import { settlePendingOrders } from '@/lib/store/orders'
+import { syncAllBilling } from '@/lib/billing/billing'
 import { runCartRecovery } from '@/lib/leads/carts'
 import { runBookingReminders, runLeadCoach, runLeadFollowups, syncLeadOffers } from '@/lib/leads/lead-ops'
 
@@ -68,5 +69,9 @@ export async function GET(request: Request) {
     console.warn('[sales cron] store orders failed', e)
     return null
   })
-  return NextResponse.json({ paid, store_orders, followups, stock, buyer_drafts, handoffs, lead_followups, lead_quotes_paid, lead_coach, booking_reminders, carts })
+  const billing = await syncAllBilling(db).catch((e) => {
+    console.warn('[sales cron] billing sync failed', e)
+    return null
+  })
+  return NextResponse.json({ paid, store_orders, billing, followups, stock, buyer_drafts, handoffs, lead_followups, lead_quotes_paid, lead_coach, booking_reminders, carts })
 }

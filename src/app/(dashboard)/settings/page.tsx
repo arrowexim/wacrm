@@ -25,6 +25,7 @@ import { EmailSendingSettings } from '@/components/settings/email-sending-settin
 import { AlertSettings } from '@/components/notifications/alert-settings';
 import { AiConfig } from '@/components/settings/ai-config';
 import { AiUsageCard } from '@/components/agents/ai-usage';
+import { BillingPanel } from '@/components/settings/billing-panel';
 import {
   resolveSection,
   type SettingsSection,
@@ -95,6 +96,7 @@ function SettingsPageInner() {
     inbox: <InboxSettings />,
     deals: <DealsSettings />,
     members: <MembersTab />,
+    billing: <BillingPanel />,
     'email-sending': <EmailSendingSettings />,
     'email-verify': <EmailVerifySettings />,
     menu: <MenuSettings />,

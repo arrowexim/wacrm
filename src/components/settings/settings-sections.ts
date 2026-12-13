@@ -1,5 +1,6 @@
 import {
   Coins,
+  CreditCard,
   FileText,
   Inbox,
   Bell,
@@ -41,6 +42,7 @@ export const SETTINGS_SECTIONS = [
   'fields',
   'deals',
   'members',
+  'billing',
   'email-sending',
   'email-verify',
   'menu',
@@ -73,6 +75,7 @@ export const SECTION_META: Record<SettingsSection, SectionMeta> = {
   fields: { id: 'fields', label: 'Fields & tags', icon: Tags, group: 'workspace' },
   deals: { id: 'deals', label: 'Deals & currency', icon: Coins, group: 'workspace' },
   members: { id: 'members', label: 'Team members', icon: UsersRound, group: 'workspace' },
+  billing: { id: 'billing', label: 'Plan & billing', icon: CreditCard, group: 'workspace' },
   'email-sending': { id: 'email-sending', label: 'Email sending', icon: Send, group: 'workspace' },
   'email-verify': { id: 'email-verify', label: 'Email verification', icon: MailCheck, group: 'workspace' },
   menu: { id: 'menu', label: 'Menu', icon: LayoutList, group: 'workspace' },

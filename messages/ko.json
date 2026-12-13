@@ -2002,7 +2002,8 @@
       "alerts": "알림",
       "email-verify": "이메일 확인",
       "menu": "메뉴",
-      "ai": "AI 에이전트 설정"
+      "ai": "AI 에이전트 설정",
+      "billing": "요금제 및 결제"
     },
     "groups": {
       "account": "계정",

@@ -14,6 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Created for every account by a trigger (plan and trial), not user data.
+  "account_billing",
 ]);
 
 function accountScopedTables(): Set<string> {

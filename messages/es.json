@@ -2002,7 +2002,8 @@
       "alerts": "Alertas",
       "email-verify": "Verificación de email",
       "menu": "Menú",
-      "ai": "Configuración de agentes IA"
+      "ai": "Configuración de agentes IA",
+      "billing": "Plan y facturación"
     },
     "groups": {
       "account": "Cuenta",
