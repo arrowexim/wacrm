@@ -26,6 +26,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (n !== null && !(Number.isFinite(n) && n >= 0)) return NextResponse.json({ error: 'Invalid price.' }, { status: 400 })
     patch.price = n
   }
+  if ('image_url' in (b ?? {})) {
+    const u = typeof b.image_url === 'string' ? b.image_url.trim().slice(0, 1000) : ''
+    if (u && !/^https:\/\/\S+$/i.test(u)) return NextResponse.json({ error: 'Image must be an https:// link.' }, { status: 400 })
+    patch.image_url = u || null
+  }
   if (typeof b?.active === 'boolean') patch.active = b.active
   const { data, error } = await supabaseAdmin()
     .from('products')

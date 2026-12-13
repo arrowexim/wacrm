@@ -61,7 +61,7 @@ function Demo() {
     <div className="flex h-dvh flex-col bg-[#f1f1f1] text-[#1a1a1a]">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
         <div className="flex items-center gap-2">
-          <a href="/share?tab=website" aria-label="Back to themes" className={btn}><ArrowLeft className="size-4" /></a>
+          <a href="/store/themes" aria-label="Back to themes" className={btn}><ArrowLeft className="size-4" /></a>
           <div className="flex flex-col leading-tight">
             <span className="text-[13px] font-semibold">{info.name} <span className="rounded-md bg-[#ebe7fd] px-1.5 py-0.5 text-[11px] font-semibold text-[#5b3df0]">Demo</span></span>
             <span className="text-[11px] text-[#616161]">{info.industry} · shown with your products and photos</span>

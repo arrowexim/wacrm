@@ -73,7 +73,7 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
   );
 }
 
-function Catalogue() {
+export function Catalogue() {
   const [link, setLink] = useState<CatLink | null | undefined>(undefined);
   const [form, setForm] = useState({ title: "", note: "", whatsapp: "" });
   const [busy, setBusy] = useState(false);
@@ -154,7 +154,7 @@ function Catalogue() {
   );
 }
 
-function WebsiteChat() {
+export function WebsiteChat() {
   const [phone, setPhone] = useState("");
   const [text, setText] = useState("Hi, I have a question about your hair extensions.");
   const [label, setLabel] = useState("Chat with us");
@@ -196,7 +196,7 @@ function WebsiteChat() {
   );
 }
 
-function Photos() {
+export function Photos() {
   const [list, setList] = useState<Photo[] | null>(null);
   const [edit, setEdit] = useState<{ key: string; image_url: string; caption: string; page_url: string } | null>(null);
   const [busy, setBusy] = useState(false);

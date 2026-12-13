@@ -58,12 +58,12 @@ export const MODULES: Module[] = [
   { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Facebook, Instagram, Threads, LinkedIn, Pinterest, TikTok and Google", icon: Megaphone, href: "/social", group: "marketing" },
   { id: "ads", labelKey: "ads", label: "Ads", hint: "Run ads on Meta, Google and Apple", icon: Rocket, href: "/ads", group: "marketing" },
   { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" },
-  { id: "share", labelKey: "share", label: "Catalogue & website", hint: "Share links, photos, website chat", icon: Share2, href: "/share", appHref: "/app/share", group: "marketing" },
+  { id: "share", labelKey: "share", label: "Themes", hint: "Your store's look: themes, pages and menus", icon: Share2, href: "/store/themes", appHref: "/app/share", group: "stock", defaultHidden: true },
   { id: "automations", labelKey: "automations", label: "Automations", hint: "If this happens, do that", icon: Zap, href: "/automations", group: "marketing" },
   { id: "apps", labelKey: "apps", label: "Apps", hint: "Connect channels, payments and tools", icon: Blocks, href: "/apps", group: "marketing" },
 
-  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/products", appHref: "/app/stock", group: "stock" },
-  { id: "channels", labelKey: "channels", label: "Stores & marketplaces", hint: "Wix, Shopify, Etsy, eBay… orders and stock sync", icon: Store, href: "/channels", appHref: "/app/stores", group: "stock" },
+  { id: "channels", labelKey: "channels", label: "Stores", hint: "Online store, themes, orders, products, inventory and marketplaces", icon: Store, href: "/store", appHref: "/app/stores", group: "stock" },
+  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/stock", group: "stock" },
   { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock" },
 
   { id: "invoices", labelKey: "invoices", label: "Invoices", hint: "Invoices and payments", icon: Receipt, href: "/invoices", appHref: "/app/invoices", group: "money" },

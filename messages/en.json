@@ -37,11 +37,11 @@
     "brief": "Daily brief",
     "complaints": "Complaints",
     "team": "Team chat",
-    "share": "Catalogue & website",
+    "share": "Themes",
     "outbox": "Buyer messages",
     "exportStock": "Export & Stock",
     "productsStock": "Products & stock",
-    "channels": "Stores & marketplaces",
+    "channels": "Stores",
     "leads": "Leads",
     "tasks": "Tasks",
     "settings": "Settings",
@@ -83,7 +83,8 @@
     "apps": "Apps",
     "social": "Social",
     "ads": "Ads",
-    "appStore": "App store"
+    "appStore": "App store",
+    "store": "Stores"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"

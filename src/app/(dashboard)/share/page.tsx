@@ -1,26 +1,23 @@
-"use client";
+// Catalogue & website moved into Stores. Old links land on the same section.
+import { redirect } from "next/navigation";
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { ShareManager, type ShareTab } from "@/components/share/share-manager";
+const MAP: Record<string, string> = {
+  website: "/store/themes",
+  orders: "/store/orders?view=website",
+  payments: "/store/payments",
+  domains: "/store/domains",
+  pages: "/store/pages",
+  blog: "/store/blog",
+  navigation: "/store/navigation",
+  preferences: "/store/preferences",
+  embeds: "/store/embeds",
+  markets: "/store/markets",
+  catalogue: "/store/catalogue",
+  chat: "/store/chat",
+  photos: "/store/photos",
+};
 
-const TABS: ShareTab[] = ["website", "orders", "payments", "domains", "pages", "blog", "navigation", "preferences", "embeds", "markets", "catalogue", "chat", "photos"];
-
-function Inner() {
-  const t = useSearchParams().get("tab") as ShareTab | null;
-  return <ShareManager initialTab={t && TABS.includes(t) ? t : "catalogue"} />;
-}
-
-export default function SharePage() {
-  return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Catalogue & website</h1>
-        <p className="text-sm text-muted-foreground">Your shareable price list, the WhatsApp button for your website, and the photos the bot sends.</p>
-      </div>
-      <Suspense>
-        <Inner />
-      </Suspense>
-    </div>
-  );
+export default async function SharePage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  const { tab } = await searchParams;
+  redirect((typeof tab === "string" && MAP[tab]) || "/store");
 }

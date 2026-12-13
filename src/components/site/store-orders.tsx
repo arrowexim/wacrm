@@ -211,7 +211,7 @@ export function StorePayments() {
   return (
     <div className="flex w-full max-w-2xl flex-col gap-5">
       <div>
-        <h2 className="text-lg font-semibold">Payments</h2>
+        <h1 className="text-2xl font-semibold tracking-tight">Payments</h1>
         <p className="text-sm text-muted-foreground">Let buyers pay for their basket on your store with PayPal or a card. Money goes straight to your PayPal account.</p>
       </div>
 

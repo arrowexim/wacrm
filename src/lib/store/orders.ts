@@ -81,7 +81,7 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, cred
         priority: 'high',
         title: `Website order ${order.number} paid: $${Number(order.total).toFixed(2)}`,
         message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid with PayPal. Pack and ship it from Online store → Orders.`,
-        click: '/share?tab=orders',
+        click: '/store/orders?view=website',
       }).catch(() => undefined)
     }
     return 'paid'

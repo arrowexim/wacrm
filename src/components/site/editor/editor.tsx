@@ -577,7 +577,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
       {/* top bar */}
       <header className="relative z-50 flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
         <div className="flex items-center gap-1">
-          <a href="/share?tab=website" aria-label="Exit editor" className={iconBtn}><ArrowLeft className="size-4" /></a>
+          <a href="/store/themes" aria-label="Exit editor" className={iconBtn}><ArrowLeft className="size-4" /></a>
           <button type="button" aria-label="Sections" aria-pressed={panel === "sections"} onClick={() => setPanel("sections")} className={cn(iconBtn, panel === "sections" && "bg-[#ebe7fd] text-[#5b3df0]")}><LayoutTemplate className="size-4" /></button>
           <button type="button" aria-label="Theme settings" aria-pressed={panel === "theme"} onClick={() => setPanel("theme")} className={cn(iconBtn, panel === "theme" && "bg-[#ebe7fd] text-[#5b3df0]")}><Palette className="size-4" /></button>
           <button type="button" aria-label="Ask AI" title="Ask AI" aria-pressed={panel === "ai"} onClick={() => setPanel("ai")} className={cn(iconBtn, panel === "ai" && "bg-[#ebe7fd] text-[#5b3df0]")}><Sparkles className="size-4" /></button>

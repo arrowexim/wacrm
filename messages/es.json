@@ -37,11 +37,11 @@
     "brief": "Resumen diario",
     "complaints": "Reclamaciones",
     "team": "Chat del equipo",
-    "share": "Catálogo y web",
+    "share": "Temas",
     "outbox": "Mensajes a compradores",
     "exportStock": "Exportación y stock",
     "productsStock": "Productos y stock",
-    "channels": "Tiendas y marketplaces",
+    "channels": "Tiendas",
     "leads": "Prospectos",
     "tasks": "Tareas",
     "settings": "Configuración",
@@ -83,7 +83,8 @@
     "apps": "Aplicaciones",
     "social": "Redes sociales",
     "ads": "Anuncios",
-    "appStore": "Tienda de aplicaciones"
+    "appStore": "Tienda de aplicaciones",
+    "store": "Tiendas"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

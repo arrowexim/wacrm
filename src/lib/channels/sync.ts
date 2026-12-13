@@ -392,7 +392,7 @@ export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter
         await alertOwner({
           accountId: ch.account_id,
           kind: 'order',
-          click: '/channels',
+          click: '/store/orders',
           title: `New ${ch.name} order #${row.number ?? ''}: ${row.currency ?? ''} ${row.total ?? ''}`,
           message: `${row.buyer_name ?? 'Buyer'}${row.country ? `, ${row.country}` : ''}\n${items}`,
           priority: 'high',
@@ -487,7 +487,7 @@ export async function runChannel(db: Db, ch: ChannelRow, what: 'all' | 'products
     return { ok: true as const, ...result }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Sync failed'
-    await markBroken(db, { table: 'sales_channels', id: ch.id, accountId: ch.account_id, name: ch.name, message, link: '/channels' })
+    await markBroken(db, { table: 'sales_channels', id: ch.id, accountId: ch.account_id, name: ch.name, message, link: '/store/marketplaces' })
     return { ok: false as const, error: message, ...result }
   }
 }

@@ -39,7 +39,7 @@ interface LeadLite {
 
 /** Links differ between the computer and the phone app. */
 const LINKS = {
-  web: { tasks: "/tasks", leads: "/leads", lead: (id: string) => `/leads/${id}`, chats: "/inbox", needs: "/inbox", orders: "/export", stock: "/products", alerts: "/notifications" },
+  web: { tasks: "/tasks", leads: "/leads", lead: (id: string) => `/leads/${id}`, chats: "/inbox", needs: "/inbox", orders: "/export", stock: "/store/inventory", alerts: "/notifications" },
   app: { tasks: "/app/tasks", leads: "/app/leads", lead: (id: string) => `/app/leads/${id}`, chats: "/app/chats", needs: "/app/chats?filter=needs", orders: "/app/orders", stock: "/app/stock", alerts: "/app/alerts" },
 };
 

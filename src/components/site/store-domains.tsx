@@ -72,7 +72,7 @@ export function StoreDomains() {
   return (
     <div className="flex w-full max-w-3xl flex-col gap-5">
       <div>
-        <h2 className="text-lg font-semibold">Domains</h2>
+        <h1 className="text-2xl font-semibold tracking-tight">Domains</h1>
         <p className="text-sm text-muted-foreground">Open your store on your own address, like shop.yourbrand.com, instead of the Orchidra link.</p>
       </div>
       <form

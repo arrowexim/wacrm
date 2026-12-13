@@ -1,0 +1,168 @@
+"use client";
+
+// Stores → Home: today's store at a glance, what to do next, and set-up.
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Boxes, Check, Circle, Globe, LayoutTemplate, ShoppingBag, Store, Tag, Wallet } from "lucide-react";
+import { StorePage, card } from "./store-shell";
+import { isLow, money, unify, useStoreData } from "./store-data";
+import { cn } from "@/lib/utils";
+
+interface Setup {
+  live: boolean;
+  theme: boolean;
+  payments: boolean;
+  domain: boolean;
+}
+
+const SOURCE: Record<string, string> = { website: "Website", wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", etsy: "Etsy", ebay: "eBay", amazon: "Amazon", walmart: "Walmart" };
+export const sourceLabel = (s: string) => SOURCE[s] ?? s;
+
+export function StoreHome() {
+  const { web, market, channels, products } = useStoreData({ orders: true, products: true });
+  const [setup, setSetup] = useState<Setup | null>(null);
+  const [cutoff, setCutoff] = useState(0);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the clock once for the 30-day window
+    setCutoff(Date.now() - 30 * 86_400_000);
+    Promise.all([
+      fetch("/api/catalogue").then((r) => r.json()).catch(() => ({})),
+      fetch("/api/site/payments").then((r) => r.json()).catch(() => ({})),
+      fetch("/api/site/domains").then((r) => r.json()).catch(() => ({})),
+    ]).then(([c, p, d]) =>
+      setSetup({
+        live: !!c?.link?.enabled,
+        theme: !!c?.siteReady || !!c?.link?.site,
+        payments: !!p?.enabled,
+        domain: (d?.domains ?? []).some((x: { verified_at: string | null }) => x.verified_at),
+      }),
+    );
+  }, []);
+
+  const orders = useMemo(() => (web && market ? unify(web, market, channels) : null), [web, market, channels]);
+  const stats = useMemo(() => {
+    if (!orders || !cutoff) return null;
+    const recent = orders.filter((o) => o.when && Date.parse(o.when) >= cutoff);
+    const usd = recent.filter((o) => o.paid && o.currency === "USD").reduce((s, o) => s + Number(o.total ?? 0), 0);
+    return { recent: recent.length, usd, open: orders.filter((o) => o.open).length };
+  }, [orders, cutoff]);
+  const low = useMemo(() => (products ? products.flatMap((p) => p.variants.filter((v) => isLow(v) && Number(v.low_stock_at) > 0).map((v) => ({ p, v }))) : null), [products]);
+
+  const steps = setup
+    ? [
+        { done: (products?.length ?? 0) > 0, label: "Add your products", href: "/store/products", icon: Tag },
+        { done: setup.theme, label: "Choose and edit a theme", href: "/store/themes", icon: LayoutTemplate },
+        { done: setup.payments, label: "Turn on checkout with PayPal", href: "/store/payments", icon: Wallet },
+        { done: setup.domain, label: "Connect your own domain", href: "/store/domains", icon: Globe },
+        { done: channels.length > 0, label: "Connect a marketplace", href: "/store/marketplaces", icon: Store },
+      ]
+    : [];
+  const left = steps.filter((s) => !s.done).length;
+
+  return (
+    <StorePage
+      title="Home"
+      sub="How your store is doing, and what needs you."
+      actions={
+        <Link href="/store/themes" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background">
+          <LayoutTemplate className="size-4" aria-hidden="true" /> Edit theme
+        </Link>
+      }
+    >
+      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Sales, 30 days", value: stats ? money(stats.usd) : "…", note: "Paid orders in USD" },
+          { label: "Orders, 30 days", value: stats ? String(stats.recent) : "…", note: "Website and marketplaces" },
+          { label: "To fulfil", value: stats ? String(stats.open) : "…", note: "Paid, not shipped yet", href: "/store/orders?view=open" },
+          { label: "Low stock", value: low ? String(low.length) : "…", note: "Options at or under their alert", href: "/store/inventory?view=low" },
+        ].map((k) => {
+          const body = (
+            <>
+              <div className="text-xs font-medium text-muted-foreground">{k.label}</div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{k.value}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{k.note}</div>
+            </>
+          );
+          return k.href ? (
+            <Link key={k.label} href={k.href} className={cn(card, "p-4 transition-colors hover:border-primary/40")}>{body}</Link>
+          ) : (
+            <div key={k.label} className={cn(card, "p-4")}>{body}</div>
+          );
+        })}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section aria-labelledby="recent-orders" className={cn(card, "lg:col-span-2")}>
+          <div className="flex items-center justify-between border-b px-5 py-4">
+            <h2 id="recent-orders" className="text-sm font-semibold">Latest orders</h2>
+            <Link href="/store/orders" className="text-sm text-primary">All orders</Link>
+          </div>
+          {!orders ? (
+            <p className="p-5 text-sm text-muted-foreground">Loading…</p>
+          ) : orders.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 p-10 text-center">
+              <ShoppingBag className="size-8 text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">No orders yet. They show here from your website and marketplaces.</p>
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {orders.slice(0, 6).map((o) => (
+                <li key={o.key} className="flex items-center gap-3 px-5 py-3 text-sm">
+                  <span className="w-20 flex-none font-medium">{o.number}</span>
+                  <span className="min-w-0 flex-1 truncate">{o.buyer}<span className="text-muted-foreground">{o.country ? ` · ${o.country}` : ""}</span></span>
+                  <span className="hidden rounded-full bg-muted px-2 py-0.5 text-xs sm:inline">{sourceLabel(o.source)}</span>
+                  <span className="w-24 flex-none text-right font-medium tabular-nums">{money(o.total, o.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-4">
+          {setup && left > 0 && (
+            <section aria-labelledby="setup" className={cn(card, "p-5")}>
+              <h2 id="setup" className="text-sm font-semibold">Set up your store</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{steps.length - left} of {steps.length} done</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
+              </div>
+              <ul className="mt-3 flex flex-col gap-1">
+                {steps.map((s) => (
+                  <li key={s.label}>
+                    <Link href={s.href} className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm hover:bg-muted">
+                      {s.done ? <Check className="size-4 text-emerald-600" aria-label="Done" /> : <Circle className="size-4 text-muted-foreground" aria-label="To do" />}
+                      <span className={cn("flex-1", s.done && "text-muted-foreground line-through")}>{s.label}</span>
+                      {!s.done && <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden="true" />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section aria-labelledby="stock" className={cn(card, "p-5")}>
+            <div className="flex items-center justify-between">
+              <h2 id="stock" className="text-sm font-semibold">Running low</h2>
+              <Link href="/store/inventory" className="text-sm text-primary">Inventory</Link>
+            </div>
+            {!low ? (
+              <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+            ) : low.length === 0 ? (
+              <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Boxes className="size-4" aria-hidden="true" />Nothing is under its alert level.</p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-2 text-sm">
+                {low.slice(0, 6).map(({ p, v }) => (
+                  <li key={v.id} className="flex justify-between gap-3">
+                    <span className="truncate">{p.name}{v.name !== "Default" ? ` · ${v.name}` : ""}</span>
+                    <span className="font-semibold tabular-nums text-destructive">{Number(v.qty)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </StorePage>
+  );
+}

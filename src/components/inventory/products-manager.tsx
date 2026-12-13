@@ -262,7 +262,7 @@ const REASONS = [
   { id: "count", label: "Stock count", sign: 0 },
 ] as const;
 
-function MoveForm({ variant, costCurrency, onDone }: { variant: Variant; costCurrency: string; onDone: () => void }) {
+export function MoveForm({ variant, costCurrency, onDone }: { variant: Variant; costCurrency: string; onDone: () => void }) {
   const [reason, setReason] = useState<(typeof REASONS)[number]["id"]>("purchase");
   const [qty, setQty] = useState("");
   const [cost, setCost] = useState("");
@@ -347,7 +347,7 @@ function MoveForm({ variant, costCurrency, onDone }: { variant: Variant; costCur
   );
 }
 
-function AddOptions({ productId, optionName, onDone }: { productId: string; optionName: string; onDone: () => void }) {
+export function AddOptions({ productId, optionName, onDone }: { productId: string; optionName: string; onDone: () => void }) {
   const [val, setVal] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -385,7 +385,7 @@ function L({ id, children }: { id: string; children: React.ReactNode }) {
 
 const OPTION_PRESETS = ["", "Size", "Colour", "Length", "Weight", "Model"];
 
-function NewProduct({ onDone }: { onDone: () => void }) {
+export function NewProduct({ onDone }: { onDone: () => void }) {
   const [f, setF] = useState({
     name: "",
     category: "",
