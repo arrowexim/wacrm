@@ -14,6 +14,7 @@ import type { StoreData, StoreProduct } from "@/lib/site/data";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
 import { BasketProvider, PriceList, useBasket } from "./basket";
+import { searchProducts } from "@/lib/site/search";
 import { StoreI18nProvider, useStoreI18n } from "./i18n";
 import { languageOf, type Tr } from "@/lib/site/markets";
 
@@ -31,6 +32,8 @@ interface Ctx {
   editor?: EditorHooks;
   product?: StoreProduct;
   collection: string;
+  /** Search words on the search page. */
+  query?: string;
   page?: StorePage;
   post?: BlogPost;
   t: Tr;
@@ -226,13 +229,15 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
               {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
             </nav>
             {/* Language and currency: beside the menu on wide screens (top right when the logo is centred), inside the menu on phones. */}
-            <div className={`hidden @3xl:flex ${center ? "@3xl:absolute @3xl:right-0 @3xl:top-4" : ""}`}>
+            <div className={`hidden items-center gap-2 @3xl:flex ${center ? "@3xl:absolute @3xl:right-0 @3xl:top-4" : ""}`}>
+              {st.search !== false && <a href={href(ctx, "/search")} aria-label={ctx.t("Search")} className="inline-flex size-11 items-center justify-center no-underline" style={{ color: "var(--text)" }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></a>}
               <LocaleSwitch ctx={ctx} />
             </div>
             <details className="relative @3xl:hidden">
               <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center text-xl">☰</summary>
               <div className="absolute right-0 top-12 z-40 flex min-w-48 flex-col rounded-xl p-2 shadow-xl" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
                 {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="min-h-11 px-3 py-3 text-sm no-underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
+                {st.search !== false && <div className="px-1 py-2"><SearchForm ctx={ctx} /></div>}
                 <div className="px-3 py-2"><LocaleSwitch ctx={ctx} /></div>
               </div>
             </details>
@@ -287,15 +292,17 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
     case "main_collection": {
       const main = sec.type === "main_collection";
       const handle = main ? ctx.collection : s(st.collection) || "all";
-      let list = ctx.data.products.filter((p) => handle === "all" || p.handle === handle);
+      const searching = main && ctx.query !== undefined;
+      let list = searching ? searchProducts(ctx.data.products, ctx.query ?? "") : ctx.data.products.filter((p) => handle === "all" || p.handle === handle);
       if (ctx.product) list = list.filter((p) => p.id !== ctx.product!.id);
       if (!main) list = list.slice(0, n(st.count, 4));
       const coll = ctx.data.collections.find((c) => c.handle === handle);
       return (
         <Wrap>
           <div className="flex flex-col gap-6">
-            <Heading text={main ? (coll?.name ?? ctx.t("All products")) : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
-            {main && st.filters !== false && ctx.data.collections.length > 0 && (
+            <Heading text={searching ? (ctx.query ? `${ctx.t("Search results for")} “${ctx.query}”` : ctx.t("Search")) : main ? (coll?.name ?? ctx.t("All products")) : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
+            {searching && <SearchForm ctx={ctx} big />}
+            {main && !searching && st.filters !== false && ctx.data.collections.length > 0 && (
               <nav className="flex flex-wrap gap-2" aria-label="Collections">
                 {[{ handle: "all", name: ctx.t("All") }, ...ctx.data.collections].map((c) => (
                   <a key={c.handle} href={href(ctx, `/collections/${c.handle}`)} aria-current={c.handle === handle ? "page" : undefined} className="inline-flex min-h-10 items-center px-4 text-sm no-underline" style={c.handle === handle ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" } : { border: "1px solid var(--border)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
@@ -309,7 +316,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
                 {list.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
               </Grid>
             ) : (
-              <p className="m-0 text-sm opacity-70">{ctx.t("No products here yet.")}</p>
+              <p className="m-0 text-sm opacity-70">{searching ? (ctx.query ? ctx.t("Nothing matched. Try fewer or different words.") : ctx.t("Type what you are looking for.")) : ctx.t("No products here yet.")}</p>
             )}
             {!main && st.view_all !== false && list.length > 0 && (
               <div className="flex justify-center"><Btn label="View all" link={`/collections/${handle}`} outline ctx={ctx} /></div>
@@ -929,6 +936,16 @@ export function Storefront(props: StorefrontProps) {
   );
 }
 
+function SearchForm({ ctx, big = false }: { ctx: Ctx; big?: boolean }) {
+  return (
+    <form action={href(ctx, "/search")} method="get" role="search" className="flex gap-2">
+      <label className="sr-only" htmlFor={big ? "store-q" : "store-q-menu"}>{ctx.t("Search")}</label>
+      <input id={big ? "store-q" : "store-q-menu"} name="q" type="search" defaultValue={ctx.query ?? ""} placeholder={ctx.t("Search products")} className={`${big ? "min-h-12 max-w-xl text-base" : "min-h-11 text-sm"} w-full flex-1 px-3`} style={{ background: "var(--bg)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: "var(--btn-radius)" }} />
+      <button type="submit" className="min-h-11 px-4 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Search")}</button>
+    </form>
+  );
+}
+
 interface StorefrontProps {
   data: StoreData;
   template: TemplateId;
@@ -937,6 +954,7 @@ interface StorefrontProps {
   post?: BlogPost;
   product?: StoreProduct;
   collection?: string;
+  query?: string;
   editor?: EditorHooks;
   doc?: SiteDoc;
 }
@@ -947,6 +965,7 @@ function StoreBody({
   base,
   product,
   collection = "all",
+  query,
   editor,
   doc: docOverride,
   page,
@@ -959,7 +978,7 @@ function StoreBody({
   const font =
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
-  const ctx: Ctx = { data, doc, base, editor, product, collection, page, post, t, money };
+  const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money };
   const language = languageOf(data.lang);
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
   const root = {

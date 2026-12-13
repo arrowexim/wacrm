@@ -175,6 +175,11 @@ export const UI_STRINGS = [
   'This basket could not be priced.',
   'No connection. Please try again.',
   'Something went wrong. Please try again.',
+  'Search',
+  'Search products',
+  'Search results for',
+  'Nothing matched. Try fewer or different words.',
+  'Type what you are looking for.',
 ] as const
 
 // ---------- collecting text to translate ----------

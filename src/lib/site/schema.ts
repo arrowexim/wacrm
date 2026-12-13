@@ -120,6 +120,7 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'select', id: 'logo_position', label: 'Logo position', options: ['Left', 'Center'], default: 'Left' },
       { type: 'select', id: 'menu', label: 'Menu', options: ['Main menu', 'Links in this section'], default: 'Main menu' },
       { type: 'toggle', id: 'sticky', label: 'Stay at the top when scrolling', default: true },
+      { type: 'toggle', id: 'search', label: 'Show search', default: true },
       scheme(0),
     ],
     blocks: {
