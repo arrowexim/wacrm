@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
+import { supabaseAdmin } from '@/lib/automations/admin-client'
 
 // Which apps this business has set up. Each check is a light count;
 // a check that fails (table not there yet) just reads as "not set up".
@@ -22,7 +23,10 @@ async function has(db: SupabaseClient, table: string, accountId: string, f?: Fil
 
 export async function GET() {
   try {
-    const { supabase: db, accountId } = await getCurrentAccount()
+    // Membership is checked here; the counts then read with the service
+    // client (some tables hide secret columns from members), always by account.
+    const { accountId } = await getCurrentAccount()
+    const db = supabaseAdmin()
     const [kinds, link, checks] = await Promise.all([
       db.from('sales_channels').select('kind').eq('account_id', accountId).then((r) => new Set(((r.data ?? []) as { kind: string }[]).map((x) => x.kind))),
       db.from('catalogue_links').select('store_content').eq('account_id', accountId).maybeSingle().then((r) => (r.data?.store_content ?? {}) as { prefs?: { ga4?: string; meta_pixel?: string }; embeds?: { whatsapp?: { on?: boolean } } }),
