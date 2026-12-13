@@ -180,6 +180,8 @@ export const UI_STRINGS = [
   'Search results for',
   'Nothing matched. Try fewer or different words.',
   'Type what you are looking for.',
+  'Get our app',
+  'On iPhone: tap Share, then Add to Home Screen.',
 ] as const
 
 // ---------- collecting text to translate ----------

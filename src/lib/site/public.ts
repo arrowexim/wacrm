@@ -66,7 +66,10 @@ export function storeMeta(data: StoreData | null, title?: string, description?: 
   return {
     title: { absolute: title ? `${title} | ${site}` : site },
     description: desc,
-    robots: { index: false },
+    // Store links stay out of search; a store on its own domain is indexed.
+    robots: { index: data.base === '' },
+    manifest: `${data.base ?? ''}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: site.slice(0, 30), statusBarStyle: 'default' },
     openGraph: { title: title || site, description: desc, siteName: site, ...(img ? { images: [{ url: img }] } : {}) },
     ...(p.google_verify ? { verification: { google: p.google_verify } } : {}),
     ...(data.doc.theme.favicon ? { icons: { icon: [{ url: data.doc.theme.favicon }] } } : {}),

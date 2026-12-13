@@ -15,6 +15,7 @@ import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
 import { BasketProvider, PriceList, useBasket } from "./basket";
 import { searchProducts } from "@/lib/site/search";
+import { InstallApp } from "./install-app";
 import { StoreI18nProvider, useStoreI18n } from "./i18n";
 import { languageOf, type Tr } from "@/lib/site/markets";
 
@@ -1059,6 +1060,7 @@ function StoreBody({
           }),
         )}
         <WhatsAppFloat ctx={ctx} />
+        {!editor && <InstallApp />}
       </BasketProvider>
       <Analytics ctx={ctx} />
     </div>
