@@ -60,7 +60,8 @@
     "menuSignOut": "Sign out",
     "emailCampaigns": "Email campaigns",
     "social": "Social",
-    "ads": "Ads"
+    "ads": "Ads",
+    "apps": "Apps"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -81,7 +82,8 @@
     "emailCampaigns": "Email campaigns",
     "apps": "Apps",
     "social": "Social",
-    "ads": "Ads"
+    "ads": "Ads",
+    "appStore": "App store"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"

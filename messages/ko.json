@@ -60,7 +60,8 @@
     "menuSignOut": "로그아웃",
     "emailCampaigns": "이메일 캠페인",
     "social": "소셜",
-    "ads": "광고"
+    "ads": "광고",
+    "apps": "앱"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -81,7 +82,8 @@
     "emailCampaigns": "이메일 캠페인",
     "apps": "앱",
     "social": "소셜",
-    "ads": "광고"
+    "ads": "광고",
+    "appStore": "앱 스토어"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"

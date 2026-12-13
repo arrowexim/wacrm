@@ -31,6 +31,7 @@ const pageTitles: Record<string, string> = {
   "/email-campaigns": "emailCampaigns",
   "/automations": "automations",
   "/settings": "settings",
+  "/apps": "appStore",
 };
 
 function getPageTitleKey(pathname: string): string {

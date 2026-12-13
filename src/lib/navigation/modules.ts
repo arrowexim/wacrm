@@ -9,7 +9,7 @@
 // ============================================================
 
 import {
-  BarChart3, Bell, Megaphone, Rocket, Bot, Boxes, LayoutDashboard, ListChecks, Mail, MessageSquare, Package, Radio, Receipt, Send, Share2, Store, Sun, Target, Users, UsersRound, Wallet, Zap, type LucideIcon,
+  Blocks, BarChart3, Bell, Megaphone, Rocket, Bot, Boxes, LayoutDashboard, ListChecks, Mail, MessageSquare, Package, Radio, Receipt, Send, Share2, Store, Sun, Target, Users, UsersRound, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
 
 export type ModuleGroup = "today" | "sell" | "marketing" | "stock" | "money";
@@ -60,6 +60,7 @@ export const MODULES: Module[] = [
   { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" },
   { id: "share", labelKey: "share", label: "Catalogue & website", hint: "Share links, photos, website chat", icon: Share2, href: "/share", appHref: "/app/share", group: "marketing" },
   { id: "automations", labelKey: "automations", label: "Automations", hint: "If this happens, do that", icon: Zap, href: "/automations", group: "marketing" },
+  { id: "apps", labelKey: "apps", label: "Apps", hint: "Connect channels, payments and tools", icon: Blocks, href: "/apps", group: "marketing" },
 
   { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/products", appHref: "/app/stock", group: "stock" },
   { id: "channels", labelKey: "channels", label: "Stores & marketplaces", hint: "Wix, Shopify, Etsy, eBay… orders and stock sync", icon: Store, href: "/channels", appHref: "/app/stores", group: "stock" },

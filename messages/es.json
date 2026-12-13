@@ -60,7 +60,8 @@
     "menuSignOut": "Cerrar sesión",
     "emailCampaigns": "Campañas de email",
     "social": "Redes sociales",
-    "ads": "Anuncios"
+    "ads": "Anuncios",
+    "apps": "Aplicaciones"
   },
   "Header": {
     "dashboard": "Panel",
@@ -81,7 +82,8 @@
     "emailCampaigns": "Campañas de email",
     "apps": "Aplicaciones",
     "social": "Redes sociales",
-    "ads": "Anuncios"
+    "ads": "Anuncios",
+    "appStore": "Tienda de aplicaciones"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"

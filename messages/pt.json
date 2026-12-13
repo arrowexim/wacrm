@@ -60,7 +60,8 @@
     "menuSignOut": "Sair",
     "emailCampaigns": "Campanhas de e-mail",
     "social": "Redes sociais",
-    "ads": "Anúncios"
+    "ads": "Anúncios",
+    "apps": "Aplicativos"
   },
   "Header": {
     "dashboard": "Painel",
@@ -81,7 +82,8 @@
     "emailCampaigns": "Campanhas de e-mail",
     "apps": "Aplicativos",
     "social": "Redes sociais",
-    "ads": "Anúncios"
+    "ads": "Anúncios",
+    "appStore": "Loja de aplicativos"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
