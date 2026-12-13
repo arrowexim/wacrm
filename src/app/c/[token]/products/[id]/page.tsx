@@ -23,5 +23,5 @@ export default async function StoreProduct({ params, searchParams }: P) {
   const product = data?.products.find((x) => x.id === id)
   if (!data || !product) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
-  return <Storefront data={data} template="product" base={`/c/${token}`} product={product} />
+  return <Storefront data={data} template="product" base={data.base ?? `/c/${token}`} product={product} />
 }

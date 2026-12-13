@@ -1,0 +1,39 @@
+// Custom store domains: cleaning what merchants type, and which hosts are
+// Orchidra's own (never treated as a store domain).
+
+/** The app's own hosts. Requests to any other host may be a store domain. */
+export function appHosts(): string[] {
+  const own = (process.env.APP_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+  const site = (() => {
+    try {
+      return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').host.toLowerCase()
+    } catch {
+      return 'crm.arrowexim.com'
+    }
+  })()
+  return Array.from(new Set([site, 'crm.arrowexim.com', ...own]))
+}
+
+/** Is this Host header one of ours (or a dev/preview host)? */
+export function isAppHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/:\d+$/, '')
+  if (!h || h === 'localhost' || /^[\d.]+$/.test(h) || h.endsWith('.localhost')) return true
+  if (h.endsWith('.hostingersite.com') || h.endsWith('.vercel.app')) return true
+  return appHosts().some((a) => a.replace(/:\d+$/, '') === h)
+}
+
+const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
+
+/** "https://Shop.Example.com/" → "shop.example.com"; null when it isn't a domain we can use. */
+export function cleanDomain(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  let d = raw.trim().toLowerCase()
+  d = d.replace(/^[a-z]+:\/\//, '').split('/')[0].split('?')[0].replace(/:\d+$/, '').replace(/\.$/, '')
+  if (d.length > 253 || !DOMAIN.test(d)) return null
+  if (!/\.[a-z]{2,}$/.test(d)) return null
+  if (isAppHost(d)) return null
+  return d
+}
+
+/** The DNS name that holds the ownership TXT record. */
+export const verifyName = (domain: string) => `_orchidra.${domain}`

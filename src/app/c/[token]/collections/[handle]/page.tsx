@@ -21,5 +21,5 @@ export default async function StoreCollection({ params, searchParams }: P) {
   const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
   if (!data || (handle !== 'all' && !data.collections.some((c) => c.handle === handle))) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
-  return <Storefront data={data} template="collection" base={`/c/${token}`} collection={handle} />
+  return <Storefront data={data} template="collection" base={data.base ?? `/c/${token}`} collection={handle} />
 }

@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { loadStore, type StoreData } from './data'
 import { cleanLibrary } from './library'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { sameHex, unlockCookieName, unlockCookieValue } from './password'
 
 type Link = { account_id: string; enabled: boolean; title: string | null; whatsapp: string | null; site?: unknown; site_library?: unknown; store_content?: unknown }
@@ -53,7 +53,8 @@ export async function storeFor(token: string, theme?: string | null, lang?: stri
   }
   const { data: pay } = await supabaseAdmin().from('store_payments').select('checkout_enabled, paypal_client_id, paypal_secret_enc').eq('account_id', link.account_id).maybeSingle()
   const checkout = !!(pay?.checkout_enabled && pay.paypal_client_id && pay.paypal_secret_enc)
-  return { ...data, previewTheme: previewing, locked, checkout }
+  const base = await storeBase(token)
+  return { ...data, previewTheme: previewing, locked, checkout, base, token }
 }
 
 export function storeMeta(data: StoreData | null, title?: string, description?: string, image?: string): Metadata {
@@ -88,4 +89,10 @@ export async function checkoutLink(token: string): Promise<{ accountId: string; 
     title = (data?.name as string | undefined) || 'Store'
   }
   return { accountId: link.account_id, title: title.slice(0, 120), locked }
+}
+
+/** Link prefix for a store's pages: "" when the buyer is on the store's own domain. */
+export async function storeBase(token: string): Promise<string> {
+  const h = await headers()
+  return h.get('x-orchidra-domain') ? '' : `/c/${token}`
 }

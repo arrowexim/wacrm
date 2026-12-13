@@ -39,6 +39,10 @@ export interface StoreData {
   locked?: boolean
   /** Set when showing a draft theme from the library. */
   previewTheme?: string | null
+  /** Link prefix for store pages: "/c/<token>", or "" on a custom domain. */
+  base?: string
+  /** The store link's token (for checkout). */
+  token?: string
   /** Buyers can pay for the basket on the store (PayPal connected and turned on). */
   checkout?: boolean
   /** Buyer's language ("en" when not translated). */

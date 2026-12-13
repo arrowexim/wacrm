@@ -25,5 +25,5 @@ export default async function StoreArticle({ params, searchParams }: P) {
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
   const post = data.content.posts.find((p) => p.handle === handle)
   if (!post) notFound()
-  return <Storefront data={data} template="article" base={`/c/${token}`} post={post} />
+  return <Storefront data={data} template="article" base={data.base ?? `/c/${token}`} post={post} />
 }

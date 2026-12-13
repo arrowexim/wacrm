@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ShareManager, type ShareTab } from "@/components/share/share-manager";
 
-const TABS: ShareTab[] = ["website", "orders", "payments", "pages", "blog", "navigation", "preferences", "embeds", "markets", "catalogue", "chat", "photos"];
+const TABS: ShareTab[] = ["website", "orders", "payments", "domains", "pages", "blog", "navigation", "preferences", "embeds", "markets", "catalogue", "chat", "photos"];
 
 function Inner() {
   const t = useSearchParams().get("tab") as ShareTab | null;

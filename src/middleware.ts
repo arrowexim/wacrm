@@ -1,8 +1,49 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/auth/safe-next'
+import { isAppHost } from '@/lib/store/domains'
+
+// Custom store domains: shop.example.com → the store at /c/<token>.
+// Looked up with the service key (only the token is read) and cached.
+const domainCache = new Map<string, { token: string | null; at: number }>()
+async function storeTokenFor(host: string): Promise<string | null> {
+  const hit = domainCache.get(host)
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.token
+  let token: string | null = null
+  try {
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (base && key) {
+      const h = { apikey: key, Authorization: `Bearer ${key}` }
+      const d = await fetch(`${base}/rest/v1/store_domains?select=account_id&verified_at=not.is.null&domain=eq.${encodeURIComponent(host)}`, { headers: h, cache: 'no-store' }).then((r) => (r.ok ? r.json() : []))
+      const account = (d as { account_id?: string }[])[0]?.account_id
+      if (account) {
+        const l = await fetch(`${base}/rest/v1/catalogue_links?select=token&enabled=eq.true&account_id=eq.${account}`, { headers: h, cache: 'no-store' }).then((r) => (r.ok ? r.json() : []))
+        token = (l as { token?: string }[])[0]?.token ?? null
+      }
+    }
+  } catch {
+    token = null
+  }
+  if (domainCache.size > 2000) domainCache.clear()
+  domainCache.set(host, { token, at: Date.now() })
+  return token
+}
 
 export async function middleware(request: NextRequest) {
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '')
+  if (host && !isAppHost(host)) {
+    const path = request.nextUrl.pathname
+    // An unknown host falls through to the app as before.
+    const token = path.startsWith('/api/') || path.startsWith('/_next/') ? null : await storeTokenFor(host)
+    if (token) {
+      const url = request.nextUrl.clone()
+      if (!path.startsWith(`/c/${token}`)) url.pathname = `/c/${token}${path === '/' ? '' : path}`
+      const headers = new Headers(request.headers)
+      headers.set('x-orchidra-domain', host)
+      return NextResponse.rewrite(url, { request: { headers } })
+    }
+  }
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(

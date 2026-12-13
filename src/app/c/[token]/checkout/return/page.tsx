@@ -2,7 +2,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { checkoutLink } from '@/lib/site/public'
+import { checkoutLink, storeBase } from '@/lib/site/public'
 import { findOrder, loadPayments, settleOrder } from '@/lib/store/orders'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export default async function CheckoutReturn({ params, searchParams }: P) {
       problem = true
     }
   }
-  const home = `/c/${token}`
+  const home = (await storeBase(token)) || '/'
   const paid = status === 'paid'
   const title = paid ? 'Thank you, your order is paid' : status === 'cancelled' ? 'Payment cancelled' : status === 'failed' ? 'We need to check this payment' : 'Payment not finished yet'
   const body = paid

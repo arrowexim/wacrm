@@ -20,5 +20,5 @@ export default async function StoreHome({ params, searchParams }: P) {
   const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
   if (!data) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
-  return <Storefront data={data} template="home" base={`/c/${token}`} />
+  return <Storefront data={data} template="home" base={data.base ?? `/c/${token}`} />
 }

@@ -10,8 +10,9 @@ import { cn } from "@/lib/utils";
 import { ThemesPage } from "@/components/site/themes-page";
 import { StoreContentPanel, type ContentTab } from "@/components/site/store-content";
 import { StoreOrders, StorePayments } from "@/components/site/store-orders";
+import { StoreDomains } from "@/components/site/store-domains";
 
-export type ShareTab = "website" | "orders" | "payments" | ContentTab | "catalogue" | "chat" | "photos";
+export type ShareTab = "website" | "orders" | "payments" | "domains" | ContentTab | "catalogue" | "chat" | "photos";
 
 interface CatLink {
   token: string;
@@ -56,6 +57,7 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
         <button onClick={() => setTab("website")} className={chip(tab === "website")}>Themes</button>
         <button onClick={() => setTab("orders")} className={chip(tab === "orders")}>Orders</button>
         <button onClick={() => setTab("payments")} className={chip(tab === "payments")}>Payments</button>
+        <button onClick={() => setTab("domains")} className={chip(tab === "domains")}>Domains</button>
         <button onClick={() => setTab("pages")} className={chip(tab === "pages")}>Pages</button>
         <button onClick={() => setTab("blog")} className={chip(tab === "blog")}>Blog posts</button>
         <button onClick={() => setTab("navigation")} className={chip(tab === "navigation")}>Navigation</button>
@@ -66,7 +68,7 @@ export function ShareManager({ initialTab = "catalogue" }: { initialTab?: ShareT
         <button onClick={() => setTab("chat")} className={chip(tab === "chat")}>Website chat</button>
         <button onClick={() => setTab("photos")} className={chip(tab === "photos")}>Product photos</button>
       </div>
-      {tab === "website" ? <ThemesPage /> : tab === "orders" ? <StoreOrders /> : tab === "payments" ? <StorePayments /> : tab === "pages" || tab === "blog" || tab === "navigation" || tab === "preferences" || tab === "embeds" || tab === "markets" ? <StoreContentPanel key={tab} tab={tab} /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
+      {tab === "website" ? <ThemesPage /> : tab === "orders" ? <StoreOrders /> : tab === "payments" ? <StorePayments /> : tab === "domains" ? <StoreDomains /> : tab === "pages" || tab === "blog" || tab === "navigation" || tab === "preferences" || tab === "embeds" || tab === "markets" ? <StoreContentPanel key={tab} tab={tab} /> : <div className="w-full max-w-3xl">{tab === "catalogue" ? <Catalogue /> : tab === "chat" ? <WebsiteChat /> : <Photos />}</div>}
     </div>
   );
 }

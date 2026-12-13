@@ -25,8 +25,8 @@ export default async function StorePage({ params, searchParams }: P) {
   const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
   if (!data) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
-  if (handle in BUILT_IN) return <Storefront data={data} template={handle as 'about' | 'contact'} base={`/c/${token}`} />
+  if (handle in BUILT_IN) return <Storefront data={data} template={handle as 'about' | 'contact'} base={data.base ?? `/c/${token}`} />
   const page = data.content.pages.find((p) => p.handle === handle)
   if (!page) notFound()
-  return <Storefront data={data} template="page" base={`/c/${token}`} page={page} />
+  return <Storefront data={data} template="page" base={data.base ?? `/c/${token}`} page={page} />
 }
