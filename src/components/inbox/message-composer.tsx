@@ -588,7 +588,7 @@ export function MessageComposer({
   // ---- Render --------------------------------------------------------
 
   return (
-    <div className="border-t border-border bg-card p-3">
+    <div className="border-t border-border/60 bg-card/80 px-3 pb-2 pt-3 backdrop-blur-xl sm:px-5">
       {replyTo && (
         <div className="mb-2">
           <ReplyQuote
@@ -681,7 +681,7 @@ export function MessageComposer({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 rounded-[22px] border border-border/70 bg-background/80 p-1.5 shadow-[0_10px_30px_-18px_rgba(0,0,0,.5)] focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10">
           {/* Action buttons. On mobile this group wraps to its own row
               below the textarea (basis-full + order-2) so the input gets
               the full width; on sm+ it sits inline before the textarea. */}
@@ -820,7 +820,7 @@ export function MessageComposer({
             // The placeholder text also surfaces the read-only state.
             title={readOnly ? t("readOnlyTitle") : undefined}
             className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
+              "order-1 min-w-0 flex-1 resize-none rounded-2xl border border-transparent bg-transparent px-3 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors sm:order-2",
               (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
             )}
           />
@@ -831,7 +831,7 @@ export function MessageComposer({
             gateReason={tGate("reasons.sendMessages")}
             disabled={!text.trim() || sessionExpired || sending}
             onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+            className="order-1 h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#25d366] to-[#128c7e] p-0 text-white shadow-[0_8px_20px_-8px_#25d366] hover:opacity-90 disabled:opacity-40 sm:order-3"
           >
             <Send className="h-4 w-4" />
           </GatedButton>

@@ -177,21 +177,26 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
       <ScrollArea className="flex-1">
         <div className="p-4">
           {/* Contact Info */}
-          <div className="flex flex-col items-center text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-semibold text-foreground">
+          <div className="relative -mx-4 -mt-4 mb-1 h-20 bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--primary)_45%,transparent),transparent_70%),radial-gradient(ellipse_at_bottom_right,color-mix(in_oklab,#25d366_35%,transparent),transparent_70%)]" aria-hidden="true" />
+          <div className="-mt-12 flex flex-col items-center text-center">
+            <div
+              className="flex h-20 w-20 items-center justify-center rounded-full text-2xl font-semibold text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,.6)] ring-4 ring-card"
+              style={{ background: `linear-gradient(135deg, hsl(${[...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)} 65% 55%), hsl(${([...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0) + 40) % 360} 70% 42%))` }}
+            >
               {contact.avatar_url ? (
                 <img
                   src={contact.avatar_url}
                   alt={displayName}
-                  className="h-16 w-16 rounded-full object-cover"
+                  className="h-20 w-20 rounded-full object-cover"
                 />
               ) : (
                 initials
               )}
             </div>
-            <h3 className="mt-3 text-sm font-semibold text-foreground">
+            <h3 className="mt-3 font-display text-xl text-foreground">
               {displayName}
             </h3>
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#25d366]/10 px-2 py-0.5 text-[10px] font-medium text-[#1fae55]"><span className="size-1.5 rounded-full bg-[#25d366]" /> WhatsApp</span>
             {contact.company && (
               <p className="text-xs text-muted-foreground">{contact.company}</p>
             )}
@@ -202,7 +207,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
             <button
               onClick={handleCopyPhone}
               style={{ cursor: "pointer" }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
+              className="flex w-full items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
             >
               <Phone className="h-4 w-4 text-muted-foreground" />
               <span className="flex-1 text-left">

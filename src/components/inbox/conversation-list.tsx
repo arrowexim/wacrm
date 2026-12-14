@@ -227,17 +227,42 @@ export function ConversationList({
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-80">
-      {/* Search + Filter */}
-      <div className="space-y-2 border-b border-border p-3">
+    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-[340px]">
+      {/* Title, search and filters */}
+      <div className="space-y-3 border-b border-border px-4 pb-3 pt-4">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#25d366] to-[#128c7e] text-white shadow-[0_6px_18px_-6px_#25d366]">
+            <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.84 9.84 0 0 0 12.04 2Zm5.8 14.07c-.24.68-1.42 1.3-1.95 1.36-.5.06-1.12.09-1.81-.11a16.4 16.4 0 0 1-1.64-.61c-2.89-1.25-4.77-4.16-4.92-4.35-.14-.19-1.17-1.56-1.17-2.98 0-1.42.75-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18.01.42-.07.65.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.74 1.22 1.58 1.97 1.09.97 2 1.27 2.29 1.41.29.14.46.12.62-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.37Z"/></svg>
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-2xl leading-none">WhatsApp</h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{filtered.length} conversations{conversations.some((c) => c.unread_count > 0) ? ` · ${conversations.filter((c) => c.unread_count > 0).length} unread` : ""}</p>
+          </div>
+        </div>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={handleSearchChange}
             placeholder={t("searchPlaceholder")}
-            className="border-border bg-muted pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50"
+            className="h-10 rounded-xl border-transparent bg-muted/70 pl-9 text-sm text-foreground placeholder-muted-foreground focus:border-primary/50 focus:bg-background"
           />
+        </div>
+        <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5">
+          {FILTER_OPTIONS.slice(0, 4).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={filter === opt.value}
+              onClick={() => setFilter(opt.value)}
+              className={cn(
+                "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition",
+                filter === opt.value ? "bg-foreground text-background shadow" : "bg-muted/70 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -460,38 +485,43 @@ function ConversationItem({
     <button
       onClick={handleClick}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        "relative mx-2 my-0.5 flex w-[calc(100%-1rem)] items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60",
+        isActive && "bg-gradient-to-r from-primary/15 to-primary/5 ring-1 ring-primary/25 hover:bg-primary/10"
       )}
     >
+      {isActive && <span aria-hidden="true" className="absolute inset-y-3 left-0 w-1 rounded-full bg-primary" />}
       {/* Avatar */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
-        {contact?.avatar_url ? (
-          <img
-            src={contact.avatar_url}
-            alt={displayName}
-            className="h-10 w-10 rounded-full object-cover"
-          />
-        ) : (
-          initials
-        )}
+      <div className="relative shrink-0">
+        <div
+          className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold text-white shadow-sm"
+          style={{ background: `linear-gradient(135deg, hsl(${[...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)} 65% 55%), hsl(${([...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0) + 40) % 360} 70% 42%))` }}
+        >
+          {contact?.avatar_url ? (
+            <img src={contact.avatar_url} alt={displayName} className="h-11 w-11 rounded-full object-cover" />
+          ) : (
+            initials
+          )}
+        </div>
+        <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-[#25d366] ring-2 ring-card">
+          <span className="size-1.5 rounded-full bg-white" />
+        </span>
       </div>
 
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
+          <span className={cn("truncate text-sm text-foreground", conversation.unread_count > 0 ? "font-semibold" : "font-medium")}>
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
+          <span className={cn("shrink-0 text-[10px]", conversation.unread_count > 0 ? "font-semibold text-[#1fae55]" : "text-muted-foreground")}>{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground">
+          <p className={cn("truncate text-xs", conversation.unread_count > 0 ? "text-foreground/80" : "text-muted-foreground")}>
             {conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#25d366] px-1.5 text-[10px] font-bold text-white shadow-sm">
                 {conversation.unread_count}
               </span>
             )}

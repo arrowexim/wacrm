@@ -169,7 +169,7 @@ const STATUS_OPTIONS: { label: string; value: ConversationStatus; color: string 
  * if we ever switch the asset, both spots update together.
  */
 const DOODLE_BG_CLASSES =
-  "bg-background bg-[url('/inbox-doodle.svg')] bg-repeat";
+  "bg-background bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_left,color-mix(in_oklab,#25d366_8%,transparent),transparent_50%),url('/inbox-doodle.svg')] bg-repeat";
 
 export function MessageThread({
   conversation,
@@ -977,15 +977,17 @@ export function MessageThread({
   if (!conversation || !contact) {
     return (
       <div className={cn("flex flex-1 flex-col items-center justify-center", DOODLE_BG_CLASSES)}>
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-          <MessageSquare className="h-8 w-8 text-muted-foreground" />
+        <div className="flex flex-col items-center rounded-3xl border border-border/60 bg-card/70 px-10 py-9 text-center shadow-[0_30px_80px_-40px_rgba(0,0,0,.5)] backdrop-blur-xl">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#25d366] to-[#128c7e] shadow-[0_14px_30px_-12px_#25d366]">
+            <MessageSquare className="h-8 w-8 text-white" />
+          </div>
+          <h3 className="mt-4 font-display text-2xl text-foreground">
+            {t("selectConversation")}
+          </h3>
+          <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+            {t("selectConversationHint")}
+          </p>
         </div>
-        <h3 className="mt-4 text-sm font-medium text-muted-foreground">
-          {t("selectConversation")}
-        </h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("selectConversationHint")}
-        </p>
       </div>
     );
   }
@@ -1013,7 +1015,7 @@ export function MessageThread({
     <div className={cn("flex min-w-0 flex-1 flex-col", DOODLE_BG_CLASSES)}>
       {/* Header — solid card surface sits on top of the doodle so the
           name/avatar/dropdowns stay legible. */}
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-3 sm:px-4">
+      <div className="z-10 flex items-center justify-between gap-2 border-b border-border/60 bg-card/80 px-3 py-2.5 backdrop-blur-xl sm:px-5">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {/* Back-to-list button — mobile only. Hidden on lg+ where the
               conversation list is always visible next to the thread. */}
@@ -1027,11 +1029,17 @@ export function MessageThread({
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
-            {displayName.charAt(0).toUpperCase()}
+          <div className="relative flex-shrink-0">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold text-white shadow-sm"
+              style={{ background: `linear-gradient(135deg, hsl(${[...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)} 65% 55%), hsl(${([...displayName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0) + 40) % 360} 70% 42%))` }}
+            >
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+            {!sessionInfo.expired && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#25d366] ring-2 ring-card" />}
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
+            <h2 className="truncate text-[15px] font-semibold text-foreground">{displayName}</h2>
             <p className="truncate text-xs text-muted-foreground">
               {contactHandle(contact)}
             </p>
@@ -1041,8 +1049,8 @@ export function MessageThread({
           <Badge
             variant="outline"
             className={cn(
-              "ml-1 hidden gap-1 border-border text-[10px] sm:inline-flex sm:ml-2",
-              sessionInfo.expired ? "text-red-400" : "text-primary"
+              "ml-1 hidden gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium sm:inline-flex sm:ml-2",
+              sessionInfo.expired ? "border-red-500/30 bg-red-500/10 text-red-400" : "border-[#25d366]/30 bg-[#25d366]/10 text-[#1fae55]"
             )}
           >
             <Clock className="h-3 w-3" />
