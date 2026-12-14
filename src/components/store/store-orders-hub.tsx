@@ -56,7 +56,7 @@ export function StoreOrdersHub() {
       }
     >
       {open > 0 && (
-        <button type="button" onClick={() => setView("unfulfilled")} className={cn(card, "flex items-center gap-3 px-4 py-3 text-left text-[13px] hover:bg-[#f7f7f7] dark:hover:bg-[#262626]")}>
+        <button type="button" onClick={() => setView("unfulfilled")} className={cn(card, "flex items-center gap-3 px-4 py-3 text-left text-[13px] hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]")}>
           <Package className="size-4" aria-hidden="true" />
           <span><b>{open} order{open === 1 ? "" : "s"}</b> to fulfil</span>
         </button>
@@ -66,7 +66,7 @@ export function StoreOrdersHub() {
           <Tabs value={view} onChange={setView} items={[["all", "All"], ["unfulfilled", "Unfulfilled"], ["unpaid", "Unpaid"], ["done", "Fulfilled"]]} />
           <SearchBox value={q} onChange={setQ} placeholder="Search by number, buyer, country or product" />
           <label className="sr-only" htmlFor="order-source">Channel</label>
-          <select id="order-source" value={source} onChange={(e) => setSource(e.target.value)} className="min-h-8 rounded-lg border border-black/10 bg-white px-2 text-[13px] dark:border-white/15 dark:bg-[#2a2a2a]">
+          <select id="order-source" value={source} onChange={(e) => setSource(e.target.value)} className="min-h-8 rounded-lg border border-black/10 bg-white px-2 text-[13px] dark:border-white/15 dark:bg-[#221a35]">
             <option value="all">All channels</option>
             {sources.map((s) => (
               <option key={s} value={s}>{sourceLabel(s)}</option>
@@ -77,7 +77,7 @@ export function StoreOrdersHub() {
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <Inbox className="size-8 text-[#8a8a8a]" aria-hidden="true" />
+            <Inbox className="size-8 text-[#8a80a0]" aria-hidden="true" />
             <p className={cn("text-[13px]", muted)}>No orders here.</p>
           </div>
         ) : (
@@ -225,7 +225,7 @@ export function StoreOrderPage({ id }: { id: string }) {
           <section className={cn(card, "flex flex-col gap-2 p-4 text-[13px]")}>
             <h2 className="flex items-center gap-2 font-semibold"><User className="size-4" aria-hidden="true" /> Customer</h2>
             <p className="m-0 font-medium">{o?.buyer ?? w?.buyer_name}</p>
-            {(o?.email ?? w?.buyer_email) && <a href={`mailto:${o?.email ?? w?.buyer_email}`} className="text-[#005bd3] hover:underline dark:text-[#7aa7ff]">{o?.email ?? w?.buyer_email}</a>}
+            {(o?.email ?? w?.buyer_email) && <a href={`mailto:${o?.email ?? w?.buyer_email}`} className="text-[#5b3df0] hover:underline dark:text-[#7aa7ff]">{o?.email ?? w?.buyer_email}</a>}
             {(o?.phone ?? w?.buyer_phone) && <span>{o?.phone ?? w?.buyer_phone}</span>}
           </section>
           <section className={cn(card, "flex flex-col gap-2 p-4 text-[13px]")}>

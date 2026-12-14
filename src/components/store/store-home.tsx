@@ -80,13 +80,13 @@ export function StoreHome() {
         ].map((k) => {
           const body = (
             <>
-              <div className="text-xs font-medium text-[#616161] dark:text-[#a8a8a8]">{k.label}</div>
+              <div className="text-xs font-medium text-[#6b6280] dark:text-[#a59cb8]">{k.label}</div>
               <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{k.value}</div>
-              <div className="mt-1 text-xs text-[#616161] dark:text-[#a8a8a8]">{k.note}</div>
+              <div className="mt-1 text-xs text-[#6b6280] dark:text-[#a59cb8]">{k.note}</div>
             </>
           );
           return k.href ? (
-            <Link key={k.label} href={k.href} className={cn(card, "p-4 transition-colors hover:bg-[#f7f7f7] dark:hover:bg-[#262626]")}>{body}</Link>
+            <Link key={k.label} href={k.href} className={cn(card, "p-4 transition-colors hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]")}>{body}</Link>
           ) : (
             <div key={k.label} className={cn(card, "p-4")}>{body}</div>
           );
@@ -97,22 +97,22 @@ export function StoreHome() {
         <section aria-labelledby="recent-orders" className={cn(card, "lg:col-span-2")}>
           <div className="flex items-center justify-between border-b border-black/5 px-4 py-3 dark:border-white/10">
             <h2 id="recent-orders" className="text-sm font-semibold">Latest orders</h2>
-            <Link href="/store/orders" className="text-sm text-[#005bd3] dark:text-[#7aa7ff]">All orders</Link>
+            <Link href="/store/orders" className="text-sm text-[#5b3df0] dark:text-[#7aa7ff]">All orders</Link>
           </div>
           {!orders ? (
-            <p className="p-5 text-sm text-[#616161] dark:text-[#a8a8a8]">Loading…</p>
+            <p className="p-5 text-sm text-[#6b6280] dark:text-[#a59cb8]">Loading…</p>
           ) : orders.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-10 text-center">
-              <ShoppingBag className="size-8 text-[#616161] dark:text-[#a8a8a8]" aria-hidden="true" />
-              <p className="text-sm text-[#616161] dark:text-[#a8a8a8]">No orders yet. They show here from your website and marketplaces.</p>
+              <ShoppingBag className="size-8 text-[#6b6280] dark:text-[#a59cb8]" aria-hidden="true" />
+              <p className="text-sm text-[#6b6280] dark:text-[#a59cb8]">No orders yet. They show here from your website and marketplaces.</p>
             </div>
           ) : (
             <ul className="divide-y divide-black/5 dark:divide-white/10">
               {orders.slice(0, 6).map((o) => (
                 <li key={o.key} className="flex items-center gap-3 px-5 py-3 text-sm">
                   <span className="w-20 flex-none font-medium">{o.number}</span>
-                  <span className="min-w-0 flex-1 truncate">{o.buyer}<span className="text-[#616161] dark:text-[#a8a8a8]">{o.country ? ` · ${o.country}` : ""}</span></span>
-                  <span className="hidden rounded-full bg-[#f1f1f1] px-2 dark:bg-[#2a2a2a] py-0.5 text-xs sm:inline">{sourceLabel(o.source)}</span>
+                  <span className="min-w-0 flex-1 truncate">{o.buyer}<span className="text-[#6b6280] dark:text-[#a59cb8]">{o.country ? ` · ${o.country}` : ""}</span></span>
+                  <span className="hidden rounded-full bg-[#f4f0f9] px-2 dark:bg-[#221a35] py-0.5 text-xs sm:inline">{sourceLabel(o.source)}</span>
                   <span className="w-24 flex-none text-right font-medium tabular-nums">{money(o.total, o.currency)}</span>
                 </li>
               ))}
@@ -124,17 +124,17 @@ export function StoreHome() {
           {setup && left > 0 && (
             <section aria-labelledby="setup" className={cn(card, "p-5")}>
               <h2 id="setup" className="text-sm font-semibold">Set up your store</h2>
-              <p className="mt-1 text-xs text-[#616161] dark:text-[#a8a8a8]">{steps.length - left} of {steps.length} done</p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#f1f1f1] dark:bg-[#2a2a2a]" aria-hidden="true">
-                <div className="h-full rounded-full bg-[#303030] dark:bg-white" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
+              <p className="mt-1 text-xs text-[#6b6280] dark:text-[#a59cb8]">{steps.length - left} of {steps.length} done</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#f4f0f9] dark:bg-[#221a35]" aria-hidden="true">
+                <div className="h-full rounded-full bg-[#6d4cff] dark:bg-[#8f7bff]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
               </div>
               <ul className="mt-3 flex flex-col gap-1">
                 {steps.map((s) => (
                   <li key={s.label}>
-                    <Link href={s.href} className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm hover:bg-[#f7f7f7] dark:hover:bg-[#262626]">
-                      {s.done ? <Check className="size-4 text-emerald-600" aria-label="Done" /> : <Circle className="size-4 text-[#616161] dark:text-[#a8a8a8]" aria-label="To do" />}
-                      <span className={cn("flex-1", s.done && "text-[#616161] dark:text-[#a8a8a8] line-through")}>{s.label}</span>
-                      {!s.done && <ArrowRight className="size-3.5 text-[#616161] dark:text-[#a8a8a8]" aria-hidden="true" />}
+                    <Link href={s.href} className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]">
+                      {s.done ? <Check className="size-4 text-emerald-600" aria-label="Done" /> : <Circle className="size-4 text-[#6b6280] dark:text-[#a59cb8]" aria-label="To do" />}
+                      <span className={cn("flex-1", s.done && "text-[#6b6280] dark:text-[#a59cb8] line-through")}>{s.label}</span>
+                      {!s.done && <ArrowRight className="size-3.5 text-[#6b6280] dark:text-[#a59cb8]" aria-hidden="true" />}
                     </Link>
                   </li>
                 ))}
@@ -144,12 +144,12 @@ export function StoreHome() {
           <section aria-labelledby="stock" className={cn(card, "p-5")}>
             <div className="flex items-center justify-between">
               <h2 id="stock" className="text-sm font-semibold">Running low</h2>
-              <Link href="/store/inventory" className="text-sm text-[#005bd3] dark:text-[#7aa7ff]">Inventory</Link>
+              <Link href="/store/inventory" className="text-sm text-[#5b3df0] dark:text-[#7aa7ff]">Inventory</Link>
             </div>
             {!low ? (
-              <p className="mt-3 text-sm text-[#616161] dark:text-[#a8a8a8]">Loading…</p>
+              <p className="mt-3 text-sm text-[#6b6280] dark:text-[#a59cb8]">Loading…</p>
             ) : low.length === 0 ? (
-              <p className="mt-3 flex items-center gap-2 text-sm text-[#616161] dark:text-[#a8a8a8]"><Boxes className="size-4" aria-hidden="true" />Nothing is under its alert level.</p>
+              <p className="mt-3 flex items-center gap-2 text-sm text-[#6b6280] dark:text-[#a59cb8]"><Boxes className="size-4" aria-hidden="true" />Nothing is under its alert level.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2 text-sm">
                 {low.slice(0, 6).map(({ p, v }) => (

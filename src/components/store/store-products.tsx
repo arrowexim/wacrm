@@ -38,14 +38,14 @@ export function Thumb({ src, name, size = 36 }: { src: string | null; name: stri
     // eslint-disable-next-line @next/next/no-img-element -- product photos come from many hosts
     <img src={src} alt="" width={size} height={size} className="flex-none rounded-md border border-black/10 bg-white object-cover dark:border-white/10" style={{ width: size, height: size }} />
   ) : (
-    <span aria-hidden="true" className="flex flex-none items-center justify-center rounded-md border border-black/10 bg-[#f7f7f7] text-[11px] font-semibold text-[#8a8a8a] dark:border-white/10 dark:bg-[#2a2a2a]" style={{ width: size, height: size }}>
+    <span aria-hidden="true" className="flex flex-none items-center justify-center rounded-md border border-black/10 bg-[#f8f6fb] text-[11px] font-semibold text-[#8a80a0] dark:border-white/10 dark:bg-[#221a35]" style={{ width: size, height: size }}>
       {name.slice(0, 1).toUpperCase()}
     </span>
   );
 }
 
 export function Pill({ tone, children }: { tone: "green" | "yellow" | "grey" | "red" | "blue"; children: React.ReactNode }) {
-  const c = { green: "bg-[#affebf] text-[#014b40]", yellow: "bg-[#ffeb78] text-[#4f4700]", grey: "bg-[#e3e3e3] text-[#616161] dark:bg-[#333] dark:text-[#bbb]", red: "bg-[#fedad9] text-[#8e1f0b]", blue: "bg-[#e0f0ff] text-[#00527c]" }[tone];
+  const c = { green: "bg-[#affebf] text-[#014b40]", yellow: "bg-[#ffeb78] text-[#4f4700]", grey: "bg-[#ebe5f3] text-[#6b6280] dark:bg-[#333] dark:text-[#bbb]", red: "bg-[#fedad9] text-[#8e1f0b]", blue: "bg-[#e0f0ff] text-[#00527c]" }[tone];
   return <span className={cn("inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-medium capitalize", c)}>{children}</span>;
 }
 
@@ -53,7 +53,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   return (
     <div role="tablist" className="flex flex-wrap gap-1">
       {items.map(([v, l]) => (
-        <button key={v} type="button" role="tab" aria-selected={value === v} onClick={() => onChange(v)} className={cn("min-h-7 rounded-lg px-2.5 text-[13px] font-medium", value === v ? "bg-[#e3e3e3] text-[#303030] dark:bg-[#333] dark:text-white" : `${muted} hover:bg-black/5 dark:hover:bg-white/10`)}>
+        <button key={v} type="button" role="tab" aria-selected={value === v} onClick={() => onChange(v)} className={cn("min-h-7 rounded-lg px-2.5 text-[13px] font-medium", value === v ? "bg-[#ebe5f3] text-[#2a2238] dark:bg-[#333] dark:text-white" : `${muted} hover:bg-black/5 dark:hover:bg-white/10`)}>
           {l}
         </button>
       ))}
@@ -63,8 +63,8 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="flex min-h-8 flex-1 items-center gap-2 rounded-lg border border-black/10 bg-white px-2.5 dark:border-white/15 dark:bg-[#2a2a2a]">
-      <Search className="size-4 text-[#8a8a8a]" aria-hidden="true" />
+    <label className="flex min-h-8 flex-1 items-center gap-2 rounded-lg border border-black/10 bg-white px-2.5 dark:border-white/15 dark:bg-[#221a35]">
+      <Search className="size-4 text-[#8a80a0]" aria-hidden="true" />
       <span className="sr-only">{placeholder}</span>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
     </label>
@@ -82,8 +82,8 @@ export function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-const thead = "border-b border-black/5 bg-[#f7f7f7] dark:border-white/10 dark:bg-[#262626]";
-const trow = "border-b border-black/5 last:border-0 hover:bg-[#f7f7f7] dark:border-white/10 dark:hover:bg-[#262626]";
+const thead = "border-b border-black/5 bg-[#f8f6fb] dark:border-white/10 dark:bg-[#1d1530]";
+const trow = "border-b border-black/5 last:border-0 hover:bg-[#f8f6fb] dark:border-white/10 dark:hover:bg-[#1d1530]";
 export const tableStyles = { thead, trow };
 
 // ─── Products list ──────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ export function StoreProducts() {
           <Tabs value={tab} onChange={setTab} items={[["all", "All"], ["active", "Active"], ["archived", "Archived"]]} />
           <SearchBox value={q} onChange={setQ} placeholder="Search products, variants or SKU" />
           <label className="sr-only" htmlFor="p-cat">Collection</label>
-          <select id="p-cat" value={cat} onChange={(e) => setCat(e.target.value)} className="min-h-8 max-w-[14rem] rounded-lg border border-black/10 bg-white px-2 text-[13px] dark:border-white/15 dark:bg-[#2a2a2a]">
+          <select id="p-cat" value={cat} onChange={(e) => setCat(e.target.value)} className="min-h-8 max-w-[14rem] rounded-lg border border-black/10 bg-white px-2 text-[13px] dark:border-white/15 dark:bg-[#221a35]">
             <option value="all">All collections</option>
             {cats.map((c) => (
               <option key={c} value={c}>{c}</option>
@@ -188,7 +188,7 @@ export function StoreProducts() {
           </select>
         </div>
         {picked.size > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-black/5 bg-[#f7f7f7] px-3 py-2 text-[13px] dark:border-white/10 dark:bg-[#262626]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-black/5 bg-[#f8f6fb] px-3 py-2 text-[13px] dark:border-white/10 dark:bg-[#1d1530]">
             <span className="font-medium">{picked.size} selected</span>
             <button type="button" className={btn} disabled={busy} onClick={() => bulk("activate")}>Set as active</button>
             <button type="button" className={btn} disabled={busy} onClick={() => confirm(`Archive ${picked.size} products? They stop showing to buyers and the AI agent.`) && bulk("archive")}>Archive</button>
@@ -210,7 +210,7 @@ export function StoreProducts() {
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <Tag className="size-8 text-[#8a8a8a]" aria-hidden="true" />
+            <Tag className="size-8 text-[#8a80a0]" aria-hidden="true" />
             <p className={cn("text-[13px]", muted)}>No products match.</p>
           </div>
         ) : (
@@ -233,7 +233,7 @@ export function StoreProducts() {
                   const stock = p.variants.reduce((s, v) => s + Number(v.qty), 0);
                   const on = picked.has(p.id);
                   return (
-                    <tr key={p.id} onClick={() => router.push(`/store/products/${p.id}`)} className={cn("cursor-pointer", trow, on && "bg-[#f1f1f1] dark:bg-[#262626]")}>
+                    <tr key={p.id} onClick={() => router.push(`/store/products/${p.id}`)} className={cn("cursor-pointer", trow, on && "bg-[#f4f0f9] dark:bg-[#1d1530]")}>
                       <td className={td} onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
@@ -350,7 +350,7 @@ function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChan
                 // eslint-disable-next-line @next/next/no-img-element -- product photos come from many hosts
                 <img src={f.image_url} alt="" className="size-28 rounded-lg border border-black/10 object-cover" />
               ) : (
-                <span className="flex size-28 items-center justify-center rounded-lg border border-dashed border-black/20 text-[#8a8a8a]"><ImageOff className="size-6" aria-label="No photo" /></span>
+                <span className="flex size-28 items-center justify-center rounded-lg border border-dashed border-black/20 text-[#8a80a0]"><ImageOff className="size-6" aria-label="No photo" /></span>
               )}
               <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-[13px] font-medium">
                 Photo link
@@ -371,7 +371,7 @@ function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChan
                 <ul className="max-h-[460px] overflow-y-auto border-b border-black/5 p-2 dark:border-white/10 md:border-b-0 md:border-r" aria-label="Variants">
                   {variants.map((x) => (
                     <li key={x.id}>
-                      <button type="button" onClick={() => setSel(x.id)} aria-current={x.id === v.id} className={cn("flex w-full items-center gap-2 rounded-lg p-2 text-left", x.id === v.id ? "bg-[#f1f1f1] dark:bg-[#2a2a2a]" : "hover:bg-[#f7f7f7] dark:hover:bg-[#262626]")}>
+                      <button type="button" onClick={() => setSel(x.id)} aria-current={x.id === v.id} className={cn("flex w-full items-center gap-2 rounded-lg p-2 text-left", x.id === v.id ? "bg-[#f4f0f9] dark:bg-[#221a35]" : "hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]")}>
                         <Thumb src={p.image_url} name={p.name} size={32} />
                         <span className="min-w-0">
                           <span className="block truncate text-[13px] font-medium">{x.name}</span>
@@ -390,7 +390,7 @@ function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChan
 
           <section className={cn(card, "flex flex-col gap-2 p-4")}>
             <h2 className="text-[13px] font-semibold">Search engine listing</h2>
-            <div className="rounded-lg bg-[#f7f7f7] p-3 dark:bg-[#262626]">
+            <div className="rounded-lg bg-[#f8f6fb] p-3 dark:bg-[#1d1530]">
               <div className="text-[15px] text-[#1a0dab] dark:text-[#8ab4f8]">{f.name}</div>
               <div className="truncate text-[12px] text-[#006621] dark:text-[#7cc98a]">{storeUrl ? `${storeUrl}/products/${p.id}` : ""}</div>
               <p className={cn("mt-1 line-clamp-2 text-[13px]", muted)}>{f.description || "Add a description so buyers find this in search."}</p>
@@ -420,7 +420,7 @@ function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChan
           <section className={cn(card, "flex flex-col gap-1 p-4 text-[13px]")}>
             <h2 className="font-semibold">Inventory</h2>
             <p>{num(p.variants.reduce((s, x) => s + Number(x.qty), 0))} in stock across {p.variants.length} variant{p.variants.length === 1 ? "" : "s"}</p>
-            <Link href={`/store/inventory?q=${encodeURIComponent(p.name)}`} className="mt-1 font-medium text-[#005bd3] hover:underline dark:text-[#7aa7ff]">Open in inventory</Link>
+            <Link href={`/store/inventory?q=${encodeURIComponent(p.name)}`} className="mt-1 font-medium text-[#5b3df0] hover:underline dark:text-[#7aa7ff]">Open in inventory</Link>
           </section>
         </aside>
       </div>
@@ -447,7 +447,7 @@ function VariantEditor({ v, p, onChange }: { v: Variant; p: Product; onChange: (
         <label className="flex flex-col gap-1 text-[13px] font-medium">Price ({p.price_currency})<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} /></label>
         <label className="flex flex-col gap-1 text-[13px] font-medium">
           Cost per item ({p.cost_currency})
-          <input value={Number(v.avg_cost) ? String(v.avg_cost) : "—"} readOnly className={cn(inputCls, "bg-[#f7f7f7] dark:bg-[#262626]")} aria-describedby={`cost-${v.id}`} />
+          <input value={Number(v.avg_cost) ? String(v.avg_cost) : "—"} readOnly className={cn(inputCls, "bg-[#f8f6fb] dark:bg-[#1d1530]")} aria-describedby={`cost-${v.id}`} />
           <span id={`cost-${v.id}`} className={cn("text-[12px] font-normal", muted)}>Average of what you paid, from stock received.</span>
         </label>
         <label className="flex flex-col gap-1 text-[13px] font-medium">SKU<input value={sku} onChange={(e) => setSku(e.target.value)} className={inputCls} /></label>
@@ -538,7 +538,7 @@ export function StoreInventory() {
                           <Thumb src={p.image_url} name={p.name} />
                           <span className="min-w-0">
                             <Link href={`/store/products/${p.id}`} className="block max-w-[26rem] truncate font-semibold hover:underline">{p.name}</Link>
-                            {v.name !== "Default" && <span className="mt-0.5 inline-block rounded bg-[#e3e3e3] px-1.5 text-[11px] dark:bg-[#333]">{v.name}</span>}
+                            {v.name !== "Default" && <span className="mt-0.5 inline-block rounded bg-[#ebe5f3] px-1.5 text-[11px] dark:bg-[#333]">{v.name}</span>}
                           </span>
                         </span>
                       </th>
@@ -556,7 +556,7 @@ export function StoreInventory() {
                     ? [
                         main,
                         <tr key={`${v.id}-move`}>
-                          <td colSpan={5} className="bg-[#f7f7f7] p-3 dark:bg-[#262626]">
+                          <td colSpan={5} className="bg-[#f8f6fb] p-3 dark:bg-[#1d1530]">
                             <MoveForm variant={v} costCurrency={p.cost_currency} onDone={() => { setMoving(null); void reload(); }} />
                           </td>
                         </tr>,

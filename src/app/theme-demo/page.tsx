@@ -71,44 +71,44 @@ function Demo() {
   };
 
   const info = THEME_INFO[preset];
-  const btn = "flex size-9 items-center justify-center rounded-lg text-[#303030] hover:bg-[#f1f1f1]";
+  const btn = "flex size-9 items-center justify-center rounded-lg text-[#2a2238] hover:bg-[#f4f0f9]";
   return (
-    <div className="flex h-dvh flex-col bg-[#f1f1f1] text-[#1a1a1a]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
+    <div className="flex h-dvh flex-col bg-[#f4f0f9] text-[#140f22]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe5f3] bg-white px-2 py-1.5">
         <div className="flex items-center gap-2">
           <Link href="/store/themes" aria-label="Back to themes" className={btn}><ArrowLeft className="size-4" /></Link>
           <div className="flex flex-col leading-tight">
             <span className="text-[13px] font-semibold">{info.name} <span className="rounded-md bg-[#ebe7fd] px-1.5 py-0.5 text-[11px] font-semibold text-[#5b3df0]">{premium ? "Premium demo" : "Demo"}</span></span>
-            <span className="text-[11px] text-[#616161]">{info.industry} · {premium ? "sample store, products and prices" : "shown with your products and photos"}</span>
+            <span className="text-[11px] text-[#6b6280]">{info.industry} · {premium ? "sample store, products and prices" : "shown with your products and photos"}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[12px] text-[#616161]">
+          <label className="flex items-center gap-1.5 text-[12px] text-[#6b6280]">
             Theme
-            <select value={preset} onChange={(e) => router.replace(`/theme-demo?t=${e.target.value}`)} className="h-9 rounded-lg border border-[#d4d4d4] bg-white px-2 text-[13px] text-[#1a1a1a]">
+            <select value={preset} onChange={(e) => router.replace(`/theme-demo?t=${e.target.value}`)} className="h-9 rounded-lg border border-[#ddd5ea] bg-white px-2 text-[13px] text-[#140f22]">
               {THEMES.map((t) => <option key={t} value={t}>{THEME_INFO[t].name}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1.5 text-[12px] text-[#616161]">
+          <label className="flex items-center gap-1.5 text-[12px] text-[#6b6280]">
             Page
-            <select value={page} onChange={(e) => setPage(e.target.value as TemplateId)} className="h-9 rounded-lg border border-[#d4d4d4] bg-white px-2 text-[13px] text-[#1a1a1a]">
+            <select value={page} onChange={(e) => setPage(e.target.value as TemplateId)} className="h-9 rounded-lg border border-[#ddd5ea] bg-white px-2 text-[13px] text-[#140f22]">
               {PAGES.map((p) => <option key={p} value={p}>{TEMPLATE_LABELS[p]}</option>)}
             </select>
           </label>
         </div>
         <div className="flex items-center gap-1">
           <button type="button" aria-label={phone ? "Desktop view" : "Phone view"} onClick={() => setPhone(!phone)} className={btn}>{phone ? <Monitor className="size-4" /> : <Smartphone className="size-4" />}</button>
-          <button type="button" onClick={add} disabled={adding || !store} className="ml-1 flex min-h-9 items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-4 text-[13px] font-semibold text-white disabled:opacity-50">
+          <button type="button" onClick={add} disabled={adding || !store} className="ml-1 flex min-h-9 items-center gap-1.5 rounded-lg bg-[#140f22] px-4 text-[13px] font-semibold text-white disabled:opacity-50">
             {adding && <Loader2 className="size-4 animate-spin" />} Add to library
           </button>
         </div>
       </header>
       <main className="isolate min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {!shown || !doc ? (
-          <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-[#616161]" /></div>
+          <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-[#6b6280]" /></div>
         ) : (
           <div
-            className={phone ? "mx-auto max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a] bg-white" : "mx-auto max-w-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"}
+            className={phone ? "mx-auto max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#140f22] bg-white" : "mx-auto max-w-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"}
             // A demo: links and forms do nothing; use the Page menu above.
             onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }}
             onSubmitCapture={(e) => e.preventDefault()}

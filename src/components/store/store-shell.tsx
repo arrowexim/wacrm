@@ -87,7 +87,7 @@ function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void 
         aria-current={on && !childOn && path === it.href ? "page" : undefined}
         className={cn(
           "flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors",
-          on ? "bg-white/[0.12] text-white" : "text-[#e3e3e3] hover:bg-white/[0.07]",
+          on ? "bg-[#2a2045] text-white shadow-[inset_2px_0_0_#8f7bff] [&>svg]:text-[#b9a8ff]" : "text-[#cfc6e2] hover:bg-white/[0.06]",
         )}
       >
         <Icon className="size-4 flex-none opacity-90" aria-hidden="true" />
@@ -103,7 +103,7 @@ function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void 
                   href={c.href}
                   onClick={onGo}
                   aria-current={cOn ? "page" : undefined}
-                  className={cn("flex min-h-7 items-center rounded-lg pl-9 pr-2 text-[13px]", cOn ? "bg-white/[0.08] font-medium text-white" : "text-[#b5b5b5] hover:bg-white/[0.07] hover:text-white")}
+                  className={cn("flex min-h-7 items-center rounded-lg pl-9 pr-2 text-[13px]", cOn ? "bg-white/[0.07] font-medium text-white" : "text-[#a59cb8] hover:bg-white/[0.06] hover:text-white")}
                 >
                   {c.label}
                 </Link>
@@ -150,7 +150,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const settingsOn = isOn(path, "/store/settings", ["/store/payments", "/store/domains"]);
 
   const nav = (
-    <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#1a1a1a] px-2 pb-2 pt-3 text-white">
+    <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#140f22] px-2 pb-2 pt-3 text-white">
       <div className="mb-2 flex items-center justify-between px-1.5">
         <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to Orchidra">
           <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#e64bd8]">
@@ -182,7 +182,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
           href="/store/settings"
           onClick={close}
           aria-current={settingsOn ? "page" : undefined}
-          className={cn("flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium", settingsOn ? "bg-white/[0.12] text-white" : "text-[#e3e3e3] hover:bg-white/[0.07]")}
+          className={cn("flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium", settingsOn ? "bg-white/[0.12] text-white" : "text-[#ebe5f3] hover:bg-white/[0.07]")}
         >
           <Settings className="size-4" aria-hidden="true" /> Settings
         </Link>
@@ -196,7 +196,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#1a1a1a]">
+    <div className="flex h-screen overflow-hidden bg-[#140f22]">
       <div className="hidden w-[240px] flex-none overflow-y-auto lg:block">{nav}</div>
       {open && (
         <div className="fixed inset-0 z-50 flex lg:hidden" onClick={close}>
@@ -204,21 +204,21 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <div className="flex-1 bg-black/50" />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#1a1a1a] lg:py-2 lg:pr-2">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f1f1f1] text-[#303030] accent-[#303030] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#e3e3e3] lg:rounded-xl">
-          <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#1f1f1f]">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#140f22] lg:py-2 lg:pr-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f0f9] text-[#2a2238] accent-[#6d4cff] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#ebe5f3] lg:rounded-xl">
+          <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#181226]">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 lg:hidden">
               <Menu className="size-5" />
             </button>
             <form
               role="search"
-              className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-lg border border-black/10 bg-[#f7f7f7] px-3 dark:border-white/10 dark:bg-[#2a2a2a]"
+              className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-lg border border-black/10 bg-[#f8f6fb] px-3 dark:border-white/10 dark:bg-[#221a35]"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (q.trim()) router.push(`/store/products?q=${encodeURIComponent(q.trim())}`);
               }}
             >
-              <Search className="size-4 text-[#8a8a8a]" aria-hidden="true" />
+              <Search className="size-4 text-[#8a80a0]" aria-hidden="true" />
               <label className="sr-only" htmlFor="store-search">Search products</label>
               <input id="store-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="h-8 min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
             </form>
@@ -254,7 +254,7 @@ export function StorePage({ title, sub, actions, children, wide = false, back, n
           )}
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-            {sub && <p className="mt-0.5 text-[13px] text-[#616161] dark:text-[#a8a8a8]">{sub}</p>}
+            {sub && <p className="mt-0.5 text-[13px] text-[#6b6280] dark:text-[#a59cb8]">{sub}</p>}
           </div>
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -265,12 +265,12 @@ export function StorePage({ title, sub, actions, children, wide = false, back, n
 }
 
 /** Shopify-like white card. */
-export const card = "rounded-xl border border-black/[0.08] bg-white shadow-[0_1px_0_rgba(0,0,0,0.05)] dark:border-white/10 dark:bg-[#1f1f1f]";
+export const card = "rounded-xl border border-black/[0.08] bg-white shadow-[0_1px_0_rgba(0,0,0,0.05)] dark:border-white/10 dark:bg-[#181226]";
 /** Primary (dark) and secondary (white) buttons. */
-export const btnPrimary = "inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#303030] px-3 text-[13px] font-semibold text-white shadow-[inset_0_-1px_0_rgba(0,0,0,0.6)] hover:bg-[#1a1a1a] disabled:opacity-50 dark:bg-white dark:text-[#1a1a1a]";
-export const btn = "inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 text-[13px] font-medium shadow-[0_1px_0_rgba(0,0,0,0.05)] hover:bg-[#f7f7f7] disabled:opacity-50 dark:border-white/15 dark:bg-[#2a2a2a] dark:hover:bg-[#333]";
-export const muted = "text-[#616161] dark:text-[#a8a8a8]";
-export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-white px-3 text-[13px] outline-none focus:border-[#303030] focus:ring-1 focus:ring-[#303030] dark:border-white/15 dark:bg-[#2a2a2a]";
+export const btnPrimary = "inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#6d4cff] px-3 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_#6d4cff] hover:bg-[#8064ff] disabled:opacity-50 dark:bg-white dark:text-[#140f22]";
+export const btn = "inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 text-[13px] font-medium shadow-[0_1px_0_rgba(0,0,0,0.05)] hover:bg-[#f8f6fb] disabled:opacity-50 dark:border-white/15 dark:bg-[#221a35] dark:hover:bg-[#333]";
+export const muted = "text-[#6b6280] dark:text-[#a59cb8]";
+export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-white px-3 text-[13px] outline-none focus:border-[#6d4cff] focus:ring-1 focus:ring-[#6d4cff] dark:border-white/15 dark:bg-[#221a35]";
 /** Table header and cells. */
-export const th = "px-3 py-2 text-left text-[12px] font-medium text-[#616161] dark:text-[#a8a8a8]";
+export const th = "px-3 py-2 text-left text-[12px] font-medium text-[#6b6280] dark:text-[#a59cb8]";
 export const td = "px-3 py-2.5 text-[13px]";

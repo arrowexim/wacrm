@@ -14,6 +14,7 @@
  */
 
 export const THEME_IDS = [
+  "orchid",
   "violet",
   "emerald",
   "cobalt",
@@ -23,9 +24,10 @@ export const THEME_IDS = [
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "violet";
+export const DEFAULT_THEME: ThemeId = "orchid";
 
-export const STORAGE_KEY = "wacrm.theme";
+// v2: the premium redesign starts everyone on Orchid once.
+export const STORAGE_KEY = "wacrm.theme.v2";
 
 /**
  * MODE — the light/dark dimension, orthogonal to the accent theme.
@@ -67,6 +69,12 @@ export interface ThemeMeta {
 }
 
 export const THEMES: ReadonlyArray<ThemeMeta> = [
+  {
+    id: "orchid",
+    name: "Orchid",
+    tagline: "Premium — deep aubergine with violet and orchid.",
+    swatch: "#6d4cff",
+  },
   {
     id: "violet",
     name: "Violet",

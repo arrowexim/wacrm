@@ -98,7 +98,7 @@ export function StoreDiscounts() {
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <Percent className="size-8 text-[#8a8a8a]" aria-hidden="true" />
+            <Percent className="size-8 text-[#8a80a0]" aria-hidden="true" />
             <p className={cn("text-[13px]", muted)}>No discount codes yet.</p>
           </div>
         ) : (
@@ -151,13 +151,13 @@ function LinkList({ items }: { items: { href: string; title: string; text: strin
     <ul className={cn(card, "divide-y divide-black/5 dark:divide-white/10")}>
       {items.map((it) => (
         <li key={it.href}>
-          <Link href={it.href} className="flex items-center gap-3 px-4 py-3 hover:bg-[#f7f7f7] dark:hover:bg-[#262626]">
-            <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-[#f1f1f1] dark:bg-[#2a2a2a]"><it.icon className="size-4" aria-hidden="true" /></span>
+          <Link href={it.href} className="flex items-center gap-3 px-4 py-3 hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]">
+            <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-[#f4f0f9] dark:bg-[#221a35]"><it.icon className="size-4" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold">{it.title}</span>
               <span className={cn("block text-[12px]", muted)}>{it.text}</span>
             </span>
-            <ChevronRight className="size-4 text-[#8a8a8a]" aria-hidden="true" />
+            <ChevronRight className="size-4 text-[#8a80a0]" aria-hidden="true" />
           </Link>
         </li>
       ))}
@@ -321,7 +321,7 @@ export function StoreAnalytics() {
               {data.series.map((s) => (
                 <div key={s.k} className="group relative flex-1">
                   <div className="w-full rounded-t-[3px] bg-[#5b3df0]/80 transition-colors group-hover:bg-[#5b3df0]" style={{ height: `${Math.max(2, (s.v / max) * 184)}px` }} />
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-[#303030] px-2 py-1 text-[11px] text-white group-hover:block">
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-[#2a2238] px-2 py-1 text-[11px] text-white group-hover:block">
                     {s.k}: {money(s.v)}
                   </span>
                 </div>
@@ -356,7 +356,7 @@ export function StoreAnalytics() {
                   {rows.map(([k, v, n]) => (
                     <li key={k} className="text-[13px]">
                       <div className="flex justify-between gap-3"><span className="truncate">{k}</span><span className="tabular-nums">{v}</span></div>
-                      <div className="mt-1 h-1.5 rounded-full bg-[#f1f1f1] dark:bg-[#2a2a2a]" aria-hidden="true"><div className="h-full rounded-full bg-[#5b3df0]/70" style={{ width: `${(Number(n) / top) * 100}%` }} /></div>
+                      <div className="mt-1 h-1.5 rounded-full bg-[#f4f0f9] dark:bg-[#221a35]" aria-hidden="true"><div className="h-full rounded-full bg-[#5b3df0]/70" style={{ width: `${(Number(n) / top) * 100}%` }} /></div>
                     </li>
                   ))}
                 </ul>
