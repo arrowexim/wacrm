@@ -1061,12 +1061,12 @@ function PinterestCard() {
             </select>
           </label>
           <div className="flex gap-2">
-            <input value={newBoard} onChange={(e) => setNewBoard(e.target.value)} placeholder="Or make a new board, e.g. Raw Indian Hair Wholesale"
+            <input value={newBoard} onChange={(e) => setNewBoard(e.target.value)} placeholder="Or make a new board, e.g. New arrivals"
               className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
             <button type="button" disabled={busy || !newBoard.trim()} onClick={() => void patch({ new_board: newBoard }, "Board created")} className="rounded-xl border px-3 text-sm disabled:opacity-50">Create</button>
           </div>
           <label className="text-sm">Link on every Pin (when the caption has none)
-            <input defaultValue={st.default_link} placeholder="https://arrowexim.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
+            <input defaultValue={st.default_link} placeholder="https://yourbrand.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
               className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
           </label>
           <p className="text-xs text-muted-foreground">Pins need a photo. The caption’s first line becomes the Pin title. 2–5 photos make a carousel Pin.</p>
@@ -1502,7 +1502,7 @@ function GoogleCard() {
             </select>
           </label>
           <label className="text-sm">“Learn more” link (when the caption has none)
-            <input defaultValue={st.default_link} placeholder="https://arrowexim.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
+            <input defaultValue={st.default_link} placeholder="https://yourbrand.com" onBlur={(e) => e.target.value !== st.default_link && void patch({ default_link: e.target.value })}
               className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
           </label>
           <p className="text-xs text-muted-foreground">Posts show in Google Search and Maps under “Updates”. One photo per post; phone numbers and hashtags are taken out (Google rejects them).{st.email ? ` Signed in as ${st.email}.` : ""}</p>

@@ -19,7 +19,7 @@ interface Turn {
 
 const IDEAS: Record<string, string[]> = {
   home: [
-    "Rewrite the banner for wholesale buyers of raw Indian temple hair",
+    "Rewrite the banner for wholesale buyers",
     "Add an FAQ about shipping, MOQ and payment",
     "Make the whole site feel more luxury: darker colours, serif headings",
     "Add three trust badges below the banner",

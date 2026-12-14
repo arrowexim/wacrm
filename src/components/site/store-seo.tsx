@@ -203,7 +203,7 @@ export function StoreSeo() {
               <h2 className="font-semibold">Home page listing</h2>
               <Field label="Title" hint={`${prefs.title.length}/60`}><input className={input} maxLength={70} value={prefs.title} onChange={(e) => setPrefs({ title: e.target.value })} placeholder="Main keyword – Brand name" /></Field>
               <Field label="Meta description" hint={`${prefs.description.length}/160`}><textarea className={`${input} h-24 py-2`} maxLength={320} value={prefs.description} onChange={(e) => setPrefs({ description: e.target.value })} placeholder="What you sell, who for, and why buy from you." /></Field>
-              <Field label="Focus keywords" hint="Up to 15, press Enter after each"><Chips value={seo.keywords} set={(v) => setSeo({ keywords: v })} placeholder="e.g. raw indian hair wholesale" max={15} /></Field>
+              <Field label="Focus keywords" hint="Up to 15, press Enter after each"><Chips value={seo.keywords} set={(v) => setSeo({ keywords: v })} placeholder="e.g. handmade leather bags" max={15} /></Field>
               <Field label="Social share image (https link)"><input className={input} value={prefs.share_image} onChange={(e) => setPrefs({ share_image: e.target.value.trim() })} placeholder="https://… 1200×630 image" /></Field>
             </div>
             <div className={`${card} flex flex-col gap-3`}>
@@ -300,7 +300,7 @@ export function StoreSeo() {
             </div>
             <Field label="Legal / registered name"><input className={input} value={seo.business.legal_name} onChange={(e) => setBiz({ legal_name: e.target.value })} /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Founded (year)"><input className={input} inputMode="numeric" maxLength={4} value={seo.business.founded} onChange={(e) => setBiz({ founded: e.target.value.replace(/\D/g, "") })} placeholder="2011" /></Field>
+              <Field label="Founded (year)"><input className={input} inputMode="numeric" maxLength={4} value={seo.business.founded} onChange={(e) => setBiz({ founded: e.target.value.replace(/\D/g, "") })} placeholder="2015" /></Field>
               <Field label="Price range"><input className={input} maxLength={10} value={seo.business.price_range} onChange={(e) => setBiz({ price_range: e.target.value })} placeholder="$$" /></Field>
               <Field label="Phone"><input className={input} value={seo.business.phone} onChange={(e) => setBiz({ phone: e.target.value })} placeholder="+91 …" /></Field>
               <Field label="Email"><input className={input} type="email" value={seo.business.email} onChange={(e) => setBiz({ email: e.target.value })} /></Field>

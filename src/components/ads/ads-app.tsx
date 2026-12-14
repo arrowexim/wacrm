@@ -46,7 +46,18 @@ const HAIR = "ARROW EXIM — 100% raw Indian temple hair, bought directly at Tam
 const CRM = "An all-in-one CRM for small businesses: WhatsApp inbox with AI auto-replies, leads and follow-ups, quotations and invoices, stock, broadcasts, email campaigns and social media posting — in one app, on web and Android.";
 
 interface Plan { title: string; sub: string; c: Partial<Campaign> & { network: Net } }
-const PLANS: Plan[] = [
+/** Ready-made plans any business can start from. */
+const STARTER_PLANS: Plan[] = [
+  { title: "WhatsApp chats · your country", sub: "Meta · WhatsApp chats · ₹150/day",
+    c: { network: "meta", goal: "whatsapp", name: "WhatsApp chats", promote: "", daily_budget: 150, countries: ["IN"], age_min: 21 } },
+  { title: "Website visits · worldwide", sub: "Meta · website visits · ₹100/day",
+    c: { network: "meta", goal: "traffic", name: "Website visits", promote: "", daily_budget: 100, countries: SETS["Worldwide"], age_min: 21 } },
+  { title: "Google search · your products", sub: "Google · search · ₹100/day",
+    c: { network: "google", goal: "traffic", name: "Google search", promote: "", daily_budget: 100, countries: ["IN"] } },
+];
+
+/** The Orchidra owner's own plans (ARROW EXIM): shown only to platform admins. */
+const OWNER_PLANS: Plan[] = [
   { title: "Hair wholesale · USA + Canada", sub: "Meta · WhatsApp chats · ₹150/day",
     c: { network: "meta", goal: "whatsapp", name: "Hair wholesale · USA + Canada", promote: HAIR, daily_budget: 150, countries: SETS["USA + Canada"], age_min: 21 } },
   { title: "Hair wholesale · UK + Europe", sub: "Meta · WhatsApp chats · ₹100/day",
@@ -391,6 +402,10 @@ function SoonCard({ net, steps }: { net: Net; steps: string[] }) {
 /* ---------------------------------------------------------------- app */
 
 export function AdsApp() {
+  const [owner, setOwner] = useState(false);
+  useEffect(() => {
+    void fetch("/api/billing").then((r) => (r.ok ? r.json() : null)).then((d) => setOwner(!!d?.platformAdmin)).catch(() => {});
+  }, []);
   const [tab, setTab] = useState<"campaigns" | "plans" | "accounts">("campaigns");
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -481,7 +496,7 @@ export function AdsApp() {
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">Your plan: ₹500 a day in total, everything starts paused. Pick one to open it ready to edit, then write the text with AI and save.</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {PLANS.map((p) => (
+            {(owner ? [...OWNER_PLANS, ...STARTER_PLANS] : STARTER_PLANS).map((p) => (
               <button key={p.title} type="button" onClick={() => pickPlan(p)} className="flex flex-col gap-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary">
                 <span className={`self-start rounded-full px-2 py-0.5 text-[11px] font-medium ${NETS[p.c.network].cls}`}>{NETS[p.c.network].label}</span>
                 <p className="font-medium">{p.title}</p>

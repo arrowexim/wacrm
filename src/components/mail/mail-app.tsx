@@ -86,7 +86,7 @@ function Connect({ onDone, onClose }: { onDone: () => void; onClose: () => void 
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">Email address<input className={inp} type="email" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} placeholder="sales@yourbrand.com" autoComplete="off" /></label>
-          <label className="flex flex-col gap-1 text-sm">Your name (shown to people)<input className={inp} value={f.display_name} onChange={(e) => setF({ ...f, display_name: e.target.value })} placeholder="ARROW EXIM Sales" /></label>
+          <label className="flex flex-col gap-1 text-sm">Your name (shown to people)<input className={inp} value={f.display_name} onChange={(e) => setF({ ...f, display_name: e.target.value })} placeholder="Your company sales" /></label>
           <label className="flex flex-col gap-1 text-sm sm:col-span-2">Password<input className={inp} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" /><span className="text-xs text-muted-foreground">{p.passwordHint}{p.helpUrl && <> <a href={p.helpUrl} target="_blank" rel="noopener noreferrer" className="underline">How</a></>}</span></label>
           {provider === "custom" && (
             <>
@@ -168,7 +168,7 @@ function BoxSettings({ box, onClose, onDone }: { box: Box; onClose: () => void; 
         <h2 className="mb-1 text-lg font-semibold">{box.address}</h2>
         <p className="mb-4 text-xs text-muted-foreground">{presetById(box.provider).name}{box.last_sync_at ? ` · last checked ${new Date(box.last_sync_at).toLocaleString()}` : ""}</p>
         <label className="mb-3 flex flex-col gap-1 text-sm">Name shown to people<input className="h-10 rounded-xl border bg-background px-3 text-sm" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="mb-4 flex flex-col gap-1 text-sm">Signature<textarea className="min-h-28 rounded-xl border bg-background p-3 text-sm" value={sig} onChange={(e) => setSig(e.target.value)} placeholder={"Paneer Selvam S\nARROW EXIM\nhttps://arrowexim.com"} /></label>
+        <label className="mb-4 flex flex-col gap-1 text-sm">Signature<textarea className="min-h-28 rounded-xl border bg-background p-3 text-sm" value={sig} onChange={(e) => setSig(e.target.value)} placeholder={"Your name\nYour company\nhttps://yourbrand.com"} /></label>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => void remove()} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm text-red-600 hover:bg-red-500/10"><Trash2 className="size-4" /> Disconnect</button>
           <span className="flex-1" />

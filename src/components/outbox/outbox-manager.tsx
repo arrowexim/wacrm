@@ -151,7 +151,7 @@ function Queue({ done }: { done: boolean }) {
 function NewOffer({ onDone }: { onDone: () => void }) {
   const [segments, setSegments] = useState<Segment[] | null>(null);
   const [seg, setSeg] = useState("");
-  const [text, setText] = useState("Hi {name}, this week we have 10% off raw Indian wavy and curly bundles for our regular buyers. Reply here if you'd like a quote.");
+  const [text, setText] = useState("Hi {name}, this week we have 10% off our best sellers for regular buyers. Reply here if you'd like a quote.");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     call<{ segments?: Segment[] }>("/api/buyers").then((b) => setSegments(b.segments ?? []), fail);

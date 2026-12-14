@@ -42,17 +42,17 @@ interface Tag {
 }
 
 const STARTER = `<h2 style="margin:0 0 12px">Hi {{first_name|there}},</h2>
-<p>New stock of <b>raw Indian temple hair</b> is ready to ship from our factory in Chennai.</p>
+<p>We have something new for you this week.</p>
 <ul>
-  <li>Bundles, closures, frontals and wigs, 10&quot;–30&quot;</li>
-  <li>Natural colour, single donor, cuticle aligned</li>
-  <li>Worldwide express shipping</li>
+  <li>New arrivals, ready to ship</li>
+  <li>Special prices for our regular customers</li>
+  <li>Fast delivery</li>
 </ul>
 <p style="text-align:center;margin:28px 0">
-  <a href="https://arrowexim.com" style="background:#111;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;display:inline-block">See wholesale prices</a>
+  <a href="https://yourbrand.com" style="background:#111;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;display:inline-block">Shop now</a>
 </p>
-<p>Reply to this email or WhatsApp us for a quote.</p>
-<p>Thanks,<br>Arrow Exim team</p>`;
+<p>Reply to this email if you have any questions.</p>
+<p>Thanks,<br>The team</p>`;
 
 const STATUSES: { id: string; label: string; hint: string }[] = [
   { id: 'valid', label: 'Valid', hint: 'Verified mailbox — safest' },
@@ -62,7 +62,7 @@ const STATUSES: { id: string; label: string; hint: string }[] = [
 ];
 
 function preview(html: string): string {
-  const fields: Record<string, string> = { first_name: 'Sarah', name: 'Sarah Johnson', company: 'Glam Hair Co', email: 'sarah@example.com' };
+  const fields: Record<string, string> = { first_name: 'Sarah', name: 'Sarah Johnson', company: 'Acme Co', email: 'sarah@example.com' };
   return html.replace(/\{\{\s*([a-z_]+)\s*(?:\|([^}]*))?\}\}/gi, (w, k: string, fb?: string) =>
     k.toLowerCase() in fields ? fields[k.toLowerCase()] || (fb ?? '') : w,
   );

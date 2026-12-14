@@ -205,8 +205,8 @@ export const SECTIONS: Record<string, SectionDef> = {
     ],
     blocks: { heading: HEADING, text: TEXT, button: BUTTON, whatsapp: WHATSAPP_BUTTON },
     defaultBlocks: [
-      { type: 'heading', settings: { text: 'Raw Indian temple hair, factory direct', size: 'Large' } },
-      { type: 'text', settings: { text: 'Bundles, closures, frontals and wigs.' } },
+      { type: 'heading', settings: { text: 'Made for you, delivered fast', size: 'Large' } },
+      { type: 'text', settings: { text: 'Discover our best sellers and new arrivals.' } },
       { type: 'button', settings: { label: 'Shop all', link: '/collections/all' } },
       { type: 'whatsapp' },
     ],
@@ -400,8 +400,8 @@ export const SECTIONS: Record<string, SectionDef> = {
       },
     },
     defaultBlocks: [
-      { type: 'slide', settings: { heading: 'Raw Indian temple hair' } },
-      { type: 'slide', settings: { heading: 'Wholesale prices, factory direct', button_label: 'See prices', button_link: '#prices' } },
+      { type: 'slide', settings: { heading: 'Welcome to our store' } },
+      { type: 'slide', settings: { heading: 'New arrivals are here', button_label: 'Shop now', button_link: '/collections/all' } },
     ],
   },
   multicolumn: {
