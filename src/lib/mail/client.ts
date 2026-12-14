@@ -61,8 +61,13 @@ export function smtpTransport(c: MailConn) {
 }
 
 function plain(e: unknown): string {
-  const m = e instanceof Error ? e.message : String(e)
-  if (/auth|credential|login|password|invalid/i.test(m)) return 'The mail server did not accept the email and password. Many providers need an app password.'
+  // imapflow puts the server's words in responseText; "Command failed" alone says nothing.
+  const x = (e ?? {}) as { responseText?: string; authenticationFailed?: boolean; serverResponseCode?: string; response?: string }
+  const m = [e instanceof Error ? e.message : String(e), x.responseText, x.serverResponseCode, x.response].filter(Boolean).join(' ')
+  if (/application-specific password|app password|ALERT.*password required/i.test(m)) return 'This mailbox needs an app password, not the normal password. Make one in the account security settings (2-Step Verification must be on).'
+  if (/IMAP (access )?is disabled|not enabled for IMAP|IMAP.*disabled/i.test(m)) return 'IMAP is turned off for this mailbox. Turn it on in the mail settings (Gmail: Settings → Forwarding and POP/IMAP → Enable IMAP), then try again.'
+  if (/web ?login required|WEBALERT|sign in via your web browser/i.test(m)) return 'The provider blocked this sign-in. Sign in once on the web, approve the new device, then try again.'
+  if (x.authenticationFailed || /auth|credential|login|password|invalid/i.test(m)) return 'The mail server did not accept the email and password. Many providers need an app password.'
   if (/timeout|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/i.test(m)) return 'Could not reach the mail server. Check the server name and port.'
   return m.slice(0, 200)
 }
