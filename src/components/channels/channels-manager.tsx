@@ -624,8 +624,9 @@ export function ChannelsManager() {
                     <div className="text-xs text-muted-foreground">{BRAND[k].type}</div>
                   </div>
                   {on && (
-                    <span className="flex items-center gap-1 rounded-full bg-[#14a670]/12 px-2 py-0.5 text-[11px] font-semibold text-[#0b8a5a]">
-                      <CheckCircle2 className="size-3" aria-hidden="true" /> Connected
+                    <span title="Connected" className="flex size-6 flex-none items-center justify-center rounded-full bg-[#14a670]/12 text-[#0b8a5a]">
+                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      <span className="sr-only">Connected</span>
                     </span>
                   )}
                 </div>
