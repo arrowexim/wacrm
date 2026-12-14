@@ -53,6 +53,7 @@ export async function GET() {
     const [whatsapp, ai_bot, paypal_checkout, domain, facebook, threads, linkedin, pinterest, tiktok, youtube, google_business, ads, email_sending, email_verify, lead_capture, api, webhooks] = checks
     const connected: Record<string, boolean> = {
       whatsapp, ai_bot, paypal_checkout, domain, facebook, threads, linkedin, pinterest, tiktok, youtube, google_business, ads, email_sending, email_verify, lead_capture, api, webhooks,
+      ai_connectors: ai_bot,
       chat_button: !!link.embeds?.whatsapp?.on,
       ga4: !!link.prefs?.ga4,
       meta_pixel: !!link.prefs?.meta_pixel,

@@ -26,6 +26,8 @@ import {
 } from '@/components/ui/select';
 import { SettingsPanelHead } from './settings-panel-head';
 import { AiKnowledgeCard } from './ai-knowledge';
+import { AiConnectorHub } from './ai-connectors';
+import type { AiConnector } from '@/lib/ai/connectors';
 import { AI_PROVIDER_DEFAULT_MODEL } from '@/lib/ai/defaults';
 import type { AiProvider } from '@/lib/ai/types';
 import type { AccountMember } from '@/types';
@@ -78,6 +80,8 @@ export function AiConfig() {
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
+  const [models, setModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
 
   // Guard keyed on the account (not a bare boolean) so an in-place
   // account switch — ownership transfer, multi-account membership —
@@ -258,6 +262,37 @@ export function AiConfig() {
 
   const disabled = !canEdit || saving;
 
+  const pickConnector = (c: AiConnector) => {
+    setProvider(c.provider);
+    setBaseUrl(c.baseUrl ?? (c.provider === 'openai_compatible' ? baseUrl : ''));
+    setModel(c.model);
+    setModels([]);
+    if (!(configured && c.provider === provider)) {
+      setApiKey('');
+      setKeyEdited(true);
+    }
+    requestAnimationFrame(() => document.getElementById('ai-provider-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    toast.success(`${c.name} selected. Paste your API key below, then Save.`);
+  };
+
+  const loadModels = async () => {
+    setLoadingModels(true);
+    try {
+      const res = await fetch('/api/ai/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, base_url: baseUrl, api_key: keyEdited && apiKey !== MASKED_KEY ? apiKey : undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { toast.error(data.error ?? 'Could not load models'); return; }
+      setModels(data.models ?? []);
+      if (!data.models?.length) toast.message('No models listed. Type the model name.');
+      else toast.success(`${data.models.length} models found`);
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
   return (
     <div>
       <SettingsPanelHead
@@ -271,8 +306,14 @@ export function AiConfig() {
         </p>
       )}
 
+      <AiConnectorHub
+        active={{ provider, baseUrl, model, configured, on: isActive }}
+        onPick={pickConnector}
+        disabled={!canEdit}
+      />
+
       <div className="space-y-6">
-        <Card>
+        <Card id="ai-provider-card" className="scroll-mt-20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Sparkles className="h-4 w-4 text-primary" /> {t('providerAndKey')}
@@ -307,13 +348,22 @@ export function AiConfig() {
 
               <div className="space-y-2">
                 <Label htmlFor="ai-model">{t('model')}</Label>
-                <Input
-                  id="ai-model"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
-                  disabled={disabled}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="ai-model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder={AI_PROVIDER_DEFAULT_MODEL[provider]}
+                    disabled={disabled}
+                    list="ai-model-list"
+                    autoComplete="off"
+                  />
+                  <Button type="button" variant="outline" onClick={() => void loadModels()} disabled={disabled || loadingModels || (provider === 'openai_compatible' && !baseUrl.trim())}>
+                    {loadingModels ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Load models'}
+                  </Button>
+                </div>
+                <datalist id="ai-model-list">{models.map((m) => <option key={m} value={m} />)}</datalist>
+                {models.length > 0 && <p className="text-xs text-muted-foreground">{models.length} models from your account. Click the box to pick one.</p>}
               </div>
 
               {provider === 'openai_compatible' && (
