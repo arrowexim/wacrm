@@ -7,6 +7,7 @@ import { resolveCatalogItems } from '@/lib/sales/catalog'
 import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/store/checkout'
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
 import { loadPayments, publicOrigin } from '@/lib/store/orders'
+import { applyCode, cleanCode, codeProblem, findCode, type CodedQuote } from '@/lib/store/discounts'
 
 // Public: the storefront basket's checkout.
 //   { action: 'quote', lines, shipping }            → server-priced breakdown
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const payments = await loadPayments(db, link.accountId)
   if (!payments.enabled || !payments.creds) return NextResponse.json({ error: 'Online payment is not open on this store yet. Send your order on WhatsApp instead.' }, { status: 409 })
 
-  let quote
+  let quote: CodedQuote
   try {
     const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping)).catch((e) => {
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
@@ -49,7 +50,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (e instanceof CheckoutError || e instanceof QuoteError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
   }
-  if (action === 'quote') return NextResponse.json({ quote })
+  // Discount code (optional): checked on every quote and again on pay.
+  const code = cleanCode(body?.code)
+  let codeError: string | null = null
+  if (code) {
+    const d = await findCode(db, link.accountId, code).catch(() => null)
+    codeError = codeProblem(d, quote.subtotal - quote.discount)
+    if (!codeError && d) quote = applyCode(quote, d)
+  }
+  if (action === 'quote') return NextResponse.json({ quote, codeError })
+  if (code && codeError) return NextResponse.json({ error: codeError }, { status: 400 })
 
   let buyer
   try {
@@ -82,6 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       ship_to: buyer.shipTo,
       note: buyer.note,
       store_token: token,
+      ...(quote.code ? { discount_code: quote.code } : {}),
     })
     .select('id')
     .single()

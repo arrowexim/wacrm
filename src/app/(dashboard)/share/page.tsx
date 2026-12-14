@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 const MAP: Record<string, string> = {
   website: "/store/themes",
-  orders: "/store/orders?view=website",
+  orders: "/store/orders",
   payments: "/store/payments",
   domains: "/store/domains",
   pages: "/store/pages",

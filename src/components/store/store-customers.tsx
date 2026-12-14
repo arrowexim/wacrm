@@ -6,7 +6,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
-import { StorePage, card } from "./store-shell";
+import { StorePage, btn, card, td, th } from "./store-shell";
+import { tableStyles } from "./store-products";
 import { money, unify, useStoreData } from "./store-data";
 import { sourceLabel } from "./store-home";
 
@@ -33,44 +34,44 @@ export function StoreCustomers() {
   }, [people, q]);
 
   return (
-    <StorePage title="Customers" sub="Everyone who ordered from your store and marketplaces." wide actions={<Link href="/contacts" className="inline-flex min-h-10 items-center rounded-lg border px-4 text-sm">All contacts</Link>}>
+    <StorePage title="Customers" sub="Everyone who ordered from your store and marketplaces." wide actions={<Link href="/contacts" className={btn}>All contacts</Link>}>
       <section className={card}>
-        <div className="border-b p-3">
-          <label className="flex min-h-10 items-center gap-2 rounded-lg border bg-background px-3 text-sm">
-            <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+        <div className="border-b border-black/5 p-2 dark:border-white/10">
+          <label className="flex min-h-8 items-center gap-2 rounded-lg border border-black/10 bg-white px-2.5 text-[13px] dark:border-white/15 dark:bg-[#2a2a2a]">
+            <Search className="size-4 text-[#616161] dark:text-[#a8a8a8]" aria-hidden="true" />
             <span className="sr-only">Search customers</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, phone or country" className="min-w-0 flex-1 bg-transparent outline-none" />
           </label>
         </div>
         {!rows ? (
-          <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+          <p className="p-6 text-sm text-[#616161] dark:text-[#a8a8a8]">Loading…</p>
         ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 p-12 text-center"><Users className="size-8 text-muted-foreground" aria-hidden="true" /><p className="text-sm text-muted-foreground">No customers yet.</p></div>
+          <div className="flex flex-col items-center gap-2 p-12 text-center"><Users className="size-8 text-[#616161] dark:text-[#a8a8a8]" aria-hidden="true" /><p className="text-sm text-[#616161] dark:text-[#a8a8a8]">No customers yet.</p></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-3 font-medium">Customer</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Country</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Bought on</th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">Orders</th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">Spent (USD)</th>
+              <thead className={tableStyles.thead}>
+                <tr >
+                  <th scope="col" className={th}>Customer</th>
+                  <th scope="col" className={th}>Country</th>
+                  <th scope="col" className={th}>Bought on</th>
+                  <th scope="col" className={`${th} text-right`}>Orders</th>
+                  <th scope="col" className={`${th} text-right`}>Spent (USD)</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.slice(0, 500).map((c, i) => (
-                  <tr key={i} className="border-b last:border-0 hover:bg-muted/40">
+                  <tr key={i} className={tableStyles.trow}>
                     <th scope="row" className="px-4 py-2.5 text-left font-normal">
                       <span className="flex items-center gap-3">
-                        <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{c.name.slice(0, 2).toUpperCase()}</span>
-                        <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="block truncate text-xs text-muted-foreground">{c.email || c.phone || ""}</span></span>
+                        <span aria-hidden="true" className="flex size-9 flex-none items-center justify-center rounded-full bg-[#f1f1f1] dark:bg-[#2a2a2a] text-xs font-semibold text-[#005bd3] dark:text-[#7aa7ff]">{c.name.slice(0, 2).toUpperCase()}</span>
+                        <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="block truncate text-xs text-[#616161] dark:text-[#a8a8a8]">{c.email || c.phone || ""}</span></span>
                       </span>
                     </th>
-                    <td className="px-4 py-2.5 text-muted-foreground">{c.country || "—"}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{[...c.sources].map(sourceLabel).join(", ")}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{c.orders}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{c.usd ? money(c.usd) : "—"}</td>
+                    <td className="px-4 py-2.5 text-[#616161] dark:text-[#a8a8a8]">{c.country || "—"}</td>
+                    <td className="px-4 py-2.5 text-[#616161] dark:text-[#a8a8a8]">{[...c.sources].map(sourceLabel).join(", ")}</td>
+                    <td className={`${td} text-right tabular-nums`}>{c.orders}</td>
+                    <td className={`${td} text-right tabular-nums`}>{c.usd ? money(c.usd) : "—"}</td>
                   </tr>
                 ))}
               </tbody>

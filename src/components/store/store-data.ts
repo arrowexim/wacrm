@@ -15,8 +15,17 @@ export interface WebOrder {
   buyer_email: string | null;
   buyer_phone: string | null;
   country: string | null;
-  lines: { description: string; qty: number }[];
+  lines: { description: string; qty: number; unitPrice?: number; lineTotal?: number }[];
   created_at: string;
+  tracking?: string | null;
+  subtotal?: number;
+  discount?: number;
+  shipping?: number;
+  shipping_method?: string | null;
+  fee?: number;
+  ship_to?: { line1?: string; line2?: string; city?: string; state?: string; postcode?: string; country?: string };
+  note?: string | null;
+  paid_at?: string | null;
 }
 export interface MarketOrder {
   id: string;
@@ -84,6 +93,7 @@ export interface AnyOrder {
   open: boolean;
   items: string;
   webId?: string;
+  id: string;
 }
 
 const DONE = /fulfil|shipp|deliver|complete|closed/i;
@@ -109,6 +119,7 @@ export function unify(web: WebOrder[], market: MarketOrder[], channels: Channel[
       open: o.status === "paid" && (o.fulfillment === "unfulfilled" || o.fulfillment === "packed"),
       items: o.lines.map((l) => `${l.qty} × ${l.description}`).join(", "),
       webId: o.id,
+      id: o.id,
     }));
   const b: AnyOrder[] = market.map((o) => {
     const paid = /paid|complete/i.test(o.payment_status ?? "");
@@ -129,6 +140,7 @@ export function unify(web: WebOrder[], market: MarketOrder[], channels: Channel[
       fulfillment: ful,
       open: paid && !DONE.test(ful) && !/cancel/i.test(o.status ?? ""),
       items: o.items.map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ""}`).join(", "),
+      id: o.id,
     };
   });
   return [...a, ...b].sort((x, y) => (y.when || "").localeCompare(x.when || ""));

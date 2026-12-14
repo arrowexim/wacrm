@@ -181,6 +181,8 @@ export const UI_STRINGS = [
   'Nothing matched. Try fewer or different words.',
   'Type what you are looking for.',
   'Get our app',
+  'Discount code',
+  'Apply',
   'On iPhone: tap Share, then Add to Home Screen.',
 ] as const
 

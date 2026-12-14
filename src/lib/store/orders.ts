@@ -49,9 +49,11 @@ export interface StoreOrderRow {
   buyer_email: string | null
   country: string | null
   provider_order_id: string | null
+  discount_code?: string | null
 }
 
-const SELECT = 'id, account_id, number, status, total, buyer_name, buyer_email, country, provider_order_id'
+const BASE = 'id, account_id, number, status, total, buyer_name, buyer_email, country, provider_order_id'
+const SELECT = `${BASE}, discount_code`
 
 /**
  * Settle one pending order: capture it if the buyer approved, mark it paid
@@ -75,13 +77,14 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, cred
       .eq('status', 'pending')
       .select('id')
     if (won?.length) {
+      if (order.discount_code) await db.rpc('use_store_discount', { p_account: order.account_id, p_code: order.discount_code }).then(() => undefined, () => undefined)
       await alertOwner({
         accountId: order.account_id,
         kind: 'payment',
         priority: 'high',
         title: `Website order ${order.number} paid: $${Number(order.total).toFixed(2)}`,
         message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid with PayPal. Pack and ship it from Online store → Orders.`,
-        click: '/store/orders?view=website',
+        click: '/store/orders?view=unfulfilled',
       }).catch(() => undefined)
     }
     return 'paid'
@@ -97,10 +100,13 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, cred
 export async function settlePendingOrders(db: SupabaseClient): Promise<{ paid: number; closed: number }> {
   const out = { paid: 0, closed: 0 }
   const since = new Date(Date.now() - 3 * 86_400_000).toISOString()
-  const { data, error } = await db.from('store_orders').select(SELECT).eq('status', 'pending').gte('created_at', since).not('provider_order_id', 'is', null).limit(200)
+  const pending = (cols: string) => db.from('store_orders').select(cols).eq('status', 'pending').gte('created_at', since).not('provider_order_id', 'is', null).limit(200)
+  let { data, error } = await pending(SELECT)
+  // Before migration 108 there is no discount_code column.
+  if (error) ({ data, error } = await pending(BASE))
   if (error) return out
   const creds = new Map<string, PaymentSettings>()
-  for (const o of (data ?? []) as StoreOrderRow[]) {
+  for (const o of (data ?? []) as unknown as StoreOrderRow[]) {
     if (!creds.has(o.account_id)) creds.set(o.account_id, await loadPayments(db, o.account_id))
     const c = creds.get(o.account_id)!.creds
     if (!c) continue
@@ -122,6 +128,8 @@ export async function settlePendingOrders(db: SupabaseClient): Promise<{ paid: n
 
 export async function findOrder(db: SupabaseClient, accountId: string, id: string): Promise<StoreOrderRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null
-  const { data } = await db.from('store_orders').select(SELECT).eq('id', id).eq('account_id', accountId).maybeSingle()
-  return (data as StoreOrderRow | null) ?? null
+  const one = (cols: string) => db.from('store_orders').select(cols).eq('id', id).eq('account_id', accountId).maybeSingle()
+  const first = await one(SELECT)
+  const data = first.error ? (await one(BASE)).data : first.data
+  return (data as unknown as StoreOrderRow | null) ?? null
 }

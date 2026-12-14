@@ -1,61 +1,120 @@
 "use client";
 
-// Stores: one place for the online store and everything it sells, laid out
-// like a store admin. Its own menu sits beside the page: home, orders,
-// products, inventory, customers, then the online store (themes, pages,
-// domains, payments…) and the other sales channels.
+// Stores: a full-screen store admin, laid out like Shopify's. One dark menu
+// on the left (with sub-items under the open section), a top bar with
+// search, and the page on a light canvas. "Orchidra" at the top goes back
+// to the rest of the CRM.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  BookOpen, Boxes, ExternalLink, FileText, Globe, Home, Image as ImageIcon, Languages, LayoutTemplate, Link2, ListTree, MessageCircle, Package, Plug, Settings2, ShoppingBag, Store, Tag, Users, Wallet,
+  ArrowLeft, BarChart3, Blocks, ExternalLink, FileText, Globe2, Home, Inbox, Link2, Menu, MessageCircle, Package, Percent, Search, Settings, ShoppingBag, Store, Tag, Users, X,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AccountAccessAlert } from "@/components/layout/account-access-alert";
+import { PlanBanner } from "@/components/layout/plan-banner";
 
-export interface StoreNavItem {
-  slug: string;
+interface Item {
+  href: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  /** Other paths that light this item up. */
+  match?: string[];
+  children?: { href: string; label: string; match?: string[] }[];
 }
-export const STORE_NAV: { title: string | null; items: StoreNavItem[] }[] = [
+
+export const STORE_MENU: Item[] = [
+  { href: "/store", label: "Home", icon: Home },
+  { href: "/store/orders", label: "Orders", icon: Inbox, children: [{ href: "/store/orders/abandoned", label: "Abandoned checkouts" }] },
   {
-    title: null,
-    items: [
-      { slug: "", label: "Home", icon: Home },
-      { slug: "orders", label: "Orders", icon: ShoppingBag },
-      { slug: "products", label: "Products", icon: Tag },
-      { slug: "inventory", label: "Inventory", icon: Boxes },
-      { slug: "customers", label: "Customers", icon: Users },
+    href: "/store/products",
+    label: "Products",
+    icon: Tag,
+    children: [
+      { href: "/store/collections", label: "Collections" },
+      { href: "/store/inventory", label: "Inventory" },
     ],
   },
+  { href: "/store/customers", label: "Customers", icon: Users },
+  { href: "/store/discounts", label: "Discounts", icon: Percent },
   {
-    title: "Online store",
-    items: [
-      { slug: "themes", label: "Themes", icon: LayoutTemplate },
-      { slug: "pages", label: "Pages", icon: FileText },
-      { slug: "blog", label: "Blog posts", icon: BookOpen },
-      { slug: "navigation", label: "Navigation", icon: ListTree },
-      { slug: "domains", label: "Domains", icon: Globe },
-      { slug: "payments", label: "Payments", icon: Wallet },
-      { slug: "markets", label: "Languages & currencies", icon: Languages },
-      { slug: "embeds", label: "App embeds", icon: Plug },
-      { slug: "preferences", label: "Preferences", icon: Settings2 },
+    href: "/store/content",
+    label: "Content",
+    icon: FileText,
+    match: ["/store/pages", "/store/blog", "/store/navigation", "/store/photos"],
+    children: [
+      { href: "/store/pages", label: "Pages" },
+      { href: "/store/blog", label: "Blog posts" },
+      { href: "/store/navigation", label: "Menus" },
+      { href: "/store/photos", label: "Files" },
     ],
   },
-  {
-    title: "Sales channels",
-    items: [
-      { slug: "marketplaces", label: "Marketplaces", icon: Store },
-      { slug: "catalogue", label: "Catalogue link", icon: Link2 },
-      { slug: "chat", label: "Website chat", icon: MessageCircle },
-      { slug: "photos", label: "Bot photos", icon: ImageIcon },
-    ],
-  },
+  { href: "/store/markets", label: "Markets", icon: Globe2 },
+  { href: "/store/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
-export const STORE_SECTIONS = STORE_NAV.flatMap((g) => g.items.map((i) => i.slug)).filter(Boolean);
+const CHANNELS: Item[] = [
+  {
+    href: "/store/themes",
+    label: "Online Store",
+    icon: Store,
+    match: ["/store/preferences", "/store/embeds"],
+    children: [
+      { href: "/store/themes", label: "Themes" },
+      { href: "/store/preferences", label: "Preferences" },
+      { href: "/store/embeds", label: "App embeds" },
+    ],
+  },
+  { href: "/store/marketplaces", label: "Marketplaces", icon: ShoppingBag },
+  { href: "/store/catalogue", label: "Catalogue link", icon: Link2 },
+  { href: "/store/chat", label: "Website chat", icon: MessageCircle },
+];
+
+const isOn = (path: string, href: string, match: string[] = []) =>
+  href === "/store" ? path === "/store" : path === href || path.startsWith(`${href}/`) || match.some((m) => path === m || path.startsWith(`${m}/`));
+
+function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void }) {
+  const childOn = it.children?.some((c) => c.href !== it.href && isOn(path, c.href, c.match)) ?? false;
+  const on = isOn(path, it.href, it.match) || childOn;
+  const Icon = it.icon ?? Package;
+  return (
+    <li>
+      <Link
+        href={it.href}
+        onClick={onGo}
+        aria-current={on && !childOn && path === it.href ? "page" : undefined}
+        className={cn(
+          "flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors",
+          on ? "bg-white/[0.12] text-white" : "text-[#e3e3e3] hover:bg-white/[0.07]",
+        )}
+      >
+        <Icon className="size-4 flex-none opacity-90" aria-hidden="true" />
+        {it.label}
+      </Link>
+      {on && it.children && (
+        <ul className="mt-0.5 flex flex-col gap-0.5">
+          {it.children.map((c) => {
+            const cOn = c.href === it.href ? path === it.href : isOn(path, c.href, c.match);
+            return (
+              <li key={c.href}>
+                <Link
+                  href={c.href}
+                  onClick={onGo}
+                  aria-current={cOn ? "page" : undefined}
+                  className={cn("flex min-h-7 items-center rounded-lg pl-9 pr-2 text-[13px]", cOn ? "bg-white/[0.08] font-medium text-white" : "text-[#b5b5b5] hover:bg-white/[0.07] hover:text-white")}
+                >
+                  {c.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
 
 interface Info {
   url: string | null;
@@ -65,8 +124,10 @@ interface Info {
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const slug = path.replace(/^\/store\/?/, "").split("/")[0] ?? "";
+  const router = useRouter();
   const [info, setInfo] = useState<Info | null>(null);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -74,12 +135,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
       .then(([c, d]) => {
         if (!live) return;
         const token = c?.link?.token as string | undefined;
-        const main = (d?.domains ?? []).find((x: { verified_at: string | null; is_primary: boolean }) => x.verified_at && x.is_primary) ?? (d?.domains ?? []).find((x: { verified_at: string | null }) => x.verified_at);
-        setInfo({
-          url: main ? `https://${main.domain}` : token ? `/c/${token}` : null,
-          name: (c?.link?.title as string) || "Your store",
-          live: !!c?.link?.enabled,
-        });
+        type D = { domain: string; verified_at: string | null; is_primary: boolean };
+        const list = (d?.domains ?? []) as D[];
+        const main = list.find((x) => x.verified_at && x.is_primary) ?? list.find((x) => x.verified_at);
+        setInfo({ url: main ? `https://${main.domain}` : token ? `/c/${token}` : null, name: (c?.link?.title as string) || "Your store", live: !!c?.link?.enabled });
       })
       .catch(() => undefined);
     return () => {
@@ -87,67 +146,116 @@ export function StoreShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return (
-    <div className="-m-4 flex min-h-[calc(100vh-4rem)] flex-col sm:-m-6 md:flex-row">
-      <aside aria-label="Store menu" className="border-b bg-card/60 md:sticky md:top-0 md:h-[calc(100vh-4rem)] md:w-60 md:flex-none md:overflow-y-auto md:border-b-0 md:border-r">
-        <div className="hidden items-center gap-3 px-4 pb-3 pt-5 md:flex">
-          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#5b3df0] to-[#e64bd8] text-white">
-            <Package className="size-4" />
+  const close = () => setOpen(false);
+  const settingsOn = isOn(path, "/store/settings", ["/store/payments", "/store/domains"]);
+
+  const nav = (
+    <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#1a1a1a] px-2 pb-2 pt-3 text-white">
+      <div className="mb-2 flex items-center justify-between px-1.5">
+        <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to Orchidra">
+          <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#e64bd8]">
+            <ArrowLeft className="size-3.5" />
           </span>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{info?.name ?? "Stores"}</div>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span aria-hidden="true" className={cn("size-1.5 rounded-full", info?.live ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-              {info ? (info.live ? "Online" : "Offline") : "…"}
-            </div>
-          </div>
+          Orchidra
+        </Link>
+        <button type="button" onClick={close} aria-label="Close menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-white/[0.07] lg:hidden">
+          <X className="size-4" />
+        </button>
+      </div>
+      <ul className="flex flex-col gap-0.5">
+        {STORE_MENU.map((it) => (
+          <NavItem key={it.href} it={it} path={path} onGo={close} />
+        ))}
+      </ul>
+      <div className="mt-4 px-2.5 pb-1 text-[12px] font-medium text-[#9a9a9a]">Sales channels</div>
+      <ul className="flex flex-col gap-0.5">
+        {CHANNELS.map((it) => (
+          <NavItem key={it.href} it={it} path={path} onGo={close} />
+        ))}
+      </ul>
+      <div className="mt-4 px-2.5 pb-1 text-[12px] font-medium text-[#9a9a9a]">Apps</div>
+      <ul className="flex flex-col gap-0.5">
+        <NavItem it={{ href: "/apps", label: "App store", icon: Blocks }} path={path} onGo={close} />
+      </ul>
+      <div className="mt-auto flex flex-col gap-0.5 pt-4">
+        <Link
+          href="/store/settings"
+          onClick={close}
+          aria-current={settingsOn ? "page" : undefined}
+          className={cn("flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium", settingsOn ? "bg-white/[0.12] text-white" : "text-[#e3e3e3] hover:bg-white/[0.07]")}
+        >
+          <Settings className="size-4" aria-hidden="true" /> Settings
+        </Link>
+        <div className="flex min-h-9 items-center gap-2.5 px-2.5 text-[13px]">
+          <span aria-hidden="true" className="flex size-5 items-center justify-center rounded bg-[#e64bd8] text-[10px] font-bold text-white">{(info?.name ?? "S").slice(0, 2).toUpperCase()}</span>
+          <span className="min-w-0 flex-1 truncate">{info?.name ?? "Your store"}</span>
+          <span role="img" aria-label={info?.live ? "Online" : "Offline"} className={cn("size-2 rounded-full", info?.live ? "bg-emerald-400" : "bg-zinc-500")} />
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:gap-4 md:overflow-visible md:py-1">
-          {STORE_NAV.map((g, gi) => (
-            <div key={gi} className="flex gap-1 md:flex-col md:gap-0.5">
-              {g.title && <div className="hidden px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:block">{g.title}</div>}
-              {g.items.map((it) => {
-                const on = it.slug === slug;
-                const Icon = it.icon;
-                return (
-                  <Link
-                    key={it.slug || "home"}
-                    href={it.slug ? `/store/${it.slug}` : "/store"}
-                    aria-current={on ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors",
-                      on ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="size-4 flex-none" aria-hidden="true" />
-                    {it.label}
-                  </Link>
-                );
-              })}
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#1a1a1a]">
+      <div className="hidden w-[240px] flex-none overflow-y-auto lg:block">{nav}</div>
+      {open && (
+        <div className="fixed inset-0 z-50 flex lg:hidden" onClick={close}>
+          <div className="w-[260px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>{nav}</div>
+          <div className="flex-1 bg-black/50" />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#1a1a1a] lg:py-2 lg:pr-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f1f1f1] text-[#303030] dark:bg-[#141414] dark:text-[#e3e3e3] lg:rounded-xl">
+          <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#1f1f1f]">
+            <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 lg:hidden">
+              <Menu className="size-5" />
+            </button>
+            <form
+              role="search"
+              className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-lg border border-black/10 bg-[#f7f7f7] px-3 dark:border-white/10 dark:bg-[#2a2a2a]"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (q.trim()) router.push(`/store/products?q=${encodeURIComponent(q.trim())}`);
+              }}
+            >
+              <Search className="size-4 text-[#8a8a8a]" aria-hidden="true" />
+              <label className="sr-only" htmlFor="store-search">Search products</label>
+              <input id="store-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="h-8 min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
+            </form>
+            {info?.url && (
+              <a href={info.url} target="_blank" rel="noopener noreferrer" className="hidden min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium hover:bg-black/5 dark:hover:bg-white/10 sm:inline-flex">
+                View store <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            )}
+          </header>
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            <div className="px-4 pt-4 empty:hidden">
+              <AccountAccessAlert />
+              <PlanBanner />
             </div>
-          ))}
-        </nav>
-        {info?.url && (
-          <div className="hidden p-3 md:block">
-            <a href={info.url} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center justify-center gap-2 rounded-lg border bg-background text-sm font-medium hover:bg-muted">
-              View your store <ExternalLink className="size-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        )}
-      </aside>
-      <div className="min-w-0 flex-1 bg-muted/20">{children}</div>
+            {children}
+          </main>
+        </div>
+      </div>
     </div>
   );
 }
 
-/** Page frame inside Stores: title, a line under it, actions on the right. */
-export function StorePage({ title, sub, actions, children, wide = false }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
+/** Page frame: title (with an optional back link), actions on the right. */
+export function StorePage({ title, sub, actions, children, wide = false, back, narrow = false }: { title: string; sub?: string; actions?: ReactNode; children: ReactNode; wide?: boolean; back?: string; narrow?: boolean }) {
   return (
-    <div className={cn("mx-auto flex w-full flex-col gap-5 p-4 md:p-8", wide ? "max-w-7xl" : "max-w-5xl")}>
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
+    <div className={cn("mx-auto flex w-full flex-col gap-4 px-4 py-5 sm:px-6", narrow ? "max-w-3xl" : wide ? "max-w-[1400px]" : "max-w-5xl")}>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {back && (
+            <Link href={back} aria-label="Back" className="inline-flex size-8 flex-none items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10">
+              <ArrowLeft className="size-4" />
+            </Link>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+            {sub && <p className="mt-0.5 text-[13px] text-[#616161] dark:text-[#a8a8a8]">{sub}</p>}
+          </div>
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
@@ -156,4 +264,13 @@ export function StorePage({ title, sub, actions, children, wide = false }: { tit
   );
 }
 
-export const card = "rounded-2xl border bg-card shadow-sm";
+/** Shopify-like white card. */
+export const card = "rounded-xl border border-black/[0.08] bg-white shadow-[0_1px_0_rgba(0,0,0,0.05)] dark:border-white/10 dark:bg-[#1f1f1f]";
+/** Primary (dark) and secondary (white) buttons. */
+export const btnPrimary = "inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#303030] px-3 text-[13px] font-semibold text-white shadow-[inset_0_-1px_0_rgba(0,0,0,0.6)] hover:bg-[#1a1a1a] disabled:opacity-50 dark:bg-white dark:text-[#1a1a1a]";
+export const btn = "inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 text-[13px] font-medium shadow-[0_1px_0_rgba(0,0,0,0.05)] hover:bg-[#f7f7f7] disabled:opacity-50 dark:border-white/15 dark:bg-[#2a2a2a] dark:hover:bg-[#333]";
+export const muted = "text-[#616161] dark:text-[#a8a8a8]";
+export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-white px-3 text-[13px] outline-none focus:border-[#303030] focus:ring-1 focus:ring-[#303030] dark:border-white/15 dark:bg-[#2a2a2a]";
+/** Table header and cells. */
+export const th = "px-3 py-2 text-left text-[12px] font-medium text-[#616161] dark:text-[#a8a8a8]";
+export const td = "px-3 py-2.5 text-[13px]";

@@ -18,6 +18,8 @@ interface Quote {
   feePct: number;
   fee: number;
   total: number;
+  code?: string;
+  codeDiscount?: number;
 }
 interface BuyerForm {
   name: string;
@@ -54,6 +56,9 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const body = useMemo(() => lines.map(({ key, qty }) => ({ key, qty })), [lines]);
   const api = `/api/public/store/${token}/checkout`;
@@ -71,7 +76,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
 
   useEffect(() => {
     let live = true;
-    fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "quote", lines: body, shipping }) })
+    fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "quote", lines: body, shipping, code }) })
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!live) return;
@@ -80,6 +85,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
           setError(d.error || t("This basket could not be priced."));
         } else {
           setQuote(d.quote);
+          setCodeError(d.codeError ?? null);
           setError(null);
         }
       })
@@ -87,7 +93,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
     return () => {
       live = false;
     };
-  }, [api, body, shipping, t]);
+  }, [api, body, shipping, code, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -109,7 +115,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, buyer }) });
+      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, buyer, code: codeError ? "" : code }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.url) {
         setError(d.error || t("Something went wrong. Please try again."));
@@ -222,16 +228,34 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
           </div>
         )}
 
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setCode(codeInput.trim().toUpperCase());
+          }}
+        >
+          <label className="sr-only" htmlFor="discount-code">{t("Discount code")}</label>
+          <input id="discount-code" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} placeholder={t("Discount code")} autoComplete="off" className="min-h-[44px] flex-1 rounded-xl border border-[#ddd5c8] bg-white px-3 text-sm uppercase" />
+          <button type="submit" disabled={!codeInput.trim()} className="min-h-[44px] rounded-xl border border-[#1b1722] px-4 text-sm font-semibold disabled:opacity-50">{t("Apply")}</button>
+        </form>
+        {code && codeError && <p role="alert" className="m-0 text-sm text-[#8a1c1c]">{codeError}</p>}
         {quote && (
           <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
             <dt>{t("Subtotal")}</dt>
             <dd className="m-0 text-right tabular-nums">{money(quote.subtotal)}</dd>
-            {quote.discount > 0 && (
+            {quote.discount - (quote.codeDiscount ?? 0) > 0.001 && (
               <>
                 <dt>{t("Volume discount")} {quote.discountPct}%</dt>
-                <dd className="m-0 text-right tabular-nums">−{money(quote.discount)}</dd>
+                <dd className="m-0 text-right tabular-nums">−{money(quote.discount - (quote.codeDiscount ?? 0))}</dd>
               </>
             )}
+            {quote.code && quote.codeDiscount ? (
+              <>
+                <dt>{t("Discount code")} {quote.code}</dt>
+                <dd className="m-0 text-right tabular-nums">−{money(quote.codeDiscount)}</dd>
+              </>
+            ) : null}
             <dt>{t("Shipping")} ({quote.weightKg} kg)</dt>
             <dd className="m-0 text-right tabular-nums">{money(quote.shipping)}</dd>
             <dt>{t("Payment fee")} {quote.feePct}%</dt>

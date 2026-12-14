@@ -1,29 +1,31 @@
 "use client";
 
-// Stores → Products and Inventory. Products: a table you can search and
-// filter, with a side panel to edit a product, its options, prices and
-// stock. Inventory: every option's stock, with alerts and quick counts.
+// Stores → Products, a product's page, Inventory and Collections, laid out
+// like Shopify's admin.
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ImageOff, Plus, Search, Tag, X } from "lucide-react";
-import { StorePage, card } from "./store-shell";
+import { Download, ExternalLink, ImageOff, Plus, Search, Tag } from "lucide-react";
+import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { isLow, money, useStoreData, type Product, type Variant } from "./store-data";
 import { AddOptions, MoveForm, NewProduct } from "@/components/inventory/products-manager";
 import { cn } from "@/lib/utils";
 
-const field = "min-h-10 w-full rounded-lg border bg-background px-3 text-sm";
 const num = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(Number(n));
 
-async function send(url: string, body: unknown): Promise<boolean> {
-  const r = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function storeSend(url: string, body: unknown, method = "PATCH"): Promise<Record<string, unknown> | null> {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) toast.error(d.error || "Could not save.");
-  return r.ok;
+  if (!r.ok) {
+    toast.error(d.error || "Could not save.");
+    return null;
+  }
+  return d;
 }
 
-function priceRange(p: Product): string {
+export function priceRange(p: Product): string {
   const prices = p.variants.map((v) => v.price).filter((x): x is number => x !== null && x !== undefined).map(Number);
   if (!prices.length) return p.price !== null ? money(Number(p.price), p.price_currency) : "—";
   const lo = Math.min(...prices);
@@ -31,260 +33,457 @@ function priceRange(p: Product): string {
   return lo === hi ? money(lo, p.price_currency) : `${money(lo, p.price_currency)} – ${money(hi, p.price_currency)}`;
 }
 
-function Thumb({ src, name }: { src: string | null; name: string }) {
+export function Thumb({ src, name, size = 36 }: { src: string | null; name: string; size?: number }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- product photos come from many hosts
-    <img src={src} alt="" className="size-10 flex-none rounded-lg border object-cover" />
+    <img src={src} alt="" width={size} height={size} className="flex-none rounded-md border border-black/10 bg-white object-cover dark:border-white/10" style={{ width: size, height: size }} />
   ) : (
-    <span aria-hidden="true" className="flex size-10 flex-none items-center justify-center rounded-lg border bg-muted text-xs font-semibold text-muted-foreground">{name.slice(0, 1).toUpperCase()}</span>
+    <span aria-hidden="true" className="flex flex-none items-center justify-center rounded-md border border-black/10 bg-[#f7f7f7] text-[11px] font-semibold text-[#8a8a8a] dark:border-white/10 dark:bg-[#2a2a2a]" style={{ width: size, height: size }}>
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   );
 }
 
+export function Pill({ tone, children }: { tone: "green" | "yellow" | "grey" | "red" | "blue"; children: React.ReactNode }) {
+  const c = { green: "bg-[#affebf] text-[#014b40]", yellow: "bg-[#ffeb78] text-[#4f4700]", grey: "bg-[#e3e3e3] text-[#616161] dark:bg-[#333] dark:text-[#bbb]", red: "bg-[#fedad9] text-[#8e1f0b]", blue: "bg-[#e0f0ff] text-[#00527c]" }[tone];
+  return <span className={cn("inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-medium capitalize", c)}>{children}</span>;
+}
+
+export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, string][] }) {
+  return (
+    <div role="tablist" className="flex flex-wrap gap-1">
+      {items.map(([v, l]) => (
+        <button key={v} type="button" role="tab" aria-selected={value === v} onClick={() => onChange(v)} className={cn("min-h-7 rounded-lg px-2.5 text-[13px] font-medium", value === v ? "bg-[#e3e3e3] text-[#303030] dark:bg-[#333] dark:text-white" : `${muted} hover:bg-black/5 dark:hover:bg-white/10`)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="flex min-h-8 flex-1 items-center gap-2 rounded-lg border border-black/10 bg-white px-2.5 dark:border-white/15 dark:bg-[#2a2a2a]">
+      <Search className="size-4 text-[#8a8a8a]" aria-hidden="true" />
+      <span className="sr-only">{placeholder}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
+    </label>
+  );
+}
+
+export function csv(rows: (string | number | null)[][]): string {
+  return rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+}
+export function download(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const thead = "border-b border-black/5 bg-[#f7f7f7] dark:border-white/10 dark:bg-[#262626]";
+const trow = "border-b border-black/5 last:border-0 hover:bg-[#f7f7f7] dark:border-white/10 dark:hover:bg-[#262626]";
+export const tableStyles = { thead, trow };
+
+// ─── Products list ──────────────────────────────────────────────────────
+
 export function StoreProducts() {
+  const sp = useSearchParams();
+  const router = useRouter();
   const { products, error, reload } = useStoreData({ products: true });
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState("all");
-  const [status, setStatus] = useState<"active" | "archived" | "all">("active");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState(sp.get("q") ?? "");
+  const [cat, setCat] = useState(sp.get("collection") ?? "all");
+  const [tab, setTab] = useState<"all" | "active" | "archived">("all");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the top search box
+    setQ(sp.get("q") ?? "");
+  }, [sp]);
 
   const cats = useMemo(() => Array.from(new Set((products ?? []).map((p) => p.category || "Uncategorised"))).sort(), [products]);
   const rows = useMemo(() => {
     if (!products) return null;
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return products
-      .filter((p) => (status === "all" ? true : status === "active" ? p.active : !p.active))
+      .filter((p) => (tab === "all" ? true : tab === "active" ? p.active : !p.active))
       .filter((p) => cat === "all" || (p.category || "Uncategorised") === cat)
       .filter((p) => words.every((w) => `${p.name} ${p.sku ?? ""} ${p.category ?? ""} ${p.variants.map((v) => `${v.name} ${v.sku ?? ""}`).join(" ")}`.toLowerCase().includes(w)));
-  }, [products, q, cat, status]);
-  const current = products?.find((p) => p.id === editing) ?? null;
+  }, [products, q, cat, tab]);
+  const stats = useMemo(() => {
+    if (!products) return null;
+    const act = products.filter((p) => p.active);
+    const out = act.filter((p) => p.variants.length > 0 && p.variants.every((v) => Number(v.qty) <= 0)).length;
+    const low = act.filter((p) => p.variants.some((v) => Number(v.low_stock_at) > 0 && isLow(v))).length;
+    return { active: act.length, archived: products.length - act.length, out, low };
+  }, [products]);
+  const shown = rows?.slice(0, 500) ?? [];
+  const allPicked = shown.length > 0 && shown.every((p) => picked.has(p.id));
+
+  async function bulk(action: string, extra: Record<string, unknown> = {}) {
+    setBusy(true);
+    const d = await storeSend("/api/products/bulk", { ids: [...picked], action, ...extra }, "POST");
+    setBusy(false);
+    if (d) {
+      toast.success(`${d.changed} product${d.changed === 1 ? "" : "s"} updated`);
+      setPicked(new Set());
+      void reload();
+    }
+  }
 
   return (
     <StorePage
       title="Products"
-      sub={products ? `${products.filter((p) => p.active).length} products for sale` : "Your products, options, prices and photos."}
       wide
       actions={
-        <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background">
-          <Plus className="size-4" aria-hidden="true" /> Add product
-        </button>
+        <>
+          <button
+            type="button"
+            className={btn}
+            disabled={!rows}
+            onClick={() =>
+              download(
+                "products.csv",
+                csv([["Product", "Variant", "SKU", "Collection", "Status", "Price", "Stock"], ...(rows ?? []).flatMap((p) => p.variants.map((v) => [p.name, v.name, v.sku ?? "", p.category ?? "", p.active ? "active" : "archived", v.price ?? "", Number(v.qty)]))]),
+              )
+            }
+          >
+            <Download className="size-4" aria-hidden="true" /> Export
+          </button>
+          <Link href="/store/products/new" className={btnPrimary}>
+            <Plus className="size-4" aria-hidden="true" /> Add product
+          </Link>
+        </>
       }
     >
-      {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      <section className={cn(card, "grid grid-cols-2 sm:grid-cols-4")} aria-label="Product numbers">
+        {(
+          [
+            ["For sale", stats?.active],
+            ["Out of stock", stats?.out],
+            ["Running low", stats?.low],
+            ["Archived", stats?.archived],
+          ] as const
+        ).map(([l, v], i) => (
+          <div key={l} className={cn("px-4 py-3", i > 0 && "sm:border-l sm:border-black/5 sm:dark:border-white/10")}>
+            <div className={cn("text-[12px]", muted)}>{l}</div>
+            <div className="mt-0.5 text-lg font-semibold tabular-nums">{v ?? "…"}</div>
+          </div>
+        ))}
+      </section>
+
+      {error && <p role="alert" className="rounded-lg bg-[#fedad9] p-3 text-[13px] text-[#8e1f0b]">{error}</p>}
       <section className={card}>
-        <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          <label className="flex min-h-10 flex-1 items-center gap-2 rounded-lg border bg-background px-3 text-sm">
-            <Search className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">Search products</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products, options or SKU" className="min-w-0 flex-1 bg-transparent outline-none" />
-          </label>
-          <label className="sr-only" htmlFor="p-cat">Category</label>
-          <select id="p-cat" value={cat} onChange={(e) => setCat(e.target.value)} className="min-h-10 max-w-[12rem] rounded-lg border bg-background px-2 text-sm">
-            <option value="all">All categories</option>
+        <div className="flex flex-wrap items-center gap-2 border-b border-black/5 p-2 dark:border-white/10">
+          <Tabs value={tab} onChange={setTab} items={[["all", "All"], ["active", "Active"], ["archived", "Archived"]]} />
+          <SearchBox value={q} onChange={setQ} placeholder="Search products, variants or SKU" />
+          <label className="sr-only" htmlFor="p-cat">Collection</label>
+          <select id="p-cat" value={cat} onChange={(e) => setCat(e.target.value)} className="min-h-8 max-w-[14rem] rounded-lg border border-black/10 bg-white px-2 text-[13px] dark:border-white/15 dark:bg-[#2a2a2a]">
+            <option value="all">All collections</option>
             {cats.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <label className="sr-only" htmlFor="p-status">Status</label>
-          <select id="p-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="min-h-10 rounded-lg border bg-background px-2 text-sm">
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-            <option value="all">All</option>
-          </select>
         </div>
+        {picked.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-black/5 bg-[#f7f7f7] px-3 py-2 text-[13px] dark:border-white/10 dark:bg-[#262626]">
+            <span className="font-medium">{picked.size} selected</span>
+            <button type="button" className={btn} disabled={busy} onClick={() => bulk("activate")}>Set as active</button>
+            <button type="button" className={btn} disabled={busy} onClick={() => confirm(`Archive ${picked.size} products? They stop showing to buyers and the AI agent.`) && bulk("archive")}>Archive</button>
+            <button
+              type="button"
+              className={btn}
+              disabled={busy}
+              onClick={() => {
+                const c = prompt("Move to which collection?", cat !== "all" ? cat : "");
+                if (c !== null) void bulk("category", { category: c });
+              }}
+            >
+              Move to collection
+            </button>
+            <button type="button" className={cn("ml-auto", btn)} onClick={() => setPicked(new Set())}>Clear</button>
+          </div>
+        )}
         {!rows ? (
-          <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+          <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <Tag className="size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">No products match.</p>
+            <Tag className="size-8 text-[#8a8a8a]" aria-hidden="true" />
+            <p className={cn("text-[13px]", muted)}>No products match.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-3 font-medium">Product</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Inventory</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Category</th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">Price</th>
+            <table className="w-full min-w-[820px]">
+              <thead className={thead}>
+                <tr>
+                  <th scope="col" className={cn(th, "w-10")}>
+                    <input type="checkbox" aria-label="Select all shown" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((p) => p.id)) : new Set())} />
+                  </th>
+                  <th scope="col" className={th}>Product</th>
+                  <th scope="col" className={th}>Status</th>
+                  <th scope="col" className={th}>Inventory</th>
+                  <th scope="col" className={th}>Collection</th>
+                  <th scope="col" className={cn(th, "text-right")}>Price</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, 500).map((p) => {
+                {shown.map((p) => {
                   const stock = p.variants.reduce((s, v) => s + Number(v.qty), 0);
-                  const lowCount = p.variants.filter(isLow).length;
+                  const on = picked.has(p.id);
                   return (
-                    <tr key={p.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/40" onClick={() => setEditing(p.id)}>
-                      <th scope="row" className="px-4 py-2.5 text-left font-normal">
+                    <tr key={p.id} onClick={() => router.push(`/store/products/${p.id}`)} className={cn("cursor-pointer", trow, on && "bg-[#f1f1f1] dark:bg-[#262626]")}>
+                      <td className={td} onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${p.name}`}
+                          checked={on}
+                          onChange={(e) => {
+                            const n = new Set(picked);
+                            if (e.target.checked) n.add(p.id);
+                            else n.delete(p.id);
+                            setPicked(n);
+                          }}
+                        />
+                      </td>
+                      <th scope="row" className={cn(td, "text-left font-normal")}>
                         <span className="flex items-center gap-3">
                           <Thumb src={p.image_url} name={p.name} />
-                          <button type="button" className="min-w-0 truncate text-left font-medium hover:underline" onClick={(e) => { e.stopPropagation(); setEditing(p.id); }}>{p.name}</button>
+                          <Link href={`/store/products/${p.id}`} onClick={(e) => e.stopPropagation()} className="min-w-0 max-w-[28rem] truncate font-semibold hover:underline">{p.name}</Link>
                         </span>
                       </th>
-                      <td className="px-4 py-2.5"><span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", p.active ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>{p.active ? "Active" : "Archived"}</span></td>
-                      <td className={cn("px-4 py-2.5", stock <= 0 && lowCount ? "text-muted-foreground" : "")}>
-                        {num(stock)} {p.unit}{p.variants.length > 1 ? ` · ${p.variants.length} options` : ""}
-                        {lowCount > 0 && Number(p.variants[0]?.low_stock_at) > 0 && <span className="ml-2 text-xs text-destructive">{lowCount} low</span>}
+                      <td className={td}><Pill tone={p.active ? "green" : "grey"}>{p.active ? "Active" : "Archived"}</Pill></td>
+                      <td className={cn(td, stock <= 0 ? "text-[#8e1f0b] dark:text-[#ff8a7a]" : "")}>
+                        {num(stock)} in stock{p.variants.length > 1 ? <span className={muted}> for {p.variants.length} variants</span> : null}
                       </td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{p.category || "—"}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{priceRange(p)}</td>
+                      <td className={cn(td, muted)}>{p.category || "—"}</td>
+                      <td className={cn(td, "text-right tabular-nums")}>{priceRange(p)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {rows.length > 500 && <p className={cn("border-t border-black/5 p-3 text-center text-[12px]", muted)}>Showing 500 of {rows.length}. Search or pick a collection to narrow it down.</p>}
           </div>
         )}
       </section>
-
-      {current && <ProductPanel key={current.id} p={current} onClose={() => setEditing(null)} onChange={reload} />}
-      {adding && (
-        <Drawer title="Add product" onClose={() => setAdding(false)}>
-          <NewProduct onDone={() => { setAdding(false); void reload(); }} />
-        </Drawer>
-      )}
     </StorePage>
   );
 }
 
-function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-xl flex-col overflow-y-auto bg-background shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-5 py-4">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex size-10 items-center justify-center rounded-lg hover:bg-muted"><X className="size-5" /></button>
-        </div>
-        <div className="flex flex-col gap-5 p-5">{children}</div>
-      </div>
-    </div>
-  );
+// ─── One product ────────────────────────────────────────────────────────
+
+export function StoreProductPage({ id }: { id: string }) {
+  const { products, reload } = useStoreData({ products: true });
+  const p = products?.find((x) => x.id === id);
+  const cats = useMemo(() => Array.from(new Set((products ?? []).map((x) => x.category).filter((c): c is string => !!c))).sort(), [products]);
+  if (!products) return <StorePage title="Product" back="/store/products"><p className={cn("text-[13px]", muted)}>Loading…</p></StorePage>;
+  if (!p) return <StorePage title="Product not found" back="/store/products"><p className={cn("text-[13px]", muted)}>It may have been deleted.</p></StorePage>;
+  return <ProductForm key={`${p.id}-${p.variants.length}`} p={p} cats={cats} onChange={reload} />;
 }
 
-function ProductPanel({ p, onClose, onChange }: { p: Product; onClose: () => void; onChange: () => void }) {
-  const [f, setF] = useState({ name: p.name, category: p.category ?? "", description: p.description ?? "", image_url: p.image_url ?? "", sku: p.sku ?? "" });
+function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChange: () => void }) {
+  const start = { name: p.name, category: p.category ?? "", description: p.description ?? "", image_url: p.image_url ?? "", sku: p.sku ?? "", unit: p.unit ?? "" };
+  const [f, setF] = useState(start);
+  const [saved, setSaved] = useState(start);
   const [busy, setBusy] = useState(false);
-  const [moving, setMoving] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(p.variants[0]?.id ?? null);
   const [adding, setAdding] = useState(false);
-  const dirty = f.name !== p.name || f.category !== (p.category ?? "") || f.description !== (p.description ?? "") || f.image_url !== (p.image_url ?? "") || f.sku !== (p.sku ?? "");
+  const [storeUrl, setStoreUrl] = useState<string | null>(null);
+  const dirty = JSON.stringify(f) !== JSON.stringify(saved);
+  const variants = [...p.variants].sort((a, b) => a.position - b.position);
+  const v = variants.find((x) => x.id === sel) ?? variants[0] ?? null;
+
+  useEffect(() => {
+    fetch("/api/catalogue")
+      .then((r) => r.json())
+      .then((c) => c?.link?.token && setStoreUrl(`${window.location.origin}/c/${c.link.token}`))
+      .catch(() => undefined);
+  }, []);
 
   async function save() {
     setBusy(true);
-    if (await send(`/api/products/${p.id}`, f)) {
-      toast.success("Saved");
+    if (await storeSend(`/api/products/${p.id}`, f)) {
+      toast.success("Product saved");
+      setSaved(f);
       onChange();
     }
     setBusy(false);
   }
-  async function archive() {
-    if (p.active && !confirm(`Archive ${p.name}? It stops showing to buyers and the AI agent. Its history stays.`)) return;
-    if (await send(`/api/products/${p.id}`, { active: !p.active })) {
-      toast.success(p.active ? "Archived" : "Back on sale");
+  async function setActive(active: boolean) {
+    if (!active && !confirm(`Archive ${p.name}? It stops showing to buyers and the AI agent.`)) return;
+    if (await storeSend(`/api/products/${p.id}`, { active })) {
+      toast.success(active ? "Product is active" : "Product archived");
       onChange();
     }
   }
 
   return (
-    <Drawer title={p.name} onClose={onClose}>
-      <section className="flex gap-4">
-        {f.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- product photos come from many hosts
-          <img src={f.image_url} alt="" className="size-24 flex-none rounded-xl border object-cover" />
-        ) : (
-          <span className="flex size-24 flex-none items-center justify-center rounded-xl border bg-muted text-muted-foreground"><ImageOff className="size-6" aria-label="No photo" /></span>
-        )}
-        <label className="flex flex-1 flex-col gap-1 text-xs font-medium">
-          Photo link
-          <input value={f.image_url} onChange={(e) => setF({ ...f, image_url: e.target.value })} placeholder="https://…" className={field} />
-          <span className="font-normal text-muted-foreground">Paste an https:// image link. Photos from your marketplaces fill in by themselves.</span>
-        </label>
-      </section>
-      <label className="flex flex-col gap-1 text-xs font-medium">Title<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={field} /></label>
-      <label className="flex flex-col gap-1 text-xs font-medium">Description<textarea rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} className="w-full rounded-lg border bg-background p-3 text-sm" /></label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1 text-xs font-medium">Category<input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={field} placeholder="Bundles" /></label>
-        <label className="flex flex-col gap-1 text-xs font-medium">SKU<input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} className={field} /></label>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!dirty || busy} onClick={save} className="min-h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
-        <button type="button" onClick={archive} className="min-h-10 rounded-lg border px-4 text-sm">{p.active ? "Archive" : "Put back on sale"}</button>
-      </div>
+    <StorePage
+      title={f.name || p.name}
+      back="/store/products"
+      wide
+      actions={
+        <>
+          {storeUrl && p.active && (
+            <a href={`${storeUrl}/products/${p.id}`} target="_blank" rel="noopener noreferrer" className={btn}>
+              Preview <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          )}
+          {dirty && <button type="button" className={btn} onClick={() => setF(saved)}>Discard</button>}
+          <button type="button" className={btnPrimary} disabled={!dirty || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        </>
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className={cn(card, "flex flex-col gap-3 p-4")}>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">Title<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={inputCls} /></label>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">Description<textarea rows={6} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} className={cn(inputCls, "py-2")} /></label>
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">{p.option_name ? `${p.option_name} options` : "Options"}</h3>
-          <button type="button" onClick={() => setAdding((a) => !a)} className="min-h-9 rounded-lg px-2 text-sm text-primary">+ Add options</button>
+          <section className={cn(card, "flex flex-col gap-3 p-4")}>
+            <h2 className="text-[13px] font-semibold">Media</h2>
+            <div className="flex flex-wrap items-start gap-3">
+              {f.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- product photos come from many hosts
+                <img src={f.image_url} alt="" className="size-28 rounded-lg border border-black/10 object-cover" />
+              ) : (
+                <span className="flex size-28 items-center justify-center rounded-lg border border-dashed border-black/20 text-[#8a8a8a]"><ImageOff className="size-6" aria-label="No photo" /></span>
+              )}
+              <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-[13px] font-medium">
+                Photo link
+                <input value={f.image_url} onChange={(e) => setF({ ...f, image_url: e.target.value })} placeholder="https://…" className={inputCls} />
+                <span className={cn("text-[12px] font-normal", muted)}>Paste an https:// image link. Photos from your marketplaces fill in by themselves.</span>
+              </label>
+            </div>
+          </section>
+
+          <section className={card}>
+            <div className="flex items-center justify-between border-b border-black/5 px-4 py-3 dark:border-white/10">
+              <h2 className="text-[13px] font-semibold">Variants{p.option_name ? ` · ${p.option_name}` : ""}</h2>
+              <button type="button" className={btn} onClick={() => setAdding((a) => !a)}><Plus className="size-3.5" aria-hidden="true" /> Add variants</button>
+            </div>
+            {adding && <div className="border-b border-black/5 p-4 dark:border-white/10"><AddOptions productId={p.id} optionName={p.option_name ?? "Option"} onDone={() => { setAdding(false); onChange(); }} /></div>}
+            {v ? (
+              <div className="grid md:grid-cols-[230px_minmax(0,1fr)]">
+                <ul className="max-h-[460px] overflow-y-auto border-b border-black/5 p-2 dark:border-white/10 md:border-b-0 md:border-r" aria-label="Variants">
+                  {variants.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" onClick={() => setSel(x.id)} aria-current={x.id === v.id} className={cn("flex w-full items-center gap-2 rounded-lg p-2 text-left", x.id === v.id ? "bg-[#f1f1f1] dark:bg-[#2a2a2a]" : "hover:bg-[#f7f7f7] dark:hover:bg-[#262626]")}>
+                        <Thumb src={p.image_url} name={p.name} size={32} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] font-medium">{x.name}</span>
+                          <span className={cn("block text-[12px]", muted)}>{x.price !== null ? money(Number(x.price), p.price_currency) : "No price"} · {num(x.qty)} available</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <VariantEditor key={v.id} v={v} p={p} onChange={onChange} />
+              </div>
+            ) : (
+              <p className={cn("p-4 text-[13px]", muted)}>No variants yet.</p>
+            )}
+          </section>
+
+          <section className={cn(card, "flex flex-col gap-2 p-4")}>
+            <h2 className="text-[13px] font-semibold">Search engine listing</h2>
+            <div className="rounded-lg bg-[#f7f7f7] p-3 dark:bg-[#262626]">
+              <div className="text-[15px] text-[#1a0dab] dark:text-[#8ab4f8]">{f.name}</div>
+              <div className="truncate text-[12px] text-[#006621] dark:text-[#7cc98a]">{storeUrl ? `${storeUrl}/products/${p.id}` : ""}</div>
+              <p className={cn("mt-1 line-clamp-2 text-[13px]", muted)}>{f.description || "Add a description so buyers find this in search."}</p>
+            </div>
+          </section>
         </div>
-        {adding && <AddOptions productId={p.id} optionName={p.option_name ?? "Option"} onDone={() => { setAdding(false); onChange(); }} />}
-        <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[480px] text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th scope="col" className="px-3 py-2 font-medium">Option</th>
-                <th scope="col" className="px-3 py-2 font-medium">Price ({p.price_currency})</th>
-                <th scope="col" className="px-3 py-2 font-medium">Alert at</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...p.variants].sort((a, b) => a.position - b.position).map((v) => (
-                <VariantRow key={v.id} v={v} unit={p.unit} onChange={onChange} onMove={() => setMoving(moving === v.id ? null : v.id)} moving={moving === v.id} costCurrency={p.cost_currency} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </Drawer>
+
+        <aside className="flex flex-col gap-4">
+          <section className={cn(card, "flex flex-col gap-2 p-4")}>
+            <h2 className="text-[13px] font-semibold">Status</h2>
+            <select value={p.active ? "active" : "archived"} onChange={(e) => setActive(e.target.value === "active")} className={inputCls} aria-label="Status">
+              <option value="active">Active</option>
+              <option value="archived">Archived</option>
+            </select>
+            <p className={cn("text-[12px]", muted)}>{p.active ? "On your online store, catalogue link and the AI agent's price list." : "Hidden from buyers and the AI agent. History is kept."}</p>
+          </section>
+          <section className={cn(card, "flex flex-col gap-3 p-4")}>
+            <h2 className="text-[13px] font-semibold">Product organisation</h2>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">
+              Collection
+              <input list="store-cats" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={inputCls} placeholder="Bundles" />
+              <datalist id="store-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
+            </label>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">SKU<input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} className={inputCls} /></label>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">Unit<input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} className={inputCls} placeholder="piece" /></label>
+          </section>
+          <section className={cn(card, "flex flex-col gap-1 p-4 text-[13px]")}>
+            <h2 className="font-semibold">Inventory</h2>
+            <p>{num(p.variants.reduce((s, x) => s + Number(x.qty), 0))} in stock across {p.variants.length} variant{p.variants.length === 1 ? "" : "s"}</p>
+            <Link href={`/store/inventory?q=${encodeURIComponent(p.name)}`} className="mt-1 font-medium text-[#005bd3] hover:underline dark:text-[#7aa7ff]">Open in inventory</Link>
+          </section>
+        </aside>
+      </div>
+    </StorePage>
   );
 }
 
-function VariantRow({ v, unit, onChange, onMove, moving, costCurrency }: { v: Variant; unit: string; onChange: () => void; onMove: () => void; moving: boolean; costCurrency: string }) {
+function VariantEditor({ v, p, onChange }: { v: Variant; p: Product; onChange: () => void }) {
   const [price, setPrice] = useState(v.price === null ? "" : String(v.price));
+  const [sku, setSku] = useState(v.sku ?? "");
   const [low, setLow] = useState(String(Number(v.low_stock_at)));
-  const commit = async (body: Record<string, unknown>) => {
-    if (await send(`/api/products/variants/${v.id}`, body)) onChange();
-  };
+  const [moving, setMoving] = useState(false);
+  const dirty = price !== (v.price === null ? "" : String(v.price)) || sku !== (v.sku ?? "") || low !== String(Number(v.low_stock_at));
+  async function save() {
+    if (await storeSend(`/api/variants/${v.id}`, { price: price === "" ? null : Number(price), sku, low_stock_at: Number(low) || 0 })) {
+      toast.success("Variant saved");
+      onChange();
+    }
+  }
   return (
-    <>
-      <tr className="border-b last:border-0">
-        <th scope="row" className="px-3 py-2 text-left font-medium">{v.name}{v.sku ? <span className="block text-xs font-normal text-muted-foreground">{v.sku}</span> : null}</th>
-        <td className="px-3 py-2">
-          <label className="sr-only" htmlFor={`pr-${v.id}`}>Price for {v.name}</label>
-          <input id={`pr-${v.id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} onBlur={() => price !== (v.price === null ? "" : String(v.price)) && commit({ price: price === "" ? null : Number(price) })} className="min-h-9 w-24 rounded-md border bg-background px-2" />
-        </td>
-        <td className="px-3 py-2">
-          <label className="sr-only" htmlFor={`lo-${v.id}`}>Low-stock alert for {v.name}</label>
-          <input id={`lo-${v.id}`} inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} onBlur={() => low !== String(Number(v.low_stock_at)) && commit({ low_stock_at: Number(low) || 0 })} className="min-h-9 w-20 rounded-md border bg-background px-2" />
-        </td>
-        <td className="px-3 py-2 text-right">
-          <button type="button" onClick={onMove} aria-expanded={moving} className={cn("min-h-9 rounded-md px-2 font-semibold tabular-nums hover:bg-muted", isLow(v) && Number(v.low_stock_at) > 0 && "text-destructive")}>
-            {num(v.qty)} <span className="text-xs font-normal text-muted-foreground">{unit}</span>
-          </button>
-        </td>
-      </tr>
-      {moving && (
-        <tr>
-          <td colSpan={4} className="bg-muted/30 p-3">
-            <MoveForm variant={v} costCurrency={costCurrency} onDone={onChange} />
-          </td>
-        </tr>
-      )}
-    </>
+    <div className="flex flex-col gap-4 p-4">
+      <div className="text-[14px] font-semibold">{v.name}</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-[13px] font-medium">Price ({p.price_currency})<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} /></label>
+        <label className="flex flex-col gap-1 text-[13px] font-medium">
+          Cost per item ({p.cost_currency})
+          <input value={Number(v.avg_cost) ? String(v.avg_cost) : "—"} readOnly className={cn(inputCls, "bg-[#f7f7f7] dark:bg-[#262626]")} aria-describedby={`cost-${v.id}`} />
+          <span id={`cost-${v.id}`} className={cn("text-[12px] font-normal", muted)}>Average of what you paid, from stock received.</span>
+        </label>
+        <label className="flex flex-col gap-1 text-[13px] font-medium">SKU<input value={sku} onChange={(e) => setSku(e.target.value)} className={inputCls} /></label>
+        <label className="flex flex-col gap-1 text-[13px] font-medium">Low-stock alert at<input inputMode="decimal" value={low} onChange={(e) => setLow(e.target.value)} className={inputCls} /></label>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 p-3 dark:border-white/10">
+        <div className="text-[13px]">
+          <span className="font-medium">Available</span>{" "}
+          <span className={cn("ml-1 text-lg font-semibold tabular-nums", isLow(v) && Number(v.low_stock_at) > 0 && "text-[#8e1f0b] dark:text-[#ff8a7a]")}>{num(v.qty)}</span> <span className={muted}>{p.unit}</span>
+        </div>
+        <button type="button" className={btn} onClick={() => setMoving((m) => !m)} aria-expanded={moving}>Adjust stock</button>
+      </div>
+      {moving && <MoveForm variant={v} costCurrency={p.cost_currency} onDone={() => { setMoving(false); onChange(); }} />}
+      <div><button type="button" className={btnPrimary} disabled={!dirty} onClick={save}>Save variant</button></div>
+    </div>
   );
 }
+
+export function StoreNewProduct() {
+  const router = useRouter();
+  return (
+    <StorePage title="Add product" back="/store/products" narrow>
+      <section className={cn(card, "p-4")}>
+        <NewProduct onDone={() => router.push("/store/products")} />
+      </section>
+    </StorePage>
+  );
+}
+
+// ─── Inventory ─────────────────────────────────────────────────────────
 
 export function StoreInventory() {
   const sp = useSearchParams();
   const { products, reload } = useStoreData({ products: true });
-  const [q, setQ] = useState("");
-  const [onlyLow, setOnlyLow] = useState(sp.get("view") === "low");
+  const [q, setQ] = useState(sp.get("q") ?? "");
+  const [tab, setTab] = useState<"all" | "low" | "out">(sp.get("view") === "low" ? "low" : "all");
   const [moving, setMoving] = useState<string | null>(null);
   const rows = useMemo(() => {
     if (!products) return null;
@@ -292,44 +491,78 @@ export function StoreInventory() {
     return products
       .filter((p) => p.active)
       .flatMap((p) => p.variants.map((v) => ({ p, v })))
-      .filter(({ v }) => !onlyLow || (isLow(v) && Number(v.low_stock_at) > 0))
+      .filter(({ v }) => (tab === "low" ? Number(v.low_stock_at) > 0 && isLow(v) : tab === "out" ? Number(v.qty) <= 0 : true))
       .filter(({ p, v }) => words.every((w) => `${p.name} ${v.name} ${v.sku ?? ""} ${p.category ?? ""}`.toLowerCase().includes(w)));
-  }, [products, q, onlyLow]);
+  }, [products, q, tab]);
   const value = useMemo(() => (products ?? []).reduce((s, p) => s + p.variants.reduce((t, v) => t + Math.max(0, Number(v.qty)) * Number(v.avg_cost), 0), 0), [products]);
 
   return (
-    <StorePage title="Inventory" sub={products ? `Stock value at cost: ${money(value, products[0]?.cost_currency || "INR")}` : "Stock for every option, with alerts."} wide>
+    <StorePage
+      title="Inventory"
+      sub={products ? `Stock value at cost: ${money(value, products[0]?.cost_currency || "INR")}. Click a number to receive, sell, count or write off stock.` : undefined}
+      wide
+      actions={
+        <button type="button" className={btn} disabled={!rows} onClick={() => download("inventory.csv", csv([["Product", "Variant", "SKU", "Available", "Alert at", "Avg cost"], ...(rows ?? []).map(({ p, v }) => [p.name, v.name, v.sku ?? "", Number(v.qty), Number(v.low_stock_at), Number(v.avg_cost)])]))}>
+          <Download className="size-4" aria-hidden="true" /> Export
+        </button>
+      }
+    >
       <section className={card}>
-        <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          <label className="flex min-h-10 flex-1 items-center gap-2 rounded-lg border bg-background px-3 text-sm">
-            <Search className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="sr-only">Search inventory</span>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product, option or SKU" className="min-w-0 flex-1 bg-transparent outline-none" />
-          </label>
-          <label className="flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm">
-            <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />
-            Low stock only
-          </label>
+        <div className="flex flex-wrap items-center gap-2 border-b border-black/5 p-2 dark:border-white/10">
+          <Tabs value={tab} onChange={setTab} items={[["all", "All"], ["low", "Low stock"], ["out", "Out of stock"]]} />
+          <SearchBox value={q} onChange={setQ} placeholder="Search product, variant or SKU" />
         </div>
         {!rows ? (
-          <p className="p-6 text-sm text-muted-foreground">Loading…</p>
+          <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="p-10 text-center text-sm text-muted-foreground">{onlyLow ? "Nothing is under its alert level." : "No stock to show."}</p>
+          <p className={cn("p-10 text-center text-[13px]", muted)}>Nothing here.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-4 py-3 font-medium">Product</th>
-                  <th scope="col" className="px-4 py-3 font-medium">SKU</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Alert at</th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">Available</th>
+            <table className="w-full min-w-[720px]">
+              <thead className={thead}>
+                <tr>
+                  <th scope="col" className={th}>Product</th>
+                  <th scope="col" className={th}>SKU</th>
+                  <th scope="col" className={cn(th, "text-right")}>Alert at</th>
+                  <th scope="col" className={cn(th, "text-right")}>Cost</th>
+                  <th scope="col" className={cn(th, "text-right")}>Available</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, 800).map(({ p, v }) => (
-                  <InventoryRow key={v.id} p={p} v={v} open={moving === v.id} onToggle={() => setMoving(moving === v.id ? null : v.id)} onDone={() => { setMoving(null); void reload(); }} />
-                ))}
+                {rows.slice(0, 800).flatMap(({ p, v }) => {
+                  const low = Number(v.low_stock_at) > 0 && isLow(v);
+                  const main = (
+                    <tr key={v.id} className={trow}>
+                      <th scope="row" className={cn(td, "text-left font-normal")}>
+                        <span className="flex items-center gap-3">
+                          <Thumb src={p.image_url} name={p.name} />
+                          <span className="min-w-0">
+                            <Link href={`/store/products/${p.id}`} className="block max-w-[26rem] truncate font-semibold hover:underline">{p.name}</Link>
+                            {v.name !== "Default" && <span className="mt-0.5 inline-block rounded bg-[#e3e3e3] px-1.5 text-[11px] dark:bg-[#333]">{v.name}</span>}
+                          </span>
+                        </span>
+                      </th>
+                      <td className={cn(td, muted)}>{v.sku || "No SKU"}</td>
+                      <td className={cn(td, "text-right tabular-nums", muted)}>{Number(v.low_stock_at) > 0 ? num(v.low_stock_at) : "—"}</td>
+                      <td className={cn(td, "text-right tabular-nums", muted)}>{Number(v.avg_cost) ? money(Number(v.avg_cost), p.cost_currency) : "—"}</td>
+                      <td className={cn(td, "text-right")}>
+                        <button type="button" onClick={() => setMoving(moving === v.id ? null : v.id)} aria-expanded={moving === v.id} aria-label={`Change stock for ${p.name} ${v.name}, now ${num(v.qty)}`} className={cn("min-h-8 min-w-14 rounded-lg border border-black/10 px-2 text-right font-semibold tabular-nums hover:bg-white dark:border-white/15 dark:hover:bg-[#333]", low && "text-[#8e1f0b] dark:text-[#ff8a7a]")}>
+                          {num(v.qty)}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                  return moving === v.id
+                    ? [
+                        main,
+                        <tr key={`${v.id}-move`}>
+                          <td colSpan={5} className="bg-[#f7f7f7] p-3 dark:bg-[#262626]">
+                            <MoveForm variant={v} costCurrency={p.cost_currency} onDone={() => { setMoving(null); void reload(); }} />
+                          </td>
+                        </tr>,
+                      ]
+                    : [main];
+                })}
               </tbody>
             </table>
           </div>
@@ -339,32 +572,72 @@ export function StoreInventory() {
   );
 }
 
-function InventoryRow({ p, v, open, onToggle, onDone }: { p: Product; v: Variant; open: boolean; onToggle: () => void; onDone: () => void }) {
-  const low = isLow(v) && Number(v.low_stock_at) > 0;
+// ─── Collections ───────────────────────────────────────────────────────
+
+export function StoreCollections() {
+  const { products, reload } = useStoreData({ products: true });
+  const [q, setQ] = useState("");
+  const list = useMemo(() => {
+    if (!products) return null;
+    const m = new Map<string, { name: string; count: number; image: string | null; active: number }>();
+    for (const p of products) {
+      const k = p.category || "";
+      const c = m.get(k) ?? { name: k, count: 0, image: null, active: 0 };
+      c.count++;
+      if (p.active) c.active++;
+      if (!c.image && p.image_url) c.image = p.image_url;
+      m.set(k, c);
+    }
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return [...m.values()].filter((c) => words.every((w) => (c.name || "uncategorised").toLowerCase().includes(w))).sort((a, b) => b.count - a.count);
+  }, [products, q]);
+
+  async function rename(from: string) {
+    const to = prompt(`Rename the collection "${from}" to:`, from);
+    if (!to || to.trim() === from) return;
+    const d = await storeSend("/api/products/bulk", { action: "rename_category", from, to }, "POST");
+    if (d) {
+      toast.success(`${d.changed} products moved to ${to.trim()}`);
+      void reload();
+    }
+  }
+
   return (
-    <>
-      <tr className="border-b last:border-0 hover:bg-muted/40">
-        <th scope="row" className="px-4 py-2.5 text-left font-normal">
-          <span className="flex items-center gap-3">
-            <Thumb src={p.image_url} name={p.name} />
-            <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span>{v.name !== "Default" && <span className="block text-xs text-muted-foreground">{v.name}</span>}</span>
-          </span>
-        </th>
-        <td className="px-4 py-2.5 text-muted-foreground">{v.sku || "—"}</td>
-        <td className="px-4 py-2.5 text-muted-foreground">{Number(v.low_stock_at) > 0 ? num(v.low_stock_at) : "—"}</td>
-        <td className="px-4 py-2.5 text-right">
-          <button type="button" onClick={onToggle} aria-expanded={open} className={cn("min-h-9 rounded-md px-3 font-semibold tabular-nums hover:bg-muted", low && "text-destructive")}>
-            {num(v.qty)}
-          </button>
-        </td>
-      </tr>
-      {open && (
-        <tr>
-          <td colSpan={4} className="bg-muted/30 p-3">
-            <MoveForm variant={v} costCurrency={p.cost_currency} onDone={onDone} />
-          </td>
-        </tr>
-      )}
-    </>
+    <StorePage title="Collections" sub="Groups of products buyers browse on your store. Set a product's collection on its page, or move many at once from Products." wide>
+      <section className={card}>
+        <div className="border-b border-black/5 p-2 dark:border-white/10"><SearchBox value={q} onChange={setQ} placeholder="Search collections" /></div>
+        {!list ? (
+          <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px]">
+              <thead className={thead}>
+                <tr>
+                  <th scope="col" className={th}>Title</th>
+                  <th scope="col" className={cn(th, "text-right")}>Products</th>
+                  <th scope="col" className={cn(th, "text-right")}>For sale</th>
+                  <th scope="col" className={th}><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((c) => (
+                  <tr key={c.name || "none"} className={trow}>
+                    <th scope="row" className={cn(td, "text-left font-normal")}>
+                      <Link href={`/store/products?collection=${encodeURIComponent(c.name || "Uncategorised")}`} className="flex items-center gap-3 font-semibold hover:underline">
+                        <Thumb src={c.image} name={c.name || "?"} />
+                        {c.name || <span className={muted}>Uncategorised</span>}
+                      </Link>
+                    </th>
+                    <td className={cn(td, "text-right tabular-nums")}>{c.count}</td>
+                    <td className={cn(td, "text-right tabular-nums")}>{c.active}</td>
+                    <td className={cn(td, "text-right")}>{c.name && <button type="button" className={btn} onClick={() => rename(c.name)}>Rename</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </StorePage>
   );
 }

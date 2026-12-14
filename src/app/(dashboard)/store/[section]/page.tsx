@@ -4,8 +4,8 @@
 import { Suspense } from "react";
 import { notFound, useParams } from "next/navigation";
 import { StorePage } from "@/components/store/store-shell";
-import { StoreOrdersHub } from "@/components/store/store-orders-hub";
-import { StoreInventory, StoreProducts } from "@/components/store/store-products";
+import { StoreCollections, StoreInventory } from "@/components/store/store-products";
+import { StoreAnalytics, StoreContentHub, StoreDiscounts, StoreSettings } from "@/components/store/store-more";
 import { StoreCustomers } from "@/components/store/store-customers";
 import { ThemesPage } from "@/components/site/themes-page";
 import { StoreContentPanel, type ContentTab } from "@/components/site/store-content";
@@ -17,18 +17,21 @@ import { Catalogue, Photos, WebsiteChat } from "@/components/share/share-manager
 const CONTENT: Record<string, { tab: ContentTab; title: string; sub: string }> = {
   pages: { tab: "pages", title: "Pages", sub: "About, contact, policies and any other page on your store." },
   blog: { tab: "blog", title: "Blog posts", sub: "Articles that bring buyers in from search." },
-  navigation: { tab: "navigation", title: "Navigation", sub: "The menus in your store's header and footer." },
+  navigation: { tab: "navigation", title: "Menus", sub: "The menus in your store's header and footer." },
   preferences: { tab: "preferences", title: "Preferences", sub: "Store name, search engine listing, password and tracking." },
   embeds: { tab: "embeds", title: "App embeds", sub: "Add-ons that show on every page, like the WhatsApp chat button." },
-  markets: { tab: "markets", title: "Languages & currencies", sub: "Sell in your buyers' language and show their currency." },
+  markets: { tab: "markets", title: "Markets", sub: "Sell in your buyers' language and show prices in their currency." },
 };
 
 function Section({ section }: { section: string }) {
-  if (section === "orders") return <StoreOrdersHub />;
-  if (section === "products") return <StoreProducts />;
   if (section === "inventory") return <StoreInventory />;
+  if (section === "collections") return <StoreCollections />;
+  if (section === "discounts") return <StoreDiscounts />;
+  if (section === "content") return <StoreContentHub />;
+  if (section === "analytics") return <StoreAnalytics />;
+  if (section === "settings") return <StoreSettings />;
   if (section === "customers") return <StoreCustomers />;
-  if (section === "themes") return <StorePage title="Themes" sub="Pick a theme, edit it on the page, and publish when it's ready." wide><ThemesPage /></StorePage>;
+  if (section === "themes") return <StorePage title="Themes" wide><ThemesPage /></StorePage>;
   if (CONTENT[section]) {
     const c = CONTENT[section];
     return <StorePage title={c.title} sub={c.sub} wide><StoreContentPanel key={c.tab} tab={c.tab} /></StorePage>;
@@ -38,7 +41,7 @@ function Section({ section }: { section: string }) {
   if (section === "marketplaces") return <StorePage title="Marketplaces" sub="Wix, Shopify, Etsy, eBay, Amazon, Walmart and WooCommerce: products, orders and stock in step."><ChannelsManager /></StorePage>;
   if (section === "catalogue") return <StorePage title="Catalogue link" sub="A price list buyers can open from WhatsApp."><Catalogue /></StorePage>;
   if (section === "chat") return <StorePage title="Website chat" sub="A WhatsApp button for any other website you have."><WebsiteChat /></StorePage>;
-  if (section === "photos") return <StorePage title="Bot photos" sub="The photos the WhatsApp bot sends buyers."><Photos /></StorePage>;
+  if (section === "photos") return <StorePage title="Files" sub="Photos the WhatsApp bot sends buyers."><Photos /></StorePage>;
   notFound();
 }
 
