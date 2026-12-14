@@ -5,7 +5,8 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { platformCreds } from '@/lib/billing/billing'
+import { isPlatformAdmin, platformCreds } from '@/lib/billing/billing'
+import { completeDomainOrder } from '@/lib/domains/complete'
 import { createPaypalOrder } from '@/lib/store/paypal'
 import { publicOrigin } from '@/lib/store/orders'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
@@ -26,8 +27,11 @@ export async function GET() {
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
       .limit(50)
+    const { data: me } = await supabase.auth.getUser()
+    const owner = isPlatformAdmin(me.user?.email)
     return NextResponse.json({
-      enabled: !!cfg && !!platformCreds(),
+      owner,
+      enabled: !!cfg && (!!platformCreds() || owner),
       test: cfg?.mode === 'test',
       orders: error ? [] : data ?? [],
       missing: !!error && /domain_orders/.test(error.message),
@@ -75,8 +79,10 @@ export async function POST(request: Request) {
       const ctx = await requireRole('admin')
       const limit = checkRateLimit(`domain-buy:${ctx.userId}`, RATE_LIMITS.adminAction)
       if (!limit.success) return rateLimitResponse(limit)
+      const { data: me } = await ctx.supabase.auth.getUser()
+      const owner = isPlatformAdmin(me.user?.email)
       const pp = platformCreds()
-      if (!pp) return NextResponse.json({ error: 'Payments for domains are not set up yet.' }, { status: 409 })
+      if (!pp && !owner) return NextResponse.json({ error: 'Payments for domains are not set up yet.' }, { status: 409 })
       const domain = String(b.domain ?? '').toLowerCase().trim()
       if (!DOMAIN.test(domain)) return NextResponse.json({ error: 'Pick a domain from the search.' }, { status: 400 })
       const years = Math.min(5, Math.max(1, Math.round(Number(b.years) || 1)))
@@ -94,6 +100,15 @@ export async function POST(request: Request) {
         .select('id')
         .single()
       if (error || !order) return NextResponse.json({ error: error?.message.includes('domain_orders') ? 'Run migration 110 first.' : 'Could not start the order.' }, { status: 500 })
+      // The Orchidra owner buys at cost: no PayPal, charged to the Name.com account.
+      if (owner) {
+        await db.from('domain_orders').update({ status: 'paid', price_usd: cost, updated_at: new Date().toISOString() }).eq('id', order.id)
+        const { data: full } = await db.from('domain_orders').select('*').eq('id', order.id).single()
+        const done = await completeDomainOrder(db, cfg, full, { connectStore: b.use !== 'app' })
+        if (!done.ok) return NextResponse.json({ error: `Name.com did not register it: ${done.error}` }, { status: 502 })
+        return NextResponse.json({ registered: true, domain, cost, test: cfg.mode === 'test' })
+      }
+      if (!pp) return NextResponse.json({ error: 'Payments for domains are not set up yet.' }, { status: 409 })
       const origin = publicOrigin(request)
       try {
         const pay = await createPaypalOrder(

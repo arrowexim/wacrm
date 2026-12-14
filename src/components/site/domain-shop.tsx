@@ -24,8 +24,9 @@ const STATUS: Record<string, { t: string; c: string }> = {
 
 const COUNTRIES = [["IN", "India"], ["US", "United States"], ["GB", "United Kingdom"], ["AE", "UAE"], ["NG", "Nigeria"], ["ZA", "South Africa"], ["CA", "Canada"], ["AU", "Australia"], ["SG", "Singapore"], ["DE", "Germany"], ["FR", "France"]] as const;
 
-function BuyDialog({ hit, test, onClose }: { hit: Hit; test: boolean; onClose: () => void }) {
+function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: boolean; owner: boolean; onClose: () => void; onDone: () => void }) {
   const [years, setYears] = useState(1);
+  const [use, setUse] = useState<"store" | "app">("store");
   const [f, setF] = useState({ firstName: "", lastName: "", companyName: "", address1: "", city: "", state: "", zip: "", country: "IN", email: "", phone: "+91" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -33,8 +34,9 @@ function BuyDialog({ hit, test, onClose }: { hit: Hit; test: boolean; onClose: (
   async function pay() {
     setBusy(true);
     setErr("");
-    const r = await fetch("/api/site/domains/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "buy", domain: hit.domain, years, contact: f }) });
+    const r = await fetch("/api/site/domains/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "buy", domain: hit.domain, years, contact: f, use }) });
     const d = await r.json().catch(() => ({}));
+    if (r.ok && d.registered) { toast.success(`${d.domain} is registered${d.test ? " (test)" : ""}. Cost $${Number(d.cost).toFixed(2)} from your Name.com account.`); onDone(); return; }
     if (!r.ok || !d.approveUrl) { setBusy(false); setErr(d.error || "Could not start the payment."); return; }
     window.location.href = d.approveUrl;
   }
@@ -56,6 +58,19 @@ function BuyDialog({ hit, test, onClose }: { hit: Hit; test: boolean; onClose: (
             </button>
           ))}
         </div>
+        {owner && (
+          <div className="mb-4 rounded-2xl border border-[#6d4cff]/30 bg-[#f6f3ff] p-3 text-sm">
+            <p className="font-semibold">Orchidra owner purchase</p>
+            <p className="mb-2 text-xs text-[#6b6280]">No PayPal: Name.com charges your reseller account at cost.</p>
+            <div className="flex gap-2">
+              {(["store", "app"] as const).map((u) => (
+                <button key={u} type="button" onClick={() => setUse(u)} aria-pressed={use === u} className={`rounded-xl border px-3 py-1.5 text-xs ${use === u ? "border-[#140f22] bg-[#140f22] text-white" : "bg-white"}`}>
+                  {u === "store" ? "Connect to my store" : "For the Orchidra app (don't connect a store)"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="mb-2 text-sm font-semibold">Owner details</p>
         <p className="mb-3 text-xs text-[#6b6280]">The registry needs the real owner. A verification email goes to this address: confirm it within 15 days or the domain is paused.</p>
         <div className="grid grid-cols-2 gap-2">
@@ -74,7 +89,7 @@ function BuyDialog({ hit, test, onClose }: { hit: Hit; test: boolean; onClose: (
         <div className="mt-4 flex items-center gap-3 border-t pt-4">
           <div className="flex-1 text-sm"><p className="font-semibold">{usd((hit.price ?? 0) * years)}</p><p className="text-xs text-[#6b6280]">Renews at {usd(hit.renewal)}/year · auto-renew on · free WHOIS privacy</p></div>
           <button type="button" onClick={() => void pay()} disabled={busy} className="flex h-11 items-center gap-2 rounded-xl bg-[#6d4cff] px-5 text-sm font-semibold text-white disabled:opacity-60">
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />} Pay with PayPal
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />} {owner ? "Register now" : "Pay with PayPal"}
           </button>
         </div>
         <p className="mt-2 text-[11px] text-[#6b6280]">Domains can&apos;t be refunded once registered. After payment the domain is connected to your store automatically.</p>
@@ -140,7 +155,7 @@ function RegistrarAdmin() {
 }
 
 export function DomainShop({ onBought }: { onBought?: () => void }) {
-  const [info, setInfo] = useState<{ enabled: boolean; test: boolean; orders: Order[] } | null>(null);
+  const [info, setInfo] = useState<{ enabled: boolean; test: boolean; owner?: boolean; orders: Order[] } | null>(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -226,7 +241,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
           </ul>
         </div>
       )}
-      {buy && info && <BuyDialog hit={buy} test={info.test} onClose={() => setBuy(null)} />}
+      {buy && info && <BuyDialog hit={buy} test={info.test} owner={!!info.owner} onClose={() => setBuy(null)} onDone={() => { setBuy(null); setHits(null); void load(); onBought?.(); }} />}
     </div>
   );
 }
