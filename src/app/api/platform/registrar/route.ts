@@ -16,7 +16,7 @@ async function admin() {
   return { ctx, ok: isPlatformAdmin(u.user?.email) }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { ok } = await admin()
     if (!ok) return NextResponse.json({ error: 'Only the OrchidBird owner can see this.' }, { status: 403 })
@@ -25,7 +25,10 @@ export async function GET() {
     if (missing) return NextResponse.json({ missing: true })
     let balance: number | null = null
     let error: string | null = null
-    const cfg = await loadRegistrar(db, { evenIfOff: true })
+    // Only ask Name.com when asked (?check=1): every page load used to call it,
+    // and Name.com rate-limits quickly after failed logins.
+    const wantCheck = new URL(request.url).searchParams.get('check') === '1'
+    const cfg = wantCheck ? await loadRegistrar(db, { evenIfOff: true }) : null
     if (cfg) {
       try {
         await hello(cfg)

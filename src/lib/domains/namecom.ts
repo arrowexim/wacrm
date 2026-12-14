@@ -58,6 +58,7 @@ async function call<T>(c: NamecomCreds, method: string, path: string, body?: unk
   const data = (await res.json().catch(() => null)) as (T & { message?: string; details?: string }) | null
   if (!res.ok) {
     const why = data?.message || data?.details || ''
+    if (res.status === 429) throw new NamecomError('Name.com is pausing requests after several tries. Wait about 30 minutes, then test once.', 429)
     if (res.status === 401 || res.status === 403) {
       const hint = /wrong env/i.test(why)
         ? ' The token is for the other mode: a Production token needs Live, a Development token needs Test.'
