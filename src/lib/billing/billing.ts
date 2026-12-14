@@ -33,11 +33,14 @@ export function platformCreds(): PaypalCreds | null {
   return { clientId: id, secret, env: process.env.PAYPAL_ENV === 'sandbox' ? 'sandbox' : 'live' }
 }
 
-/** People who run Orchidra itself and may set plan prices. */
+/** The Orchidra owner's login (ARROW EXIM). Always a platform admin, even before PLATFORM_ADMIN_EMAILS is set. */
+export const PLATFORM_OWNER_EMAIL = 'sales@arrowexim.com'
+
+/** People who run Orchidra itself and may set plan prices, domain sales and other platform settings. */
 export function isPlatformAdmin(email: string | null | undefined): boolean {
   if (!email) return false
   const list = (process.env.PLATFORM_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
-  return list.includes(email.toLowerCase())
+  return [...list, PLATFORM_OWNER_EMAIL].includes(email.trim().toLowerCase())
 }
 
 /** Can this account use the app fully? Trials and comped accounts can. */
