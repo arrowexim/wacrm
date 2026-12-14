@@ -20,7 +20,7 @@
     "title": "OrchidBird",
     "primaryNav": "Principal",
     "dashboard": "Panel",
-    "inbox": "Bandeja de entrada",
+    "inbox": "WhatsApp",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
     "pipelines": "Pipelines",
@@ -66,7 +66,7 @@
   },
   "Header": {
     "dashboard": "Panel",
-    "inbox": "Bandeja de entrada",
+    "inbox": "WhatsApp",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
     "pipelines": "Pipelines",
