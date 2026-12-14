@@ -170,7 +170,6 @@ export const SECTIONS: Record<string, SectionDef> = {
       group('Utilities'),
       ...utilities(true),
       group('Spacing'),
-      { type: 'range', id: 'margin_bottom', label: 'Bottom margin', min: 0, max: 64, step: 4, unit: 'px', default: 0 },
       { type: 'range', id: 'pad_top', label: 'Top padding', min: 0, max: 40, step: 2, unit: 'px', default: 16 },
       { type: 'range', id: 'pad_bottom', label: 'Bottom padding', min: 0, max: 40, step: 2, unit: 'px', default: 16 },
     ],

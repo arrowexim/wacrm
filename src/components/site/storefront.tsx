@@ -1364,7 +1364,6 @@ function StoreBody({
             const selected = editor?.selected === sec.id;
             const pad = sec.type === "announcement_bar" ? {} : { paddingTop: Math.round(Number(sec.settings.pad_top ?? 0) * spacing), paddingBottom: Math.round(Number(sec.settings.pad_bottom ?? 0) * spacing) };
             const extra: CSSProperties = {
-              ...(sec.type === "header" && Number(sec.settings.margin_bottom) ? { marginBottom: Number(sec.settings.margin_bottom) } : {}),
               ...(sec.settings.separator === true ? { borderBottom: `1px solid color-mix(in srgb, ${sc[1]} 18%, transparent)` } : {}),
               ...advancedStyle(st, sc),
             };
