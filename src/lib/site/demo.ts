@@ -4,7 +4,10 @@
 // filled; the owner can replace any of them.
 
 import type { SiteDoc } from './doc'
-import type { StoreData } from './data'
+import type { StoreData, StoreProduct } from './data'
+import { collectionHandle } from './doc'
+import { defaultContent, newPost } from './content'
+import { PREMIUM_COPY, PREMIUM_DEMO, productImage, themeImage, type PremiumId } from './premium'
 
 /** Photos already used in a theme's banners, slides and image sections. */
 export function docPhotos(doc: SiteDoc | null | undefined): string[] {
@@ -56,4 +59,45 @@ export function fillDemoImages(input: SiteDoc, photos: string[]): SiteDoc {
     }
   }
   return doc
+}
+
+/**
+ * A premium theme's own demo store: its brand name, sample products,
+ * photo wall and journal posts, on top of the owner's store (for its
+ * WhatsApp link and settings). Used only to preview the theme.
+ */
+export function premiumDemoStore(id: PremiumId, base: StoreData): StoreData {
+  const demo = PREMIUM_DEMO[id]
+  const copy = PREMIUM_COPY[id]
+  const products: StoreProduct[] = demo.products.map((x, i) => ({
+    id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    name: x.name,
+    image: productImage(id, i),
+    category: x.category,
+    handle: collectionHandle(x.category),
+    description: x.description,
+    options: (x.options?.length ? x.options : ['Default']).map((o, j) => ({ id: `demo-${i}-${j}`, name: o, price: x.price })),
+  }))
+  const collections = [...new Map(products.map((x) => [x.handle!, x.category!])).entries()].map(([handle, name]) => ({ handle, name }))
+  const shots = ['hero', 'story', 'feature', 'hero-2', 'p1', 'p2', 'p3', 'p6']
+  const content = defaultContent()
+  content.posts = copy.posts.map((x, i) => ({
+    ...newPost(x.title),
+    handle: x.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    image: themeImage(id, ['story', 'feature', 'hero-2'][i] ?? 'hero'),
+    excerpt: x.excerpt,
+    body: x.body,
+    author: demo.brand,
+    published: true,
+  }))
+  content.prefs = { ...content.prefs, title: demo.brand }
+  return {
+    ...base,
+    title: demo.brand,
+    priceRows: [],
+    products,
+    collections,
+    gallery: shots.map((s, i) => ({ key: `demo-${i}`, image: themeImage(id, s), caption: demo.brand, url: '' })),
+    content,
+  }
 }

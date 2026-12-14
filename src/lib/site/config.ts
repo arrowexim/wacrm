@@ -6,7 +6,7 @@
 // and the page all agree on what a valid config is.
 // ============================================================
 
-export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism'] as const
+export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism', 'hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
 export type ThemeId = (typeof THEMES)[number]
 
 export const ACCENTS = ['violet', 'rose', 'gold', 'teal', 'ink'] as const
@@ -33,6 +33,8 @@ export interface ThemeInfo {
   description: string
   /** What it's built for, shown in the theme library. */
   features?: string[]
+  /** Premium: comes with its own demo brand, products and photos. */
+  premium?: boolean
 }
 
 export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
@@ -80,6 +82,54 @@ export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
     industry: 'Fashion & clean minimal',
     description: 'Black and white, perfectly balanced: mirrored image rows and a journal.',
     features: ['Collection tiles', 'Mirrored image-with-text', 'Blog on the home page', 'Square buttons'],
+  },
+  hearth: {
+    id: 'hearth',
+    name: 'Hearth',
+    industry: 'Home & living',
+    description: 'Warm and calm: room-set photography, shop by room, craft story and a natural palette.',
+    features: ['Room-set slideshow', 'Shop by category tiles', 'Maker story', 'Journal'],
+    premium: true,
+  },
+  ember: {
+    id: 'ember',
+    name: 'Ember',
+    industry: 'Coffee, food & drink',
+    description: 'Dark roast and copper: moody hero, origin story, subscription pitch and brewing gear.',
+    features: ['Full-bleed dark hero', 'Origin story', 'Subscribe & save pitch', 'Brew guide FAQ'],
+    premium: true,
+  },
+  kinetic: {
+    id: 'kinetic',
+    name: 'Kinetic',
+    industry: 'Sports & activewear',
+    description: 'Loud and fast: black and electric lime, big type, performance features and drops.',
+    features: ['Action slideshow', 'Tech feature grid', 'Shop men / women / gear', 'Drop sign-up'],
+    premium: true,
+  },
+  aurum: {
+    id: 'aurum',
+    name: 'Aurum',
+    industry: 'Jewellery & luxury',
+    description: 'Ivory and gold: serif type, slow editorial layout, craftsmanship and private appointments.',
+    features: ['Editorial hero', 'Collage of pieces', 'Atelier story', 'Book a consultation'],
+    premium: true,
+  },
+  volt: {
+    id: 'volt',
+    name: 'Volt',
+    industry: 'Electronics & gadgets',
+    description: 'Clean tech: white and electric blue, product spotlight, specs and a wide catalogue grid.',
+    features: ['Product spotlight', 'Spec highlights', 'Category tiles', 'Support FAQ'],
+    premium: true,
+  },
+  verdant: {
+    id: 'verdant',
+    name: 'Verdant',
+    industry: 'Skincare & wellness',
+    description: 'Soft sage and cream: ingredient story, routine steps, rounded cards and gentle type.',
+    features: ['Botanical hero', 'Ingredients story', '3-step routine', 'Rounded product cards'],
+    premium: true,
   },
 }
 

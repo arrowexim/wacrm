@@ -11,12 +11,13 @@ import { ArrowLeft, Loader2, Monitor, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { THEME_INFO, THEMES, type ThemeId } from "@/lib/site/config";
 import { defaultDoc } from "@/lib/site/doc";
-import { fillDemoImages, storePhotos } from "@/lib/site/demo";
+import { fillDemoImages, premiumDemoStore, storePhotos } from "@/lib/site/demo";
+import { isPremium } from "@/lib/site/premium";
 import type { StoreData } from "@/lib/site/data";
 import { TEMPLATE_LABELS, type TemplateId } from "@/lib/site/schema";
 import { Storefront } from "@/components/site/storefront";
 
-const PAGES: TemplateId[] = ["home", "product", "collection", "about", "contact"];
+const PAGES: TemplateId[] = ["home", "product", "collection", "about", "contact", "blog"];
 
 function Demo() {
   const params = useSearchParams();
@@ -35,11 +36,17 @@ function Demo() {
       .catch(() => toast.error("Could not load your store for the demo."));
   }, []);
 
-  const doc = useMemo(() => (store ? fillDemoImages(defaultDoc({ title: store.title, theme: preset }), storePhotos(store)) : null), [store, preset]);
+  const premium = isPremium(preset);
+  // Premium themes show their own demo brand, products and photos.
+  const base = useMemo(() => (store && isPremium(preset) ? premiumDemoStore(preset, store) : store), [store, preset]);
+  const doc = useMemo(
+    () => (base ? (premium ? defaultDoc({ title: base.title, theme: preset }) : fillDemoImages(defaultDoc({ title: base.title, theme: preset }), storePhotos(base))) : null),
+    [base, preset, premium],
+  );
   // Shown as buyers see it (no editor hints), with tracking off.
   const shown = useMemo<StoreData | null>(
-    () => (store ? { ...store, content: { ...store.content, prefs: { ...store.content.prefs, ga4: '', meta_pixel: '' } } } : null),
-    [store],
+    () => (base ? { ...base, content: { ...base.content, prefs: { ...base.content.prefs, ga4: '', meta_pixel: '' } } } : null),
+    [base],
   );
 
   const add = async () => {
@@ -64,8 +71,8 @@ function Demo() {
         <div className="flex items-center gap-2">
           <Link href="/store/themes" aria-label="Back to themes" className={btn}><ArrowLeft className="size-4" /></Link>
           <div className="flex flex-col leading-tight">
-            <span className="text-[13px] font-semibold">{info.name} <span className="rounded-md bg-[#ebe7fd] px-1.5 py-0.5 text-[11px] font-semibold text-[#5b3df0]">Demo</span></span>
-            <span className="text-[11px] text-[#616161]">{info.industry} · shown with your products and photos</span>
+            <span className="text-[13px] font-semibold">{info.name} <span className="rounded-md bg-[#ebe7fd] px-1.5 py-0.5 text-[11px] font-semibold text-[#5b3df0]">{premium ? "Premium demo" : "Demo"}</span></span>
+            <span className="text-[11px] text-[#616161]">{info.industry} · {premium ? "sample store, products and prices" : "shown with your products and photos"}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +97,7 @@ function Demo() {
         </div>
       </header>
       <main className="isolate min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {!store || !doc ? (
+        {!shown || !doc ? (
           <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-[#616161]" /></div>
         ) : (
           <div
@@ -100,11 +107,11 @@ function Demo() {
             onSubmitCapture={(e) => e.preventDefault()}
           >
             <Storefront
-              data={shown ?? store}
+              data={shown}
               doc={doc}
               template={page}
               base=""
-              product={page === "product" ? store.products[0] : undefined}
+              product={page === "product" ? shown.products[0] : undefined}
               collection="all"
             />
           </div>

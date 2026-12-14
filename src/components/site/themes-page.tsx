@@ -9,6 +9,9 @@ import { ChevronDown, Eye, Loader2, MoreHorizontal, Upload } from "lucide-react"
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { THEME_INFO, THEMES, type ThemeId } from "@/lib/site/config";
+import { isPremium, PREMIUM_DEMO, PREMIUM_IDS } from "@/lib/site/premium";
+
+const FREE = THEMES.filter((t) => !isPremium(t));
 import { SCHEMES } from "@/lib/site/doc";
 
 interface Summary {
@@ -242,11 +245,49 @@ export function ThemesPage() {
         )}
       </section>
 
+      {/* premium: own brand, products and photos */}
+      <section aria-label="Premium themes" className="flex flex-col gap-3">
+        <div>
+          <h2 className="m-0 text-base font-semibold">Premium themes <span className="text-sm font-normal text-muted-foreground">({PREMIUM_IDS.length})</span></h2>
+          <p className="m-0 text-xs text-muted-foreground">Fully loaded: every section, About and Contact pages, journal, and photos made for each theme. Swap in your own products and words.</p>
+        </div>
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          {PREMIUM_IDS.map((t) => (
+            <li key={t} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
+              <a href={`/theme-demo?t=${t}`} target="_blank" rel="noopener noreferrer" className="relative block aspect-[16/10] overflow-hidden bg-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/themes/${t}/hero.jpg`} alt={`${THEME_INFO[t].name} theme preview`} loading="lazy" className="size-full object-cover transition-transform duration-500 hover:scale-105" />
+                <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">Premium</span>
+                <span className="absolute bottom-2 left-2 rounded-lg bg-white/90 px-2 py-1 text-[12px] font-semibold text-[#1a1a1a]">{PREMIUM_DEMO[t].brand}</span>
+              </a>
+              <div className="flex flex-1 flex-col gap-1 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{THEME_INFO[t].name}</span>
+                  <Thumb colors={SCHEMES[t].map((x) => x[0])} />
+                </div>
+                <span className="text-xs text-muted-foreground">{THEME_INFO[t].industry} · {THEME_INFO[t].description}</span>
+                {THEME_INFO[t].features && (
+                  <ul className="m-0 mt-1 flex flex-wrap gap-1 p-0">
+                    {THEME_INFO[t].features!.map((f) => <li key={f} className="list-none rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{f}</li>)}
+                  </ul>
+                )}
+                <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
+                  <a href={`/theme-demo?t=${t}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border bg-background text-sm font-medium"><Eye className="size-4" /> Preview demo</a>
+                  <button type="button" disabled={full || busy === `create-${t}`} onClick={() => void act(`create-${t}`, { action: "create", preset: t }, `${THEME_INFO[t].name} added to your library`)} className="inline-flex h-10 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                    Add to library
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* starting points */}
       <section aria-label="Free themes" className="flex flex-col gap-3">
-        <h2 className="m-0 text-base font-semibold">Free themes <span className="text-sm font-normal text-muted-foreground">({THEMES.length})</span></h2>
+        <h2 className="m-0 text-base font-semibold">Free themes <span className="text-sm font-normal text-muted-foreground">({FREE.length})</span></h2>
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
-          {THEMES.map((t) => (
+          {FREE.map((t) => (
             <li key={t} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
               <div className="p-3"><Thumb colors={SCHEMES[t].map((x) => x[0])} big /></div>
               <div className="flex flex-1 flex-col gap-1 px-3 pb-3">

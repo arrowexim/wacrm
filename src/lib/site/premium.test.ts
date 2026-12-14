@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { THEME_INFO } from './config'
+import { cleanDoc, defaultDoc } from './doc'
+import { premiumDemoStore, docPhotos } from './demo'
+import { PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
+import type { StoreData } from './data'
+
+const ALL = ['slideshow', 'trust_badges', 'collection_list', 'featured_collection', 'image_with_text', 'featured_product', 'multicolumn', 'image_banner', 'collage', 'rich_text', 'video', 'photo_gallery', 'faq', 'blog_posts', 'newsletter', 'contact_form']
+const FILES = ['hero', 'hero-2', 'story', 'feature', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6']
+
+describe('premium themes', () => {
+  for (const id of PREMIUM_IDS) {
+    it(`${id}: fully loaded home, pages and photos`, () => {
+      expect(THEME_INFO[id].premium).toBe(true)
+      const doc = defaultDoc({ title: PREMIUM_DEMO[id].brand, theme: id })
+      const types = new Set(doc.templates.home.map((s) => s.type))
+      for (const t of ALL) expect(types, t).toContain(t)
+      expect(doc.templates.about.length).toBeGreaterThan(2)
+      expect(doc.templates.contact.map((s) => s.type)).toContain('contact_form')
+      // survives cleaning (what gets saved)
+      const clean = cleanDoc(JSON.parse(JSON.stringify(doc)))
+      expect(clean.templates.home.length).toBe(doc.templates.home.length)
+      // every photo is the theme's own and exists in public/
+      const photos = docPhotos(doc).filter(Boolean)
+      expect(photos.length).toBeGreaterThan(6)
+      for (const u of photos) expect(u).toMatch(new RegExp(`^https://.+/themes/${id}/[a-z0-9-]+\\.jpg$`))
+      for (const f of FILES) expect(existsSync(join(process.cwd(), 'public/themes', id, `${f}.jpg`)), `${id}/${f}`).toBe(true)
+      // no hair words in a non-hair theme
+      expect(JSON.stringify(PREMIUM_COPY[id]) + JSON.stringify(PREMIUM_DEMO[id])).not.toMatch(/\bhair|wig|bundle\b/i)
+    })
+  }
+
+  it('demo store swaps in the theme brand, products and journal', () => {
+    const base = { title: 'Arrow', whatsapp: '1', products: [], collections: [], gallery: [], priceRows: [{}] } as unknown as StoreData
+    const s = premiumDemoStore('ember', base)
+    expect(s.title).toBe('Ember Roasters')
+    expect(s.products).toHaveLength(6)
+    expect(s.collections.length).toBeGreaterThan(1)
+    expect(s.priceRows).toEqual([])
+    expect(s.content.posts).toHaveLength(3)
+    expect(s.gallery.length).toBe(8)
+  })
+})

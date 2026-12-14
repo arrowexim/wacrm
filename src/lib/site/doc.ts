@@ -7,6 +7,7 @@
 // ============================================================
 
 import { cleanHandle, cleanSite, cleanUrl, THEMES, type ThemeId } from './config'
+import { isPremium, PREMIUM_COPY, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
 import { fieldDefaults, SECTIONS, TEMPLATE_IDS, type Field, type GroupId, type TemplateId } from './schema'
 
 export interface Block {
@@ -139,6 +140,48 @@ export const SCHEMES: Record<ThemeId, Scheme[]> = {
     ['#0a0a0a', '#d4d4d4', '#ffffff', '#0a0a0a', '#171717'],
     ['#f5f5f5', '#0a0a0a', '#737373', '#ffffff', '#ffffff'],
   ],
+  hearth: [
+    ['#f6f1ea', '#2b2420', '#8a4b2f', '#ffffff', '#ffffff'],
+    ['#2b2420', '#f6f1ea', '#e7c9a9', '#2b2420', '#3a312b'],
+    ['#8a4b2f', '#ffffff', '#ffffff', '#8a4b2f', '#9a5a3d'],
+    ['#1c1714', '#e9dfd3', '#d9a679', '#1c1714', '#2b2420'],
+    ['#ece2d5', '#2b2420', '#8a4b2f', '#ffffff', '#f6f1ea'],
+  ],
+  ember: [
+    ['#faf6f1', '#1d130d', '#b8682f', '#ffffff', '#ffffff'],
+    ['#1a120c', '#f3e8dc', '#d08a4b', '#1a120c', '#261a12'],
+    ['#b8682f', '#ffffff', '#ffffff', '#6b3a17', '#c47a43'],
+    ['#0f0a07', '#d9c6b0', '#d08a4b', '#0f0a07', '#1a120c'],
+    ['#efe4d6', '#1d130d', '#8c4a1f', '#ffffff', '#faf6f1'],
+  ],
+  kinetic: [
+    ['#ffffff', '#0a0a0a', '#0a0a0a', '#c6ff00', '#f4f4f5'],
+    ['#0a0a0a', '#fafafa', '#c6ff00', '#0a0a0a', '#18181b'],
+    ['#c6ff00', '#0a0a0a', '#0a0a0a', '#c6ff00', '#d4ff4d'],
+    ['#18181b', '#e4e4e7', '#c6ff00', '#0a0a0a', '#27272a'],
+    ['#f4f4f5', '#0a0a0a', '#0a0a0a', '#ffffff', '#ffffff'],
+  ],
+  aurum: [
+    ['#fbf8f2', '#1a1712', '#1a1712', '#fbf8f2', '#ffffff'],
+    ['#14120e', '#efe6d2', '#c9a45c', '#14120e', '#201c16'],
+    ['#c9a45c', '#14120e', '#14120e', '#efe6d2', '#d4b372'],
+    ['#0d0c0a', '#d8cdb6', '#c9a45c', '#0d0c0a', '#1a1712'],
+    ['#f3ecdf', '#1a1712', '#8c6b2e', '#ffffff', '#fbf8f2'],
+  ],
+  volt: [
+    ['#ffffff', '#0b1220', '#2563eb', '#ffffff', '#f3f6fb'],
+    ['#0b1220', '#e8eefc', '#3b82f6', '#ffffff', '#131c2e'],
+    ['#2563eb', '#ffffff', '#ffffff', '#1d4ed8', '#3b74f0'],
+    ['#05080f', '#cbd5e1', '#38bdf8', '#05080f', '#0b1220'],
+    ['#eef3fb', '#0b1220', '#2563eb', '#ffffff', '#ffffff'],
+  ],
+  verdant: [
+    ['#f7f6f0', '#24302a', '#4f6b57', '#ffffff', '#ffffff'],
+    ['#24302a', '#eef1e8', '#c9d8bf', '#24302a', '#2f3d35'],
+    ['#4f6b57', '#ffffff', '#ffffff', '#3b5242', '#5d7a65'],
+    ['#1a221d', '#d6dfd0', '#a9c29a', '#1a221d', '#24302a'],
+    ['#e6ece0', '#24302a', '#4f6b57', '#ffffff', '#f7f6f0'],
+  ],
 }
 export const SERIF_STACK = 'var(--font-site-serif), Georgia, serif'
 export const SANS_STACK = 'var(--font-site-sans), Inter, system-ui, sans-serif'
@@ -152,6 +195,12 @@ export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> 
   launch: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
   saffron: { heading: "Georgia, 'Times New Roman', serif", serif: true },
   prism: { heading: 'Inter, system-ui, sans-serif', serif: false },
+  hearth: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
+  ember: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  kinetic: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  aurum: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
+  volt: { heading: 'Inter, system-ui, sans-serif', serif: false },
+  verdant: { heading: "Georgia, 'Times New Roman', serif", serif: true },
 }
 
 // ---------- ids ----------
@@ -261,6 +310,12 @@ const PRESET_LOOK: Partial<Record<ThemeId, Partial<ThemeSettings>>> = {
   launch: { buttons: 'Rounded', heading_scale: 'Large', spacing: 'Spacious', card_style: 'Card' },
   saffron: { buttons: 'Rounded', card_ratio: 'Portrait', heading_scale: 'Large' },
   prism: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Small' },
+  hearth: { buttons: 'Rounded', card_ratio: 'Portrait', spacing: 'Spacious' },
+  ember: { buttons: 'Square', heading_scale: 'Large', card_style: 'Card' },
+  kinetic: { buttons: 'Square', heading_scale: 'Large', width: 'Wide', card_ratio: 'Portrait' },
+  aurum: { buttons: 'Square', width: 'Narrow', spacing: 'Spacious', card_ratio: 'Portrait', body_font: 'Serif', body_size: 16 },
+  volt: { buttons: 'Pill', card_style: 'Card', width: 'Wide' },
+  verdant: { buttons: 'Pill', card_style: 'Card', spacing: 'Spacious' },
 }
 
 export function defaultTheme(preset: ThemeId): ThemeSettings {
@@ -300,6 +355,12 @@ const THEME_NAMES: Record<ThemeId, string> = {
   launch: 'Launch',
   saffron: 'Saffron',
   prism: 'Prism',
+  hearth: 'Hearth',
+  ember: 'Ember',
+  kinetic: 'Kinetic',
+  aurum: 'Aurum',
+  volt: 'Volt',
+  verdant: 'Verdant',
 }
 
 
@@ -322,9 +383,72 @@ const PRESET_ANNOUNCEMENT: Partial<Record<ThemeId, BlockSeed[]>> = {
   launch: [ann('We just launched · say hello on WhatsApp', '/pages/contact')],
   saffron: [ann('Made with care · shipped with love')],
   prism: [ann('New collection now online', '/collections/all')],
+  hearth: PREMIUM_COPY.hearth.announce.map((t) => ann(t)),
+  ember: PREMIUM_COPY.ember.announce.map((t) => ann(t)),
+  kinetic: PREMIUM_COPY.kinetic.announce.map((t) => ann(t)),
+  aurum: PREMIUM_COPY.aurum.announce.map((t) => ann(t)),
+  volt: PREMIUM_COPY.volt.announce.map((t) => ann(t)),
+  verdant: PREMIUM_COPY.verdant.announce.map((t) => ann(t)),
+}
+
+// Premium themes: every section the editor offers, filled with the
+// theme's own demo copy and photos. Dark scheme (1) for the hero areas,
+// soft scheme (4) for the feature bands, so each theme has rhythm.
+function premiumHome(id: PremiumId): Section[] {
+  const c = PREMIUM_COPY[id]
+  const img = (f: string) => themeImage(id, f)
+  const cats = [...new Set(PREMIUM_DEMO[id].products.map((x) => x.category))]
+  const catImg = (cat: string) => img(`p${PREMIUM_DEMO[id].products.findIndex((x) => x.category === cat) + 1}`)
+  const dark = id === 'ember' || id === 'kinetic'
+  return [
+    makeSection('slideshow', { height: 'Large', overlay: dark ? 45 : 30 }, c.slides.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), heading: x.heading, text: x.text, button_label: x.button, button_link: '/collections/all' } }))),
+    makeSection('trust_badges', { columns: 4, scheme: dark ? 1 : 4 }, c.badges.map(([v, l]) => badge(v, l))),
+    makeSection('collection_list', { heading: c.categories, columns: Math.min(4, Math.max(2, cats.length)), count: 8 }, cats.slice(0, 4).map((cat) => ({ type: 'collection', settings: { collection: collectionHandle(cat), image: catImg(cat) } }))),
+    makeSection('featured_collection', { heading: c.best, count: 6, columns: 3 }),
+    makeSection('image_with_text', { image: img('story'), placement: 'Image first', align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text), btn(c.story.button, '/pages/about', 'Outline')]),
+    makeSection('featured_product', { heading: c.spotlight, media: 'Left' }, [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }, { type: 'description' }]),
+    makeSection('multicolumn', { heading: c.columnsHeading, columns: 3, image_ratio: id === 'verdant' || id === 'hearth' ? 'Round' : 'Square' }, c.columns.map(([t, x], i) => ({ type: 'column', settings: { title: t, text: x, image: img(`p${i + 1}`) } }))),
+    makeSection('image_banner', { image: img('hero-2'), height: 'Medium', overlay: 35, scheme: 1 }, [h(c.slides[1].heading, 'Large'), p(c.slides[1].text), btn(c.slides[1].button, '/collections/all')]),
+    makeSection('collage', { heading: c.collage, layout: 'Left' }, [
+      { type: 'image', settings: { image: img('feature'), caption: c.feature.heading, link: '/collections/all' } },
+      { type: 'image', settings: { image: img('p4'), caption: PREMIUM_DEMO[id].products[3].name, link: '/collections/all' } },
+      { type: 'image', settings: { image: img('p5'), caption: PREMIUM_DEMO[id].products[4].name, link: '/collections/all' } },
+    ]),
+    makeSection('rich_text', { align: 'Center', pad_top: 64, pad_bottom: 64 }, [h(c.about.heading, 'Small'), p(c.about.text), btn(c.story.button, '/pages/about', 'Outline')]),
+    makeSection('featured_collection', { heading: c.fresh, count: 8, columns: 4 }),
+    makeSection('image_with_text', { image: img('feature'), placement: 'Image second', align: 'Left', scheme: dark ? 1 : 4 }, [h(c.feature.heading), p(c.feature.text), btn(c.feature.button, '/collections/all')]),
+    makeSection('video', { heading: c.video.heading, cover: img('hero'), description: c.video.text }),
+    makeSection('photo_gallery', { heading: c.gallery, columns: 4 }),
+    makeSection('faq', { heading: c.faqHeading }, c.faq.map(([a, b]) => q(a, b))),
+    makeSection('blog_posts', { heading: c.journal, count: 3 }),
+    makeSection('newsletter', { heading: c.newsletter.heading, text: c.newsletter.text, scheme: dark ? 1 : 4 }),
+    makeSection('contact_form', { heading: c.contact.heading, text: c.contact.text }),
+  ]
+}
+
+/** A premium theme's About and Contact pages. */
+function premiumPages(id: PremiumId): Partial<Record<TemplateId, Section[]>> {
+  const c = PREMIUM_COPY[id]
+  const img = (f: string) => themeImage(id, f)
+  return {
+    about: [
+      makeSection('image_banner', { image: img('hero-2'), height: 'Medium', overlay: 35 }, [h(c.about.heading, 'Large')]),
+      makeSection('rich_text', { align: 'Center', pad_top: 64, pad_bottom: 48 }, [p(c.about.text)]),
+      makeSection('image_with_text', { image: img('story'), placement: 'Image first', align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text)]),
+      makeSection('multicolumn', { heading: c.columnsHeading, columns: 3 }, c.columns.map(([t, x]) => col(t, x))),
+      makeSection('trust_badges', { columns: 4 }, c.badges.map(([v, l]) => badge(v, l))),
+    ],
+    contact: [
+      makeSection('rich_text', {}, [h(c.contact.heading, 'Large'), p(c.contact.text)]),
+      makeSection('contact_form', { heading: c.contact.heading, text: c.contact.text }),
+      makeSection('faq', { heading: c.faqHeading }, c.faq.map(([a, b]) => q(a, b))),
+    ],
+    product: [makeSection('main_product'), makeSection('trust_badges', { columns: 4, scheme: 4 }, c.badges.map(([v, l]) => badge(v, l))), makeSection('featured_collection', { heading: 'You may also like', count: 4, columns: 4 })],
+  }
 }
 
 function presetHome(preset: ThemeId): Section[] | null {
+  if (isPremium(preset)) return premiumHome(preset)
   switch (preset) {
     case 'velocity':
       return [
@@ -456,7 +580,7 @@ export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): Site
     v: 2,
     theme: defaultTheme(opts.theme ?? 'lustre'),
     store: { email: '', address: '', hours: '', instagram: '' },
-    header: [makeSection('announcement_bar', {}, PRESET_ANNOUNCEMENT[opts.theme ?? 'lustre']), makeSection('header', { logo_text: title, ...(opts.theme === 'atelier' || opts.theme === 'prism' ? { logo_position: 'Center' } : {}) })],
+    header: [makeSection('announcement_bar', {}, PRESET_ANNOUNCEMENT[opts.theme ?? 'lustre']), makeSection('header', { logo_text: title, ...(opts.theme === 'atelier' || opts.theme === 'prism' || opts.theme === 'aurum' || opts.theme === 'hearth' ? { logo_position: 'Center' } : {}) })],
     footer: [makeSection('footer', { copyright: title ? `© ${title}` : '' })],
     templates: {
       home: presetHome(opts.theme ?? 'lustre') ?? [
@@ -478,6 +602,7 @@ export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): Site
       page: [makeSection('main_page')],
       blog: [makeSection('main_blog')],
       article: [makeSection('main_article'), makeSection('blog_posts', { heading: 'More from the blog' })],
+      ...(opts.theme && isPremium(opts.theme) ? premiumPages(opts.theme) : {}),
     },
   }
 }
