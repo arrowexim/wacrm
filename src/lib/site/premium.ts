@@ -1,5 +1,5 @@
 // Premium themes: each comes with its own demo brand, demo products and
-// photos (made for Orchidra, stored in public/themes/<id>/), so a buyer
+// photos (made for OrchidBird, stored in public/themes/<id>/), so a buyer
 // browsing the theme library sees a finished store, not a blank one.
 // Everything here is sample content the owner replaces: demo prices are
 // labelled as sample prices and there are no reviews or claims.

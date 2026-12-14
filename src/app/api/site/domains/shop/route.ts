@@ -1,6 +1,6 @@
-// Buy a domain through Orchidra (Name.com reseller, paid to the platform by PayPal).
+// Buy a domain through OrchidBird (Name.com reseller, paid to the platform by PayPal).
 //   GET                                   this business's domain orders + whether sales are on
-//   POST { action:'search', keyword }      available names with Orchidra's prices
+//   POST { action:'search', keyword }      available names with OrchidBird's prices
 //   POST { action:'buy', domain, years, contact }  start a PayPal payment (admin)
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
         .select('id')
         .single()
       if (error || !order) return NextResponse.json({ error: error?.message.includes('domain_orders') ? 'Run migration 110 first.' : 'Could not start the order.' }, { status: 500 })
-      // The Orchidra owner buys at cost: no PayPal, charged to the Name.com account.
+      // The OrchidBird owner buys at cost: no PayPal, charged to the Name.com account.
       if (owner) {
         await db.from('domain_orders').update({ status: 'paid', price_usd: cost, updated_at: new Date().toISOString() }).eq('id', order.id)
         const { data: full } = await db.from('domain_orders').select('*').eq('id', order.id).single()
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
             payment_source: {
               paypal: {
                 experience_context: {
-                  brand_name: 'Orchidra',
+                  brand_name: 'OrchidBird',
                   shipping_preference: 'NO_SHIPPING',
                   user_action: 'PAY_NOW',
                   return_url: `${origin}/api/site/domains/shop/return`,

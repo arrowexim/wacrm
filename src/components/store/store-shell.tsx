@@ -2,7 +2,7 @@
 
 // Stores: a full-screen store admin, laid out like Shopify's. One dark menu
 // on the left (with sub-items under the open section), a top bar with
-// search, and the page on a light canvas. "Orchidra" at the top goes back
+// search, and the page on a light canvas. "OrchidBird" at the top goes back
 // to the rest of the CRM.
 
 import Link from "next/link";
@@ -154,11 +154,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const nav = (
     <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#140f22] px-2 pb-2 pt-3 text-white">
       <div className="mb-2 flex items-center justify-between px-1.5">
-        <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to Orchidra">
+        <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to OrchidBird">
           <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#e64bd8]">
             <ArrowLeft className="size-3.5" />
           </span>
-          Orchidra
+          OrchidBird
         </Link>
         <button type="button" onClick={close} aria-label="Close menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-white/[0.07] lg:hidden">
           <X className="size-4" />

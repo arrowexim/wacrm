@@ -89,7 +89,7 @@ export default function ForgotPasswordPage() {
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
           <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <Image src="/brand/orchidra-mark-192.png" alt="Orchidra" width={48} height={48} className="h-12 w-12 rounded-xl" />
+            <Image src="/brand/orchidra-mark-192.png" alt="OrchidBird" width={48} height={48} className="h-12 w-12 rounded-xl" />
           </div>
           <CardTitle className="text-xl text-foreground">{t("title")}</CardTitle>
           <CardDescription className="text-muted-foreground">

@@ -6,7 +6,7 @@ export default function PrivacyPage() {
       <h1>Privacy Policy</h1>
       <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
       <p>
-        Orchidra (crm.arrowexim.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
+        OrchidBird (crm.arrowexim.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
         (“we”). This policy explains what we collect, why, and the choices you have.
       </p>
 
@@ -28,29 +28,29 @@ export default function PrivacyPage() {
         <li>Connected-account tokens are used only to do what you ask in the app, such as publishing a post you created to the account you connected, reading the list of your Pages, boards or locations, or checking a post’s status.</li>
         <li>To keep the service secure, fix problems and send you important notices about your account.</li>
       </ul>
-      <p>We do not sell your data, use it for advertising profiles, or share it with third parties except the service providers that host and run Orchidra (for example our database and hosting providers) and the networks you choose to post to.</p>
+      <p>We do not sell your data, use it for advertising profiles, or share it with third parties except the service providers that host and run OrchidBird (for example our database and hosting providers) and the networks you choose to post to.</p>
 
       <h2>Google user data</h2>
       <p>
-        Orchidra’s use and transfer of information received from Google APIs adheres to the{' '}
+        OrchidBird’s use and transfer of information received from Google APIs adheres to the{' '}
         <a className="underline" href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.
         We use the Google Business Profile permission only to list your business locations and publish the posts you create.
       </p>
 
       <h2>YouTube API Services</h2>
       <p>
-        Orchidra uses <b>YouTube API Services</b> to let a business upload its own videos to its own YouTube channel. By connecting YouTube in
-        Orchidra you agree to be bound by the{' '}
+        OrchidBird uses <b>YouTube API Services</b> to let a business upload its own videos to its own YouTube channel. By connecting YouTube in
+        OrchidBird you agree to be bound by the{' '}
         <a className="underline" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google’s handling of your data is
         described in the <a className="underline" href="http://www.google.com/policies/privacy">Google Privacy Policy</a>.
       </p>
       <ul>
-        <li><b>What we access:</b> with your permission (Google sign-in, scopes youtube.upload and youtube.readonly) we read your channel’s ID and name, and upload the videos you choose in Orchidra with the title, description, visibility and audience you set.</li>
-        <li><b>What we store:</b> an encrypted Google refresh token, your Google email, your channel ID and name, and the IDs/links of videos uploaded through Orchidra. We do not download, store or display other people’s YouTube content.</li>
+        <li><b>What we access:</b> with your permission (Google sign-in, scopes youtube.upload and youtube.readonly) we read your channel’s ID and name, and upload the videos you choose in OrchidBird with the title, description, visibility and audience you set.</li>
+        <li><b>What we store:</b> an encrypted Google refresh token, your Google email, your channel ID and name, and the IDs/links of videos uploaded through OrchidBird. We do not download, store or display other people’s YouTube content.</li>
         <li><b>Sharing:</b> we do not share YouTube data with anyone. It is only used to show you which channel is connected and the results of your uploads.</li>
-        <li><b>Deleting:</b> click Disconnect in Social → Settings → YouTube to delete the stored token and channel details at once. You can also revoke Orchidra’s access at any time at{' '}
+        <li><b>Deleting:</b> click Disconnect in Social → Settings → YouTube to delete the stored token and channel details at once. You can also revoke OrchidBird’s access at any time at{' '}
           <a className="underline" href="https://security.google.com/settings/security/permissions">Google security settings</a>; after you revoke access or ask us (sales@arrowexim.com), we delete the remaining YouTube data within 7 days.</li>
-        <li><b>Cookies:</b> Orchidra uses only the cookies needed to keep you signed in; it places no advertising cookies on your device.</li>
+        <li><b>Cookies:</b> OrchidBird uses only the cookies needed to keep you signed in; it places no advertising cookies on your device.</li>
       </ul>
 
       <h2>TikTok data</h2>
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
       <p>You can ask to see, correct, export or delete your personal data by emailing sales@arrowexim.com.</p>
 
       <h2>Children</h2>
-      <p>Orchidra is a business tool and is not meant for anyone under 18.</p>
+      <p>OrchidBird is a business tool and is not meant for anyone under 18.</p>
 
       <h2>Changes</h2>
       <p>We will post any changes on this page and update the date above.</p>

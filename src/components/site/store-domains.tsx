@@ -195,7 +195,7 @@ export function StoreDomains() {
           <div className={card}>
             <h2 className="font-semibold">Good to know</h2>
             <ul className="mt-2 flex flex-col gap-2 text-sm text-[#6b6280]">
-              <li>Use a subdomain like <b className="text-[#140f22]">shop.</b> or <b className="text-[#140f22]">www.</b>. A root domain (yourbrand.com) can&apos;t take a CNAME at most providers; use an A record to the same address as {target || "the Orchidra app"} instead.</li>
+              <li>Use a subdomain like <b className="text-[#140f22]">shop.</b> or <b className="text-[#140f22]">www.</b>. A root domain (yourbrand.com) can&apos;t take a CNAME at most providers; use an A record to the same address as {target || "the OrchidBird app"} instead.</li>
               <li>Search engines and AI assistants only index your store on its own domain.</li>
               <li>The main domain is the one used in links, the sitemap and structured data.</li>
             </ul>

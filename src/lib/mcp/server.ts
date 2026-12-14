@@ -17,7 +17,7 @@ export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://crm.arrowexim.com').replace(/\/+$/, '');
 export const SERVER_INFO = {
   name: 'orchidra-crm',
-  title: 'Orchidra CRM',
+  title: 'OrchidBird CRM',
   version: '1.0.0',
   websiteUrl: SITE,
   icons: [
@@ -30,7 +30,7 @@ export const TOOLS: ToolDef[] = [...marketingTools.slice(0, 1), ...peopleTools, 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
 const INSTRUCTIONS =
-  'Orchidra is the business CRM (WhatsApp inbox, contacts, leads, tasks, products/stock, quotations, invoices, email campaigns, social posts, ads). ' +
+  'OrchidBird is the business CRM (WhatsApp inbox, contacts, leads, tasks, products/stock, quotations, invoices, email campaigns, social posts, ads). ' +
   'Call crm_overview first to see what needs attention. Ids come from list/search tools. ' +
   'Tools marked as reaching outside the CRM (WhatsApp sends, email campaigns, social posts, ads) affect real buyers or spend money: show the user exactly what will go out and get a clear yes before calling them.';
 

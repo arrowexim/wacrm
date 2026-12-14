@@ -138,7 +138,7 @@ export function ThemesPage() {
     try {
       const j = JSON.parse(await f.text());
       const doc = j?.doc ?? j;
-      if (!doc || doc.v !== 2) return toast.error("That isn't an Orchidra theme file.");
+      if (!doc || doc.v !== 2) return toast.error("That isn't an OrchidBird theme file.");
       await act("upload", { action: "upload", doc, name: j?.name ?? f.name.replace(/\.orchidra-theme\.json$|\.json$/i, "") }, "Theme added to your library");
     } catch {
       toast.error("That file couldn't be read as a theme.");

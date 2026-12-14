@@ -1,7 +1,7 @@
 "use client";
 
 // Settings → Plan & billing: the trial, the plans, PayPal subscription,
-// and (for Orchidra admins) the plan prices.
+// and (for OrchidBird admins) the plan prices.
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -82,14 +82,14 @@ export function BillingPanel() {
       : b.status === "trialing"
         ? d.access
           ? `Free trial until ${day(b.trial_ends_at)}.`
-          : `Your free trial ended on ${day(b.trial_ends_at)}. Choose a plan to keep using Orchidra.`
+          : `Your free trial ended on ${day(b.trial_ends_at)}. Choose a plan to keep using OrchidBird.`
         : b.status === "active"
           ? `${current?.name ?? "Paid"} plan. Renews on ${day(b.current_period_end)}.`
           : b.status === "past_due"
             ? "PayPal could not take the last payment. Update your payment method in PayPal."
             : d.access
               ? `Cancelled. You keep access until ${day(b.current_period_end)}.`
-              : "Your plan has ended. Choose a plan to keep using Orchidra.";
+              : "Your plan has ended. Choose a plan to keep using OrchidBird.";
 
   return (
     <div className="flex flex-col gap-6">
@@ -138,8 +138,8 @@ export function BillingPanel() {
       {d.platformAdmin && (
         <section className="flex flex-col gap-3 rounded-2xl border border-dashed p-5">
           <div>
-            <h3 className="text-base font-semibold">Orchidra plan prices</h3>
-            <p className="text-sm text-muted-foreground">Only Orchidra admins see this. Monthly price in US dollars; a new price applies to new subscriptions.</p>
+            <h3 className="text-base font-semibold">OrchidBird plan prices</h3>
+            <p className="text-sm text-muted-foreground">Only OrchidBird admins see this. Monthly price in US dollars; a new price applies to new subscriptions.</p>
           </div>
           {d.plans.map((p) => (
             <div key={p.key} className="flex flex-wrap items-end gap-2">

@@ -2,7 +2,7 @@
 //   GET                 the business's mailboxes (never the password)
 //   POST   { provider, address, display_name?, username?, password, imap?, smtp? }  test, then save (admin)
 //   PATCH  { id, display_name?, signature? }  (admin)
-//   DELETE ?id=         disconnect; its synced mail is removed from Orchidra (admin)
+//   DELETE ?id=         disconnect; its synced mail is removed from OrchidBird (admin)
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'

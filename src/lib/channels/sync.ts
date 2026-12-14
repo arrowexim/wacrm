@@ -1,6 +1,6 @@
 // ============================================================
 // Store sync for every connector (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay): store
-// products → Orchidra, store orders → Orchidra orders and stock, Orchidra
+// products → OrchidBird, store orders → OrchidBird orders and stock, OrchidBird
 // stock → store (opt-in). Used by the API and the cron.
 // ============================================================
 
@@ -124,7 +124,7 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
   const acc = ch.account_id
   const productKey = (pid: string) => `${ch.kind}:${ch.external_id}:${pid}`
 
-  // What Orchidra already has.
+  // What OrchidBird already has.
   const [{ data: listings }, { data: products }, { data: allVariants }] = await Promise.all([
     allRows<{ variant_id: string; external_product_id: string; external_variant_id: string }>((a, b) =>
       db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).order('id').range(a, b),
@@ -139,7 +139,7 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
   const listed = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
   const productByKey = new Map((products ?? []).map((p) => [p.external_key as string, p.id as string]))
   const variantById = new Map((allVariants ?? []).map((v) => [v.id as string, v]))
-  // SKU → variant, only when the SKU is unique in Orchidra.
+  // SKU → variant, only when the SKU is unique in OrchidBird.
   const skuCount = new Map<string, number>()
   for (const v of allVariants ?? []) if (v.sku) skuCount.set(String(v.sku).toLowerCase(), (skuCount.get(String(v.sku).toLowerCase()) ?? 0) + 1)
   const bySku = new Map<string, string>()
@@ -165,7 +165,7 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
       const skuMatch = v.sku ? bySku.get(v.sku.toLowerCase()) : undefined
       if (skuMatch) {
         linkRows.push({ variant_id: skuMatch, group: g, v })
-        bySku.delete(v.sku!.toLowerCase()) // one Wix variant per Orchidra variant
+        bySku.delete(v.sku!.toLowerCase()) // one Wix variant per OrchidBird variant
         summary.linked_by_sku++
         continue
       }
@@ -395,7 +395,7 @@ export async function pullOrders(db: Db, ch: ChannelRow, adapter: ChannelAdapter
       if (missing.length) {
         await db
           .from('channel_orders')
-          .update({ stock_note: `Not in Orchidra stock: ${missing.join(', ').slice(0, 400)}` })
+          .update({ stock_note: `Not in OrchidBird stock: ${missing.join(', ').slice(0, 400)}` })
           .eq('id', row.id)
       }
       if (!seen.has(row.external_id as string)) {
@@ -428,8 +428,8 @@ export interface PushSummary {
 }
 
 /**
- * Send Orchidra quantities to Wix for linked variants whose stock is
- * managed in Orchidra (at least one stock move). Off unless the owner
+ * Send OrchidBird quantities to Wix for linked variants whose stock is
+ * managed in OrchidBird (at least one stock move). Off unless the owner
  * turns on "Send stock to Wix".
  */
 export async function pushStock(db: Db, ch: ChannelRow, adapter: ChannelAdapter): Promise<PushSummary> {

@@ -1,7 +1,7 @@
 "use client";
 
-// Stores → Domains: search and buy a new domain (Name.com through Orchidra),
-// the domains bought, and, for the Orchidra owner, the reseller connection.
+// Stores → Domains: search and buy a new domain (Name.com through OrchidBird),
+// the domains bought, and, for the OrchidBird owner, the reseller connection.
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Search, ShoppingCart, X } from "lucide-react";
@@ -60,12 +60,12 @@ function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: bool
         </div>
         {owner && (
           <div className="mb-4 rounded-2xl border border-[#6d4cff]/30 bg-[#f6f3ff] p-3 text-sm">
-            <p className="font-semibold">Orchidra owner purchase</p>
+            <p className="font-semibold">OrchidBird owner purchase</p>
             <p className="mb-2 text-xs text-[#6b6280]">No PayPal: Name.com charges your reseller account at cost.</p>
             <div className="flex gap-2">
               {(["store", "app"] as const).map((u) => (
                 <button key={u} type="button" onClick={() => setUse(u)} aria-pressed={use === u} className={`rounded-xl border px-3 py-1.5 text-xs ${use === u ? "border-[#140f22] bg-[#140f22] text-white" : "bg-white"}`}>
-                  {u === "store" ? "Connect to my store" : "For the Orchidra app (don't connect a store)"}
+                  {u === "store" ? "Connect to my store" : "For the OrchidBird app (don't connect a store)"}
                 </button>
               ))}
             </div>
@@ -128,7 +128,7 @@ function RegistrarAdmin() {
   return (
     <div className={`${card} border-[#6d4cff]/30`}>
       <button type="button" onClick={() => setShow((v) => !v)} className="flex w-full items-center gap-2 text-left">
-        <span className="rounded-full bg-[#f1edff] px-2 py-0.5 text-[11px] font-semibold text-[#4b32c8]">Orchidra owner</span>
+        <span className="rounded-full bg-[#f1edff] px-2 py-0.5 text-[11px] font-semibold text-[#4b32c8]">OrchidBird owner</span>
         <span className="flex-1 font-semibold">Domain sales: Name.com reseller</span>
         <span className={`rounded-full px-2 py-0.5 text-xs ${st.enabled ? "bg-emerald-50 text-emerald-700" : "bg-[#f4f2fa] text-[#6b6280]"}`}>{st.enabled ? `On · ${st.mode}` : "Off"}</span>
       </button>
@@ -144,7 +144,7 @@ function RegistrarAdmin() {
             <label className="flex flex-col gap-1 text-sm">Min margin $<input className={input} type="number" min={0} step="0.5" value={st.min_margin_usd} onChange={(e) => setSt({ ...st, min_margin_usd: Number(e.target.value) })} /></label>
           </div>
           <div className="flex items-center gap-3 rounded-2xl border p-3 sm:col-span-2">
-            <div className="flex-1 text-sm"><p className="font-medium">Sell domains to businesses</p><p className="text-xs text-[#6b6280]">{st.balance !== null ? `Name.com balance: $${st.balance.toFixed(2)}. ` : ""}{st.error ? `Connection: ${st.error}` : "Buyers pay Orchidra by PayPal; Name.com is charged from your balance."}</p></div>
+            <div className="flex-1 text-sm"><p className="font-medium">Sell domains to businesses</p><p className="text-xs text-[#6b6280]">{st.balance !== null ? `Name.com balance: $${st.balance.toFixed(2)}. ` : ""}{st.error ? `Connection: ${st.error}` : "Buyers pay OrchidBird by PayPal; Name.com is charged from your balance."}</p></div>
             <Switch checked={st.enabled} onCheckedChange={(v) => setSt({ ...st, enabled: v })} aria-label="Sell domains" />
           </div>
           <button type="button" onClick={() => void save()} disabled={busy} className="h-10 rounded-xl bg-[#140f22] text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2">{busy ? "Saving…" : "Save and test connection"}</button>
@@ -225,7 +225,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
       )}
       {info && info.orders.length > 0 && (
         <div className={card}>
-          <h2 className="mb-3 font-semibold">Domains bought through Orchidra</h2>
+          <h2 className="mb-3 font-semibold">Domains bought through OrchidBird</h2>
           <ul className="divide-y">
             {info.orders.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">

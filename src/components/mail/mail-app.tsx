@@ -1,6 +1,6 @@
 "use client";
 
-// Mail: the business's own mailboxes inside Orchidra. Connect Titan, Google
+// Mail: the business's own mailboxes inside OrchidBird. Connect Titan, Google
 // Workspace, Zoho, Outlook, Hostinger or any IMAP/SMTP mailbox, then read,
 // reply and send without leaving the CRM.
 
@@ -158,7 +158,7 @@ function BoxSettings({ box, onClose, onDone }: { box: Box; onClose: () => void; 
     if (r.ok) { toast.success("Saved"); onDone(); } else toast.error("Could not save");
   }
   async function remove() {
-    if (!window.confirm(`Disconnect ${box.address}? Its mail copied into Orchidra is removed here. Nothing is deleted in the mailbox itself.`)) return;
+    if (!window.confirm(`Disconnect ${box.address}? Its mail copied into OrchidBird is removed here. Nothing is deleted in the mailbox itself.`)) return;
     const r = await fetch(`/api/mail/accounts?id=${box.id}`, { method: "DELETE" });
     if (r.ok) { toast.success("Disconnected"); onDone(); } else toast.error("Could not disconnect");
   }
@@ -256,7 +256,7 @@ export function MailApp() {
         <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-8 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
           <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
           <p className="relative text-xs uppercase tracking-[0.2em] text-white/60">Mail</p>
-          <h1 className="relative mt-2 font-display text-5xl leading-none">Your email, inside Orchidra</h1>
+          <h1 className="relative mt-2 font-display text-5xl leading-none">Your email, inside OrchidBird</h1>
           <p className="relative mt-3 max-w-xl text-sm text-white/70">Connect sales@, info@ or any mailbox. Read, reply and send next to your WhatsApp chats, leads and buyers. Works with Titan, Google Workspace, Zoho, Microsoft 365, Hostinger, GoDaddy and any IMAP mailbox.</p>
           <button type="button" onClick={() => setConnect(true)} className="relative mt-6 flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-semibold text-[#140f22]"><Plus className="size-4" /> Connect a mailbox</button>
         </div>

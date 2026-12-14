@@ -146,7 +146,7 @@ export function StoreSeo() {
       {audit && !audit.domain && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <TriangleAlert className="size-4 shrink-0" />
-          <span className="flex-1">Your store runs on the Orchidra link, which search engines don&apos;t index. Connect your own domain so Google and AI assistants can list it.</span>
+          <span className="flex-1">Your store runs on the OrchidBird link, which search engines don&apos;t index. Connect your own domain so Google and AI assistants can list it.</span>
           <Link href="/store/domains" className="rounded-xl bg-amber-900 px-3 py-2 text-xs font-semibold text-white">Connect a domain</Link>
         </div>
       )}
@@ -208,7 +208,7 @@ export function StoreSeo() {
             </div>
             <div className={`${card} flex flex-col gap-3`}>
               <h2 className="font-semibold">Indexing</h2>
-              <Toggle on={seo.index} set={(v) => setSeo({ index: v })} title="Let search engines find the store" text="On your own domain only. The Orchidra link always stays out of search." />
+              <Toggle on={seo.index} set={(v) => setSeo({ index: v })} title="Let search engines find the store" text="On your own domain only. The OrchidBird link always stays out of search." />
               <Toggle on={seo.structured} set={(v) => setSeo({ structured: v })} title="Structured data (schema.org)" text="Adds business, product price and FAQ data so Google can show rich results." />
             </div>
             <div className={`${card} flex flex-col gap-4`}>

@@ -112,7 +112,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   wix: {
     steps: [
       <>Open your Wix dashboard. Its address looks like <span className="font-mono text-xs">manage.wix.com/dashboard/<b>site-ID</b>/home</span>: copy that site ID.</>,
-      <>In Wix account settings → <b>API Keys</b>, generate a key named “Orchidra” with Wix Stores (products, inventory) and eCommerce (orders) permissions.</>,
+      <>In Wix account settings → <b>API Keys</b>, generate a key named “OrchidBird” with Wix Stores (products, inventory) and eCommerce (orders) permissions.</>,
     ],
     fields: [
       { key: "site_id", placeholder: "Site ID" },
@@ -121,7 +121,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   shopify: {
     steps: [
-      <>In Shopify admin → <b>Settings → Apps → Develop apps</b>, build an app in the Dev Dashboard named “Orchidra”.</>,
+      <>In Shopify admin → <b>Settings → Apps → Develop apps</b>, build an app in the Dev Dashboard named “OrchidBird”.</>,
       <>Give it Admin API access: <span className="font-mono text-xs">read_products, read_inventory, write_inventory, read_orders, read_customers</span>. Release it and install it on your store.</>,
       <>Copy the app’s <b>Client ID</b> and <b>Client secret</b>. (An older app’s access token starting <span className="font-mono text-xs">shpat_</span> also works.)</>,
     ],
@@ -134,7 +134,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   woocommerce: {
     steps: [
-      <>In WordPress → <b>WooCommerce → Settings → Advanced → REST API</b>, click Add key, name it “Orchidra”, permission <b>Read/Write</b>.</>,
+      <>In WordPress → <b>WooCommerce → Settings → Advanced → REST API</b>, click Add key, name it “OrchidBird”, permission <b>Read/Write</b>.</>,
       <>Copy the <b>Consumer key</b> (ck_…) and <b>Consumer secret</b> (cs_…).</>,
     ],
     fields: [
@@ -145,7 +145,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   bigcommerce: {
     steps: [
-      <>In BigCommerce → <b>Settings → Store-level API accounts</b>, create an API account named “Orchidra” (token type: V2/V3 API token).</>,
+      <>In BigCommerce → <b>Settings → Store-level API accounts</b>, create an API account named “OrchidBird” (token type: V2/V3 API token).</>,
       <>Set scopes: <b>Products</b> modify, <b>Orders</b> read-only, <b>Information &amp; settings</b> read-only. Save.</>,
       <>Copy the <b>Access token</b>, and the <b>store hash</b>: the code after <span className="font-mono text-xs">/stores/</span> in the API path.</>,
     ],
@@ -156,14 +156,14 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   squarespace: {
     steps: [
-      <>In Squarespace → <b>Settings → Advanced → Developer API keys</b>, generate a key named “Orchidra”. Your site needs a Commerce plan.</>,
+      <>In Squarespace → <b>Settings → Advanced → Developer API keys</b>, generate a key named “OrchidBird”. Your site needs a Commerce plan.</>,
       <>Allow <b>Orders</b> (read), <b>Products</b> (read) and <b>Inventory</b> (read and write). Copy the key: Squarespace shows it once.</>,
     ],
     fields: [{ key: "api_key", placeholder: "API key", secret: true }],
   },
   tiktok: {
     steps: [
-      <>In TikTok Shop <b>Partner Center</b>, create an app named “Orchidra” with the <b>Product</b>, <b>Order</b> and <b>Inventory</b> scopes.</>,
+      <>In TikTok Shop <b>Partner Center</b>, create an app named “OrchidBird” with the <b>Product</b>, <b>Order</b> and <b>Inventory</b> scopes.</>,
       <>Set its redirect URL to <span className="break-all font-mono text-xs">{typeof window !== "undefined" ? window.location.origin : ""}/api/channels/tiktok/callback</span>.</>,
       <>Copy the <b>App key</b>, <b>App secret</b> and <b>Service ID</b>, paste them below and press Connect. TikTok then asks you to authorize your shop.</>,
     ],
@@ -176,7 +176,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   walmart: {
     steps: [
-      <>In Walmart Seller Center → <b>Settings → API Key Management</b>, open the Developer Portal and create a key named “Orchidra”.</>,
+      <>In Walmart Seller Center → <b>Settings → API Key Management</b>, open the Developer Portal and create a key named “OrchidBird”.</>,
       <>Give it access to <b>Orders</b>, <b>Items</b> and <b>Inventory</b>. Copy the <b>Client ID</b> and <b>Client Secret</b>.</>,
     ],
     fields: [
@@ -186,7 +186,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   amazon: {
     steps: [
-      <>In Seller Central → <b>Apps and Services → Develop Apps</b>, register as a private developer if asked, then add a new app client named “Orchidra” with the <b>Product Listing</b>, <b>Inventory and Order Tracking</b> roles.</>,
+      <>In Seller Central → <b>Apps and Services → Develop Apps</b>, register as a private developer if asked, then add a new app client named “OrchidBird” with the <b>Product Listing</b>, <b>Inventory and Order Tracking</b> roles.</>,
       <>Open the app’s <b>LWA credentials</b> and copy the <b>Client ID</b> and <b>Client Secret</b>. Then choose <b>Authorize</b> for your own account and copy the <b>Refresh Token</b>.</>,
       <>Your <b>Seller ID</b> is under Settings → Account Info → Merchant Token.</>,
     ],
@@ -200,7 +200,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   ebay: {
     steps: [
-      <>At developer.ebay.com → <b>Application Keys</b>, create a <b>Production</b> keyset named “Orchidra” and copy the <b>App ID</b> and <b>Cert ID</b>.</>,
+      <>At developer.ebay.com → <b>Application Keys</b>, create a <b>Production</b> keyset named “OrchidBird” and copy the <b>App ID</b> and <b>Cert ID</b>.</>,
       <>Open <b>User Tokens</b>, choose “Get OAuth User Token”, sign in with your eBay seller account and allow access. Copy the <b>refresh token</b>.</>,
       <>Stock is set only for items listed through eBay’s Inventory API; orders sync for every listing.</>,
     ],
@@ -212,7 +212,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
   etsy: {
     steps: [
-      <>At etsy.com/developers → <b>Create a New App</b> named “Orchidra”. Set its callback URL to <span className="break-all font-mono text-xs">{typeof window !== "undefined" ? window.location.origin : ""}/api/channels/etsy/callback</span>.</>,
+      <>At etsy.com/developers → <b>Create a New App</b> named “OrchidBird”. Set its callback URL to <span className="break-all font-mono text-xs">{typeof window !== "undefined" ? window.location.origin : ""}/api/channels/etsy/callback</span>.</>,
       <>Copy the app’s <b>Keystring</b> and <b>Shared secret</b>, paste them below and press Connect. Etsy then asks you to allow access to your shop.</>,
     ],
     fields: [
@@ -401,7 +401,7 @@ function ChannelCard({ ch, orders, onChange }: { ch: Channel; orders: number; on
     }
   };
   const disconnect = async () => {
-    if (!window.confirm(`Disconnect ${ch.name}? Products and stock stay in Orchidra.`)) return;
+    if (!window.confirm(`Disconnect ${ch.name}? Products and stock stay in OrchidBird.`)) return;
     try {
       await api(`/api/channels/${ch.id}`, { method: "DELETE" });
       toast.success("Disconnected");
@@ -452,21 +452,21 @@ function ChannelCard({ ch, orders, onChange }: { ch: Channel; orders: number; on
           <label className="flex items-start gap-3 p-3 text-sm">
             <span className="min-w-0 flex-1">
               <b className="font-semibold">Bring in orders</b>
-              <span className="block text-xs text-muted-foreground">Every 30 minutes. Paid orders come off Orchidra stock once, and you get a phone alert.</span>
+              <span className="block text-xs text-muted-foreground">Every 30 minutes. Paid orders come off OrchidBird stock once, and you get a phone alert.</span>
             </span>
             <Switch checked={ch.import_orders} onCheckedChange={(v) => patch({ import_orders: v })} aria-label={`Bring in orders from ${ch.name}`} />
           </label>
           <label className="flex items-start gap-3 p-3 text-sm">
             <span className="min-w-0 flex-1">
               <b className="font-semibold">Send stock to {label}</b>
-              <span className="block text-xs text-muted-foreground">Off by default. Only options you have counted or moved in Orchidra are sent; the rest stay as they are.</span>
+              <span className="block text-xs text-muted-foreground">Off by default. Only options you have counted or moved in OrchidBird are sent; the rest stay as they are.</span>
             </span>
             <Switch
               checked={ch.push_stock}
               disabled={!!v1}
               aria-label={`Send stock to ${label}`}
               onCheckedChange={(v) => {
-                if (v && !window.confirm(`Send Orchidra stock to ${label}? Options whose stock you manage in Orchidra will show that exact quantity there; any at 0 show as out of stock.`)) return;
+                if (v && !window.confirm(`Send OrchidBird stock to ${label}? Options whose stock you manage in OrchidBird will show that exact quantity there; any at 0 show as out of stock.`)) return;
                 patch({ push_stock: v });
               }}
             />

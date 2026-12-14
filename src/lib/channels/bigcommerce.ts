@@ -3,7 +3,7 @@
 //
 // The owner creates a store-level API account in BigCommerce →
 // Settings → Store-level API accounts with Products (modify), Orders
-// (read-only) and Information & settings (read-only), and gives Orchidra
+// (read-only) and Information & settings (read-only), and gives OrchidBird
 // the store hash and access token. Calls send X-Auth-Token.
 // ============================================================
 

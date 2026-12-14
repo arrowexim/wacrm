@@ -93,7 +93,7 @@
 /* ---- MODE: neutral surfaces ---- */
 
 /* Premium look (Dec 2026): deep aubergine in dark, warm ivory with a
- * lavender tint in light, softer corners. Matches the Orchidra admin
+ * lavender tint in light, softer corners. Matches the OrchidBird admin
  * redesign on the design canvas. */
 :root,
 html[data-mode="dark"] {
@@ -278,7 +278,7 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
-/* ---- Orchidra phone app (/app): dark black, green, red for alerts ---- */
+/* ---- OrchidBird phone app (/app): dark black, green, red for alerts ---- */
 .sellora {
   --background: oklch(0 0 0);
   --foreground: oklch(0.97 0 0);

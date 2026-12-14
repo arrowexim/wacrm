@@ -1,7 +1,7 @@
--- 110: Sell domains from Orchidra. The platform owner connects one
+-- 110: Sell domains from OrchidBird. The platform owner connects one
 -- registrar reseller account (Name.com) for the whole platform; businesses
 -- search, pay the platform by PayPal and the domain is registered, pointed
--- at Orchidra and connected to their store.
+-- at OrchidBird and connected to their store.
 --
 -- platform_registrar  one row: the reseller credentials (token encrypted)
 --                     and the markup; read and written only by the server

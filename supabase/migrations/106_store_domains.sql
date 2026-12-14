@@ -1,6 +1,6 @@
 -- 106: Custom domains for the online store. A merchant adds a domain
 -- (shop.example.com), proves it is theirs with a DNS TXT record, points it
--- at Orchidra, and the store opens on that domain.
+-- at OrchidBird, and the store opens on that domain.
 
 CREATE TABLE IF NOT EXISTS store_domains (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

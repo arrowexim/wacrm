@@ -3,8 +3,8 @@
 //
 // The owner creates an app in TikTok Shop Partner Center with the
 // Product, Order and Inventory scopes and sets its redirect URL to
-// Orchidra's callback. They give Orchidra the App key, App secret and
-// Service ID; Orchidra sends them to TikTok to authorize the shop,
+// OrchidBird's callback. They give OrchidBird the App key, App secret and
+// Service ID; OrchidBird sends them to TikTok to authorize the shop,
 // swaps the code for tokens and keeps them fresh. Every call is signed
 // with HMAC-SHA256 as TikTok Shop requires.
 // ============================================================

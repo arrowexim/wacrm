@@ -1,5 +1,5 @@
 // Custom store domains: cleaning what merchants type, and which hosts are
-// Orchidra's own (never treated as a store domain).
+// OrchidBird's own (never treated as a store domain).
 
 /** The app's own hosts. Requests to any other host may be a store domain. */
 export function appHosts(): string[] {

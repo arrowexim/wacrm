@@ -1,7 +1,7 @@
 'use client';
 
 // Settings → AI: the connector hub. Pick a model provider (fills the form
-// below), and connect Orchidra to AI assistants through its MCP server.
+// below), and connect OrchidBird to AI assistants through its MCP server.
 
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, Plug, Search, Sparkles } from 'lucide-react';
@@ -103,7 +103,7 @@ export function AiConnectorHub({ active, onPick, disabled }: {
       </div>
 
       <div className="rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
-        <div className="mb-1 flex items-center gap-2"><Plug className="size-4 text-primary" /><h3 className="font-semibold">Use Orchidra inside your AI assistant</h3></div>
+        <div className="mb-1 flex items-center gap-2"><Plug className="size-4 text-primary" /><h3 className="font-semibold">Use OrchidBird inside your AI assistant</h3></div>
         <p className="mb-4 text-sm text-muted-foreground">Connect Claude, ChatGPT, Cursor or VS Code to your CRM through MCP. Ask them to read your inbox, update leads or check stock in plain words.</p>
         <div className="mb-4 flex items-center gap-2 rounded-2xl border bg-muted/40 px-3 py-2.5">
           <span className="text-xs font-medium text-muted-foreground">Server URL</span>
@@ -126,7 +126,7 @@ export function AiConnectorHub({ active, onPick, disabled }: {
                 <span className="pt-0.5">{s.replace('<server URL>', mcpUrl)}</span>
               </li>
             ))}
-            <li className="text-xs text-muted-foreground">The assistant only gets what your Orchidra role allows. Actions that message buyers or spend money ask you first.</li>
+            <li className="text-xs text-muted-foreground">The assistant only gets what your OrchidBird role allows. Actions that message buyers or spend money ask you first.</li>
           </ol>
         </div>
       </div>

@@ -1,4 +1,4 @@
--- 107: Orchidra plans and billing. Businesses that sign up get a 14-day
+-- 107: OrchidBird plans and billing. Businesses that sign up get a 14-day
 -- trial, then pick a plan and pay by PayPal subscription. Prices are set
 -- by the platform owner in Settings → Plan & billing.
 --

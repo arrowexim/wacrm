@@ -2,7 +2,7 @@
   "name": "sellora-android",
   "private": true,
   "version": "1.0.0",
-  "description": "Orchidra Android app: a native shell around the Orchidra CRM (/app).",
+  "description": "OrchidBird Android app: a native shell around the OrchidBird CRM (/app).",
   "scripts": {
     "sync": "cap sync android"
   },

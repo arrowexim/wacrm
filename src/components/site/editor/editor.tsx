@@ -1,6 +1,6 @@
 "use client";
 
-// Orchidra theme editor (Shopify-style): pick a page template, arrange
+// OrchidBird theme editor (Shopify-style): pick a page template, arrange
 // sections and blocks in the tree (drag and drop), edit settings on the
 // right, see the store update live in the middle. Save writes the whole
 // website document; undo/redo keep the last 100 changes.

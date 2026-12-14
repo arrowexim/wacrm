@@ -19,7 +19,7 @@ async function admin() {
 export async function GET() {
   try {
     const { ok } = await admin()
-    if (!ok) return NextResponse.json({ error: 'Only the Orchidra owner can see this.' }, { status: 403 })
+    if (!ok) return NextResponse.json({ error: 'Only the OrchidBird owner can see this.' }, { status: 403 })
     const db = supabaseAdmin()
     const { row, missing } = await readRegistrarRow(db)
     if (missing) return NextResponse.json({ missing: true })
@@ -52,7 +52,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const { ctx, ok } = await admin()
-    if (!ok) return NextResponse.json({ error: 'Only the Orchidra owner can change this.' }, { status: 403 })
+    if (!ok) return NextResponse.json({ error: 'Only the OrchidBird owner can change this.' }, { status: 403 })
     const limit = checkRateLimit(`registrar:${ctx.userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
     const b = (await request.json().catch(() => null)) as Record<string, unknown> | null

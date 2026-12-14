@@ -196,10 +196,10 @@ export function StoreSettings() {
           { href: "/store/marketplaces", title: "Sales channels", text: "Wix, Shopify, Etsy, eBay, Amazon, Walmart", icon: Store },
         ]}
       />
-      <h2 className={cn("mt-2 text-[13px] font-semibold", muted)}>Orchidra</h2>
+      <h2 className={cn("mt-2 text-[13px] font-semibold", muted)}>OrchidBird</h2>
       <LinkList
         items={[
-          { href: "/settings?tab=billing", title: "Plan & billing", text: "Your Orchidra plan", icon: CreditCard },
+          { href: "/settings?tab=billing", title: "Plan & billing", text: "Your OrchidBird plan", icon: CreditCard },
           { href: "/settings", title: "All settings", text: "WhatsApp, AI agents, team, email and more", icon: Settings2 },
         ]}
       />

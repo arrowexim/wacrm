@@ -1,4 +1,4 @@
-// Mail in Orchidra.
+// Mail in OrchidBird.
 //   GET ?account=&folder=INBOX|SENT&q=&before=   list (newest first, 50)
 //   GET ?id=                                    one message with its body; marks it read
 //   PATCH { id, seen?, starred? }

@@ -148,7 +148,7 @@ function SignupPageInner() {
             {inviteToken ? (
               <UsersRound className="h-6 w-6 text-primary" />
             ) : (
-              <Image src="/brand/orchidra-mark-192.png" alt="Orchidra" width={48} height={48} className="h-12 w-12 rounded-xl" />
+              <Image src="/brand/orchidra-mark-192.png" alt="OrchidBird" width={48} height={48} className="h-12 w-12 rounded-xl" />
             )}
           </div>
           <CardTitle className="text-xl text-foreground">

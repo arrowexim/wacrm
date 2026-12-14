@@ -33,7 +33,7 @@ h1{font-size:20px;margin:0 0 6px}p{color:#a9b3ad;margin:8px 0}ul{color:#c9d1cc;p
 .row{display:flex;gap:10px;margin-top:22px}button{flex:1;border:0;border-radius:10px;padding:12px;font-size:15px;font-weight:600;cursor:pointer}
 .ok{background:#1f9d55;color:#fff}.no{background:#2a312d;color:#e8ece9}.brand{color:#1f9d55;font-weight:700;letter-spacing:.3px;margin-bottom:14px}
 .err{color:#ef5350}
-</style></head><body><div class="card"><div class="brand">ORCHIDRA CRM</div>${body}</div></body></html>`;
+</style></head><body><div class="card"><div class="brand">ORCHIDBIRD CRM</div>${body}</div></body></html>`;
   return new NextResponse(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 

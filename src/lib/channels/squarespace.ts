@@ -3,7 +3,7 @@
 //
 // The owner creates an API key in Squarespace → Settings → Advanced →
 // Developer API keys with Orders (read), Products (read), Inventory
-// (read and write) and gives it to Orchidra. Calls send a Bearer key
+// (read and write) and gives it to OrchidBird. Calls send a Bearer key
 // and the User-Agent Squarespace asks for.
 // ============================================================
 
@@ -36,7 +36,7 @@ async function sqCall<T>(creds: SquarespaceCreds, method: 'GET' | 'POST', path: 
       signal: ctrl.signal,
       headers: {
         Authorization: `Bearer ${creds.apiKey}`,
-        'User-Agent': 'Orchidra CRM',
+        'User-Agent': 'OrchidBird CRM',
         Accept: 'application/json',
         'Content-Type': 'application/json',
         ...(method === 'POST' ? { 'Idempotency-Key': randomUUID() } : {}),

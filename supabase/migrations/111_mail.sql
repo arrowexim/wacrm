@@ -1,9 +1,9 @@
 -- 111: Mail. A business connects its own mailboxes (Titan, Google
 -- Workspace, Zoho, Outlook, Hostinger or any IMAP/SMTP host) and reads,
--- replies and sends inside Orchidra.
+-- replies and sends inside OrchidBird.
 --
 -- mail_accounts  a connected mailbox; the password is stored encrypted
--- mail_messages  messages synced from the mailbox or sent from Orchidra
+-- mail_messages  messages synced from the mailbox or sent from OrchidBird
 
 CREATE TABLE IF NOT EXISTS mail_accounts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

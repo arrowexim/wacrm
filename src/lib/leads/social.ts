@@ -100,7 +100,7 @@ export async function connectSocialPage(db: Db, accountId: string, rawToken: str
   }
   const ig = me.instagram_business_account ?? null
   const { data: other } = await db.from('social_pages').select('account_id').eq('page_id', me.id).maybeSingle()
-  if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another Orchidra account')
+  if (other && other.account_id !== accountId) throw new Error('This Page is already connected to another OrchidBird account')
   const { error } = await db.from('social_pages').upsert(
     {
       account_id: accountId,

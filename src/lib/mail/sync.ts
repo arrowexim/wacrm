@@ -1,4 +1,4 @@
-// Copy new mail from a connected mailbox into Orchidra, and send mail.
+// Copy new mail from a connected mailbox into OrchidBird, and send mail.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { simpleParser, type AddressObject } from 'mailparser'
 import { decrypt } from '@/lib/whatsapp/encryption'
@@ -149,7 +149,7 @@ export async function syncMailAccount(db: SupabaseClient, row: MailAccountRow, d
 
 export interface Outgoing { to: string[]; cc: string[]; subject: string; text: string; inReplyTo?: string | null; references?: string[] }
 
-/** Send through the business's own SMTP, keep a copy in Orchidra and, when possible, in the mailbox's Sent folder. */
+/** Send through the business's own SMTP, keep a copy in OrchidBird and, when possible, in the mailbox's Sent folder. */
 export async function sendMail(db: SupabaseClient, row: MailAccountRow, m: Outgoing, contactId: string | null): Promise<{ id: string | null; messageId: string | null }> {
   const conn = connFor(row)
   if (!(await publicHost(conn.smtp.host))) throw new Error('Mail server is not public.')

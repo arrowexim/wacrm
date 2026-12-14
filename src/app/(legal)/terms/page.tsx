@@ -6,7 +6,7 @@ export default function TermsPage() {
       <h1>Terms of Service</h1>
       <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
       <p>
-        These terms cover your use of Orchidra (crm.arrowexim.com), operated by ARROW EXIM, Chennai, India. By using Orchidra you agree to them.
+        These terms cover your use of OrchidBird (crm.arrowexim.com), operated by ARROW EXIM, Chennai, India. By using OrchidBird you agree to them.
       </p>
 
       <h2>Your account</h2>
@@ -26,7 +26,7 @@ export default function TermsPage() {
 
       <h2>YouTube</h2>
       <p>
-        Orchidra uses YouTube API Services. If you connect YouTube, you agree to be bound by the{' '}
+        OrchidBird uses YouTube API Services. If you connect YouTube, you agree to be bound by the{' '}
         <a className="underline" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and acknowledge the{' '}
         <a className="underline" href="http://www.google.com/policies/privacy">Google Privacy Policy</a>. See our{' '}
         <a className="underline" href="/privacy">Privacy Policy</a> for how YouTube data is used, stored and deleted.
@@ -42,12 +42,12 @@ export default function TermsPage() {
 
       <h2>Service</h2>
       <p>
-        We work to keep Orchidra available and secure but provide it “as is”. Networks may change or limit their APIs, which can affect
+        We work to keep OrchidBird available and secure but provide it “as is”. Networks may change or limit their APIs, which can affect
         features. To the extent the law allows, we are not liable for indirect losses or lost profits.
       </p>
 
       <h2>Ending</h2>
-      <p>You can stop using Orchidra at any time and ask us to delete your data. We may end the service with reasonable notice.</p>
+      <p>You can stop using OrchidBird at any time and ask us to delete your data. We may end the service with reasonable notice.</p>
 
       <h2>Law</h2>
       <p>These terms are governed by the laws of India, and the courts of Chennai have jurisdiction.</p>

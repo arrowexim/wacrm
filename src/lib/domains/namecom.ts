@@ -1,5 +1,5 @@
 // Name.com Core API (reseller): search, register and DNS for domains sold
-// through Orchidra. Docs: https://docs.name.com (HTTP Basic: username + token;
+// through OrchidBird. Docs: https://docs.name.com (HTTP Basic: username + token;
 // the test API at api.dev.name.com uses the username with "-test" added).
 
 export interface NamecomCreds {

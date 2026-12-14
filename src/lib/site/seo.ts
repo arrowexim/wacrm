@@ -289,7 +289,7 @@ export function seoChecks(i: {
   const { withDesc, withImg } = i
   const n = i.products || 1
   return [
-    { id: 'domain', label: 'Store on its own domain', ok: i.ownDomain, tip: 'Search engines only index your store on your own domain, not on the Orchidra link.', href: '/store/domains' },
+    { id: 'domain', label: 'Store on its own domain', ok: i.ownDomain, tip: 'Search engines only index your store on your own domain, not on the OrchidBird link.', href: '/store/domains' },
     { id: 'index', label: 'Search engines allowed', ok: i.seo.index, tip: 'Turn on "Let search engines find the store".' },
     { id: 'title', label: 'Home page title (30–60 characters)', ok: i.title.length >= 30 && i.title.length <= 60, warn: i.title.length > 0, tip: `Now ${i.title.length} characters. Put your main keyword first.` },
     { id: 'desc', label: 'Meta description (70–160 characters)', ok: i.description.length >= 70 && i.description.length <= 160, warn: i.description.length > 0, tip: `Now ${i.description.length} characters. Say what you sell and why buy from you.` },

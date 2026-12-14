@@ -226,7 +226,7 @@ export function StorePayments() {
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Open developer.paypal.com, sign in with your business PayPal, and go to Apps &amp; Credentials.</li>
           <li>Pick Live (or Sandbox to test), create an app, and copy its Client ID and Secret.</li>
-          <li>Paste them here. Orchidra checks them with PayPal before saving and never shows the secret again.</li>
+          <li>Paste them here. OrchidBird checks them with PayPal before saving and never shows the secret again.</li>
         </ol>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs font-medium">

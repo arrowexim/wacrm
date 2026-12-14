@@ -1,4 +1,4 @@
-// The AI model providers Orchidra can use, ready to pick in Settings → AI.
+// The AI model providers OrchidBird can use, ready to pick in Settings → AI.
 // Every one runs on the buyer's own key. Most speak the OpenAI API, so they
 // go through the "OpenAI-compatible" provider with a fixed base URL.
 import type { AiProvider } from './types'
@@ -49,13 +49,13 @@ export function connectorFor(provider: AiProvider, baseUrl: string | null | unde
   return AI_CONNECTORS.find((c) => c.baseUrl && base.startsWith(c.baseUrl.toLowerCase())) ?? AI_CONNECTORS.find((c) => c.id === 'custom') ?? null
 }
 
-/** AI assistants that can use Orchidra through its MCP server. */
+/** AI assistants that can use OrchidBird through its MCP server. */
 export interface McpClient { id: string; name: string; mark: string; color: string; steps: string[] }
 export const MCP_CLIENTS: McpClient[] = [
-  { id: 'claude', name: 'Claude', mark: 'A', color: '#d97757', steps: ['Open Claude → Settings → Connectors → Add custom connector.', 'Paste the server URL and press Add.', 'Sign in to Orchidra when asked and allow access.'] },
-  { id: 'chatgpt', name: 'ChatGPT', mark: 'O', color: '#10a37f', steps: ['Open ChatGPT → Settings → Apps & Connectors → Advanced → turn on Developer mode.', 'Create a connector and paste the server URL, with OAuth sign-in.', 'Sign in to Orchidra when asked.'] },
-  { id: 'claude-code', name: 'Claude Code', mark: '>_', color: '#d97757', steps: ['Make an API key with the mcp:full scope in Settings → API keys.', 'Run: claude mcp add --transport http orchidra <server URL> --header "Authorization: Bearer <your key>"'] },
+  { id: 'claude', name: 'Claude', mark: 'A', color: '#d97757', steps: ['Open Claude → Settings → Connectors → Add custom connector.', 'Paste the server URL and press Add.', 'Sign in to OrchidBird when asked and allow access.'] },
+  { id: 'chatgpt', name: 'ChatGPT', mark: 'O', color: '#10a37f', steps: ['Open ChatGPT → Settings → Apps & Connectors → Advanced → turn on Developer mode.', 'Create a connector and paste the server URL, with OAuth sign-in.', 'Sign in to OrchidBird when asked.'] },
+  { id: 'claude-code', name: 'Claude Code', mark: '>_', color: '#d97757', steps: ['Make an API key with the mcp:full scope in Settings → API keys.', 'Run: claude mcp add --transport http orchidbird <server URL> --header "Authorization: Bearer <your key>"'] },
   { id: 'cursor', name: 'Cursor', mark: 'Cu', color: '#111111', steps: ['Make an API key with the mcp:full scope in Settings → API keys.', 'Cursor → Settings → MCP → Add server: type "http", the server URL, and an Authorization: Bearer header with your key.'] },
-  { id: 'vscode', name: 'VS Code Copilot', mark: 'VS', color: '#0078d4', steps: ['Command palette → "MCP: Add Server" → HTTP.', 'Paste the server URL; sign in to Orchidra when asked.'] },
-  { id: 'gemini', name: 'Gemini CLI', mark: 'G', color: '#4285f4', steps: ['Make an API key with the mcp:full scope.', 'Add an "orchidra" entry under mcpServers in ~/.gemini/settings.json with httpUrl set to the server URL and an Authorization header.'] },
+  { id: 'vscode', name: 'VS Code Copilot', mark: 'VS', color: '#0078d4', steps: ['Command palette → "MCP: Add Server" → HTTP.', 'Paste the server URL; sign in to OrchidBird when asked.'] },
+  { id: 'gemini', name: 'Gemini CLI', mark: 'G', color: '#4285f4', steps: ['Make an API key with the mcp:full scope.', 'Add an "orchidbird" entry under mcpServers in ~/.gemini/settings.json with httpUrl set to the server URL and an Authorization header.'] },
 ]

@@ -1,12 +1,12 @@
 # Claude connector (hosted MCP)
 
-Orchidra serves an MCP endpoint at `https://<your-crm>/api/mcp`, so Claude
+OrchidBird serves an MCP endpoint at `https://<your-crm>/api/mcp`, so Claude
 (web, desktop and phone) can work in the CRM directly.
 
 ## Connect
 
 1. In Claude: Settings → Connectors → Add custom connector.
-2. Name: `Orchidra CRM`. URL: `https://crm.arrowexim.com/api/mcp`. Leave the OAuth fields empty.
+2. Name: `OrchidBird CRM`. URL: `https://crm.arrowexim.com/api/mcp`. Leave the OAuth fields empty.
 3. Click Connect, sign in to the CRM if asked, and press **Allow**. Only an owner or admin can connect.
 
 Each connection creates an API key named "Claude connector (…)" with the

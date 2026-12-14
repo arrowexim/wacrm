@@ -36,8 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const metadata: Metadata = {
   title: {
-    default: "Orchidra",
-    template: "%s — Orchidra",
+    default: "OrchidBird",
+    template: "%s — OrchidBird",
   },
   robots: {
     index: false,

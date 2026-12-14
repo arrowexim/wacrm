@@ -1,4 +1,4 @@
-// Orchidra plans and PayPal subscriptions. The platform's own PayPal REST
+// OrchidBird plans and PayPal subscriptions. The platform's own PayPal REST
 // app (PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET / PAYPAL_ENV in the hosting
 // panel) takes the subscription payments.
 
@@ -33,10 +33,10 @@ export function platformCreds(): PaypalCreds | null {
   return { clientId: id, secret, env: process.env.PAYPAL_ENV === 'sandbox' ? 'sandbox' : 'live' }
 }
 
-/** The Orchidra owner's login (ARROW EXIM). Always a platform admin, even before PLATFORM_ADMIN_EMAILS is set. */
+/** The OrchidBird owner's login (ARROW EXIM). Always a platform admin, even before PLATFORM_ADMIN_EMAILS is set. */
 export const PLATFORM_OWNER_EMAIL = 'sales@arrowexim.com'
 
-/** People who run Orchidra itself and may set plan prices, domain sales and other platform settings. */
+/** People who run OrchidBird itself and may set plan prices, domain sales and other platform settings. */
 export function isPlatformAdmin(email: string | null | undefined): boolean {
   if (!email) return false
   const list = (process.env.PLATFORM_ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
@@ -77,7 +77,7 @@ async function pp(c: PaypalCreds, path: string, init: RequestInit & { body?: str
 export async function ensurePaypalPlan(db: SupabaseClient, c: PaypalCreds, plan: Plan): Promise<string> {
   if (!plan.price_usd) throw new Error('This plan has no price yet')
   if (plan.paypal_plan_id && Number(plan.paypal_plan_price) === Number(plan.price_usd)) return plan.paypal_plan_id
-  const product = await pp(c, '/v1/catalogs/products', { method: 'POST', body: JSON.stringify({ name: `Orchidra ${plan.name}`, type: 'SERVICE', category: 'SOFTWARE' }) }, `orchidra-product-${plan.key}`)
+  const product = await pp(c, '/v1/catalogs/products', { method: 'POST', body: JSON.stringify({ name: `OrchidBird ${plan.name}`, type: 'SERVICE', category: 'SOFTWARE' }) }, `orchidra-product-${plan.key}`)
   const productId = product.data?.id as string | undefined
   if (product.status >= 300 || !productId) throw new Error(`PayPal product failed (${product.status})`)
   const price = Number(plan.price_usd).toFixed(2)
@@ -88,7 +88,7 @@ export async function ensurePaypalPlan(db: SupabaseClient, c: PaypalCreds, plan:
       method: 'POST',
       body: JSON.stringify({
         product_id: productId,
-        name: `Orchidra ${plan.name} monthly`,
+        name: `OrchidBird ${plan.name} monthly`,
         status: 'ACTIVE',
         billing_cycles: [{ frequency: { interval_unit: 'MONTH', interval_count: 1 }, tenure_type: 'REGULAR', sequence: 1, total_cycles: 0, pricing_scheme: { fixed_price: { value: price, currency_code: 'USD' } } }],
         payment_preferences: { auto_bill_outstanding: true, payment_failure_threshold: 2 },
@@ -108,7 +108,7 @@ export async function createSubscription(c: PaypalCreds, planId: string, account
     body: JSON.stringify({
       plan_id: planId,
       custom_id: accountId,
-      application_context: { brand_name: 'Orchidra', user_action: 'SUBSCRIBE_NOW', shipping_preference: 'NO_SHIPPING', return_url: returnUrl, cancel_url: cancelUrl },
+      application_context: { brand_name: 'OrchidBird', user_action: 'SUBSCRIBE_NOW', shipping_preference: 'NO_SHIPPING', return_url: returnUrl, cancel_url: cancelUrl },
     }),
   })
   const id = r.data?.id as string | undefined
@@ -132,7 +132,7 @@ export async function getSubscription(c: PaypalCreds, id: string): Promise<SubSt
 }
 
 export async function cancelSubscription(c: PaypalCreds, id: string): Promise<void> {
-  const r = await pp(c, `/v1/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled in Orchidra settings' }) })
+  const r = await pp(c, `/v1/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Cancelled in OrchidBird settings' }) })
   if (r.status >= 300 && r.status !== 422) throw new Error(`PayPal cancel failed (${r.status})`)
 }
 

@@ -1,4 +1,4 @@
-// The platform's registrar connection (one for all of Orchidra), stored in
+// The platform's registrar connection (one for all of OrchidBird), stored in
 // platform_registrar with the token encrypted. Server only.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'

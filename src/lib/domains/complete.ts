@@ -1,5 +1,5 @@
 // Finish a paid (or owner) domain order: register at Name.com, point it at
-// Orchidra and connect it to the business's store.
+// OrchidBird and connect it to the business's store.
 import { randomBytes } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { appHosts } from '@/lib/store/domains'
@@ -29,7 +29,7 @@ export async function completeDomainOrder(db: SupabaseClient, cfg: RegistrarConf
     return { ok: false, error: e instanceof Error ? e.message : 'Registration failed' }
   }
 
-  // Point the new domain at Orchidra and connect it to the store.
+  // Point the new domain at OrchidBird and connect it to the store.
   const target = appHosts()[0]
   const notes: string[] = []
   for (const r of [

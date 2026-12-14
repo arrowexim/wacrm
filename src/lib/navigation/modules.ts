@@ -1,5 +1,5 @@
 // ============================================================
-// Orchidra's sections, in one place.
+// OrchidBird's sections, in one place.
 //
 // The computer sidebar, the phone app's "All features" page and
 // Settings → Menu all read this list, so a section hidden by a

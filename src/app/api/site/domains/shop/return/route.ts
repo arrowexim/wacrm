@@ -1,5 +1,5 @@
 // PayPal sends the buyer back here after paying for a domain. Capture the
-// payment, register the domain at Name.com, point it at Orchidra and
+// payment, register the domain at Name.com, point it at OrchidBird and
 // connect it to the store. Safe to open twice: a done order is not redone.
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'

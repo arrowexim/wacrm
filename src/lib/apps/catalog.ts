@@ -1,4 +1,4 @@
-// The Orchidra app store: every connection and add-on in one place, with
+// The OrchidBird app store: every connection and add-on in one place, with
 // whether this business has it set up. Each app opens the page where it
 // is set up; nothing here stores keys of its own.
 
@@ -17,7 +17,7 @@ export interface AppInfo {
 
 export const APPS: AppInfo[] = [
   { id: 'whatsapp', name: 'WhatsApp Business', category: 'Selling', description: 'Your WhatsApp number in the shared inbox, with templates and broadcasts.', href: '/settings?tab=whatsapp', mark: 'WA', color: '#25D366' },
-  { id: 'ai_connectors', name: 'AI connectors', category: 'AI & tools', description: 'Claude, GPT, Gemini, Grok, DeepSeek, Mistral and 10 more, plus Orchidra inside Claude and ChatGPT.', href: '/settings?tab=ai', mark: '✦', color: '#6d4cff' },
+  { id: 'ai_connectors', name: 'AI connectors', category: 'AI & tools', description: 'Claude, GPT, Gemini, Grok, DeepSeek, Mistral and 10 more, plus OrchidBird inside Claude and ChatGPT.', href: '/settings?tab=ai', mark: '✦', color: '#6d4cff' },
   { id: 'ai_bot', name: 'AI sales bot', category: 'AI & tools', description: 'Answers buyers on WhatsApp with your prices, sends invoices and hands over to you.', href: '/settings?tab=ai', mark: 'AI', color: '#5b3df0' },
   { id: 'paypal_checkout', name: 'PayPal checkout', category: 'Payments', description: 'Buyers pay for their basket on your store with PayPal or a card.', href: '/store/payments', mark: 'PP', color: '#003087' },
   { id: 'domain', name: 'Custom domain', category: 'Store', description: 'Open your store on your own address, like shop.yourbrand.com.', href: '/store/domains', mark: 'WWW', color: '#1b1722' },
@@ -41,12 +41,12 @@ export const APPS: AppInfo[] = [
   { id: 'tiktok', name: 'TikTok', category: 'Social', description: 'Post videos to TikTok.', href: '/social', mark: 'TT', color: '#000000' },
   { id: 'youtube', name: 'YouTube', category: 'Social', description: 'Upload videos and Shorts to your channel.', href: '/social', mark: 'YT', color: '#FF0000' },
   { id: 'google_business', name: 'Google Business Profile', category: 'Social', description: 'Post updates to your Google listing.', href: '/social', mark: 'G', color: '#4285F4' },
-  { id: 'ads', name: 'Meta & Google Ads', category: 'Marketing', description: 'Run and watch ad campaigns from Orchidra.', href: '/ads', mark: 'Ads', color: '#F59E0B' },
+  { id: 'ads', name: 'Meta & Google Ads', category: 'Marketing', description: 'Run and watch ad campaigns from OrchidBird.', href: '/ads', mark: 'Ads', color: '#F59E0B' },
   { id: 'email_sending', name: 'Email sending', category: 'Marketing', description: 'Send email campaigns from your own domain (Amazon SES).', href: '/settings?tab=email-sending', mark: '@', color: '#232F3E' },
   { id: 'email_verify', name: 'Email verification', category: 'Marketing', description: 'Check addresses before a campaign so fewer emails bounce.', href: '/settings?tab=email-verify', mark: '✓', color: '#16A34A' },
   { id: 'lead_capture', name: 'Lead capture', category: 'Selling', description: 'Website forms and ads leads land in Leads with an instant WhatsApp reply.', href: '/leads', mark: 'L', color: '#DB2777' },
-  { id: 'api', name: 'Claude and API keys', category: 'AI & tools', description: 'Let Claude or your own tools work with Orchidra through an API key.', href: '/settings?tab=api', mark: 'API', color: '#D97757' },
-  { id: 'webhooks', name: 'Webhooks', category: 'AI & tools', description: 'Tell your other systems when something happens in Orchidra.', href: '/settings?tab=api', mark: '⇄', color: '#475569' },
+  { id: 'api', name: 'Claude and API keys', category: 'AI & tools', description: 'Let Claude or your own tools work with OrchidBird through an API key.', href: '/settings?tab=api', mark: 'API', color: '#D97757' },
+  { id: 'webhooks', name: 'Webhooks', category: 'AI & tools', description: 'Tell your other systems when something happens in OrchidBird.', href: '/settings?tab=api', mark: '⇄', color: '#475569' },
 ]
 
 export const APP_CATEGORIES: AppCategory[] = ['Selling', 'Store', 'Payments', 'Marketplaces', 'Social', 'Marketing', 'AI & tools']

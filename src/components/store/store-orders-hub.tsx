@@ -196,7 +196,7 @@ export function StoreOrderPage({ id }: { id: string }) {
                 <button type="button" className={btnPrimary} disabled={fulfil === null && tracking === null} onClick={saveWeb}>Save</button>
               </div>
             )}
-            {m && <p className={cn("border-t border-black/5 p-4 text-[12px] dark:border-white/10", muted)}>Fulfil this order on {channel?.name ?? sourceLabel(o?.source ?? "")}; Orchidra keeps it and the stock in step.</p>}
+            {m && <p className={cn("border-t border-black/5 p-4 text-[12px] dark:border-white/10", muted)}>Fulfil this order on {channel?.name ?? sourceLabel(o?.source ?? "")}; OrchidBird keeps it and the stock in step.</p>}
           </section>
 
           <section className={cn(card, "p-4")}>

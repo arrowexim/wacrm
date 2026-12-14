@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
   if (b?.action === 'set_plan') {
     const { data: u } = await ctx.supabase.auth.getUser()
-    if (!isPlatformAdmin(u.user?.email)) return NextResponse.json({ error: 'Only Orchidra admins can change plans.' }, { status: 403 })
+    if (!isPlatformAdmin(u.user?.email)) return NextResponse.json({ error: 'Only OrchidBird admins can change plans.' }, { status: 403 })
     const plan = plans.find((p) => p.key === b.key)
     if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
     const price = b.price_usd === null || b.price_usd === '' ? null : Math.round(Number(b.price_usd) * 100) / 100
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   }
 
   const c = platformCreds()
-  if (!c) return NextResponse.json({ error: 'Payments for Orchidra plans are not set up yet.' }, { status: 409 })
+  if (!c) return NextResponse.json({ error: 'Payments for OrchidBird plans are not set up yet.' }, { status: 409 })
 
   if (b?.action === 'cancel') {
     if (!billing?.paypal_subscription_id) return NextResponse.json({ error: 'No subscription to cancel.' }, { status: 400 })
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
         const r = await fetch(`${paypalBase(c.env)}/v1/billing/subscriptions/${encodeURIComponent(billing.paypal_subscription_id)}/revise`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan_id: planId, application_context: { brand_name: 'Orchidra', return_url: `${back}&sub=ok`, cancel_url: back } }),
+          body: JSON.stringify({ plan_id: planId, application_context: { brand_name: 'OrchidBird', return_url: `${back}&sub=ok`, cancel_url: back } }),
         })
         const d = (await r.json().catch(() => ({}))) as { links?: { rel: string; href: string }[] }
         const url = d.links?.find((l) => l.rel === 'approve')?.href

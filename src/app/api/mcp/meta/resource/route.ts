@@ -11,7 +11,7 @@ export async function GET(request: Request) {
       authorization_servers: [origin],
       bearer_methods_supported: ['header'],
       scopes_supported: ['crm'],
-      resource_name: 'Orchidra CRM',
+      resource_name: 'OrchidBird CRM',
     },
     { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } }
   );

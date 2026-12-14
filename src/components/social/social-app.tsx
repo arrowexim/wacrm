@@ -1206,7 +1206,7 @@ function YoutubeCard() {
         <>
           {st.has_key && st.key_from !== "own" && (
             <>
-              <p className="text-sm text-muted-foreground">{st.key_from === "google" ? "Uses the same Google login key as Google Business." : "Uses Orchidra’s Google app."} Sign in with the Google account that owns your YouTube channel.</p>
+              <p className="text-sm text-muted-foreground">{st.key_from === "google" ? "Uses the same Google login key as Google Business." : "Uses OrchidBird’s Google app."} Sign in with the Google account that owns your YouTube channel.</p>
               <a href="/api/social/youtube/connect" className="self-start rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white">Connect YouTube</a>
             </>
           )}

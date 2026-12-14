@@ -29,7 +29,7 @@ export function PlanBanner() {
   if (!b.access) {
     return (
       <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-900">
-        <span className="flex-1">Your Orchidra plan has ended. Choose a plan to keep your bot and store running.</span>
+        <span className="flex-1">Your OrchidBird plan has ended. Choose a plan to keep your bot and store running.</span>
         <Link href="/settings?tab=billing" className="min-h-9 rounded-lg bg-red-900 px-3 font-medium leading-9 text-white">Choose a plan</Link>
       </div>
     );

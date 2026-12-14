@@ -56,7 +56,7 @@ const STARTER_PLANS: Plan[] = [
     c: { network: "google", goal: "traffic", name: "Google search", promote: "", daily_budget: 100, countries: ["IN"] } },
 ];
 
-/** The Orchidra owner's own plans (ARROW EXIM): shown only to platform admins. */
+/** The OrchidBird owner's own plans (ARROW EXIM): shown only to platform admins. */
 const OWNER_PLANS: Plan[] = [
   { title: "Hair wholesale · USA + Canada", sub: "Meta · WhatsApp chats · ₹150/day",
     c: { network: "meta", goal: "whatsapp", name: "Hair wholesale · USA + Canada", promote: HAIR, daily_budget: 150, countries: SETS["USA + Canada"], age_min: 21 } },
