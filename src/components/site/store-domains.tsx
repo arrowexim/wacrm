@@ -3,6 +3,7 @@
 // Online store → Domains: open the store on the merchant's own domain.
 
 import Link from "next/link";
+import { DomainShop } from "./domain-shop";
 import { useCallback, useEffect, useState } from "react";
 
 interface Domain {
@@ -104,6 +105,8 @@ export function StoreDomains() {
           </button>
         </form>
       </div>
+
+      <DomainShop onBought={() => void load()} />
 
       {msg && <p role="status" className={`rounded-2xl p-3 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{msg.text}</p>}
 
