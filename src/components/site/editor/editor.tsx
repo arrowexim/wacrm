@@ -72,6 +72,8 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
   const [template, setTemplate] = useState<TemplateId>("home");
   const [productId, setProductId] = useState<string | null>(null);
   const [sel, setSel] = useState<Sel>(null);
+  // Phones show one pane at a time: sections, the preview or the settings.
+  const [pane, setPane] = useState<"sections" | "preview" | "settings">("preview");
   const [panel, setPanel] = useState<Panel>("sections");
   const [phone, setPhone] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -187,6 +189,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
 
   const pick = (section: string, block?: string) => {
     setSel({ section, block });
+    setPane("settings");
     setPanel("sections");
     setAdding(null);
     setAddingBlock(null);
@@ -579,9 +582,9 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
       <header className="relative z-50 flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e3e3] bg-white px-2 py-1.5">
         <div className="flex items-center gap-1">
           <Link href="/store/themes" aria-label="Exit editor" className={iconBtn}><ArrowLeft className="size-4" /></Link>
-          <button type="button" aria-label="Sections" aria-pressed={panel === "sections"} onClick={() => setPanel("sections")} className={cn(iconBtn, panel === "sections" && "bg-[#ebe7fd] text-[#5b3df0]")}><LayoutTemplate className="size-4" /></button>
-          <button type="button" aria-label="Theme settings" aria-pressed={panel === "theme"} onClick={() => setPanel("theme")} className={cn(iconBtn, panel === "theme" && "bg-[#ebe7fd] text-[#5b3df0]")}><Palette className="size-4" /></button>
-          <button type="button" aria-label="Ask AI" title="Ask AI" aria-pressed={panel === "ai"} onClick={() => setPanel("ai")} className={cn(iconBtn, panel === "ai" && "bg-[#ebe7fd] text-[#5b3df0]")}><Sparkles className="size-4" /></button>
+          <button type="button" aria-label="Sections" aria-pressed={panel === "sections"} onClick={() => { setPanel("sections"); setPane("sections"); }} className={cn(iconBtn, panel === "sections" && "bg-[#ebe7fd] text-[#5b3df0]")}><LayoutTemplate className="size-4" /></button>
+          <button type="button" aria-label="Theme settings" aria-pressed={panel === "theme"} onClick={() => { setPanel("theme"); setPane("sections"); }} className={cn(iconBtn, panel === "theme" && "bg-[#ebe7fd] text-[#5b3df0]")}><Palette className="size-4" /></button>
+          <button type="button" aria-label="Ask AI" title="Ask AI" aria-pressed={panel === "ai"} onClick={() => { setPanel("ai"); setPane("sections"); }} className={cn(iconBtn, panel === "ai" && "bg-[#ebe7fd] text-[#5b3df0]")}><Sparkles className="size-4" /></button>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-[13px] font-medium">
@@ -633,7 +636,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
 
       <div className="flex min-h-0 flex-1">
         {/* left */}
-        <aside aria-label={panel === "theme" ? "Theme settings" : panel === "ai" ? "Ask AI" : "Sections"} className="relative z-10 w-[280px] flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white">
+        <aside aria-label={panel === "theme" ? "Theme settings" : panel === "ai" ? "Ask AI" : "Sections"} className={cn("relative z-10 w-full flex-none overflow-y-auto border-r border-[#e3e3e3] bg-white lg:block lg:w-[280px]", pane !== "sections" && "hidden")}>
           <div hidden={panel !== "ai"} className="h-full">
             <AiPanel
               doc={doc}
@@ -656,7 +659,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
         </aside>
 
         {/* preview */}
-        <main className="isolate min-w-0 flex-1 overflow-y-auto px-3 pb-3" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+        <main className={cn("isolate min-w-0 flex-1 overflow-y-auto px-3 pb-3 lg:block", pane !== "preview" && "hidden")} onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           <div className={cn("mx-auto bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)] transition-[max-width]", phone ? "max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#1a1a1a]" : "max-w-full")}>
             <Storefront
               data={store}
@@ -673,8 +676,13 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
         </main>
 
         {/* right */}
-        <aside aria-label="Settings" className="w-[320px] flex-none overflow-y-auto overflow-x-hidden border-l border-[#e3e3e3] bg-white">{settings}</aside>
+        <aside aria-label="Settings" className={cn("w-full flex-none overflow-y-auto overflow-x-hidden border-l border-[#e3e3e3] bg-white lg:block lg:w-[320px]", pane !== "settings" && "hidden")}>{settings}</aside>
       </div>
+      <nav aria-label="Editor panes" className="grid grid-cols-3 border-t border-[#e3e3e3] bg-white lg:hidden">
+        {([["sections", "Sections"], ["preview", "Preview"], ["settings", "Settings"]] as const).map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={pane === k} onClick={() => setPane(k)} className={cn("min-h-12 text-[13px] font-medium", pane === k ? "text-[#1a1a1a] shadow-[inset_0_2px_0_#1a1a1a]" : "text-[#8a8a8a]")}>{l}</button>
+        ))}
+      </nav>
     </div>
   );
 }
