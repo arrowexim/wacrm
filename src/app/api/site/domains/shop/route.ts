@@ -20,15 +20,16 @@ const money = (n: number) => Math.round(n * 100) / 100
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
-    const cfg = await loadRegistrar(supabaseAdmin())
+    const { data: me } = await supabase.auth.getUser()
+    const owner = isPlatformAdmin(me.user?.email)
+    // The owner can use the shop while it is still off for customers (to test it).
+    const cfg = await loadRegistrar(supabaseAdmin(), { evenIfOff: owner })
     const { data, error } = await supabase
       .from('domain_orders')
       .select('id, domain, years, price_usd, renewal_usd, status, expires_at, autorenew, error, mode, created_at')
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
       .limit(50)
-    const { data: me } = await supabase.auth.getUser()
-    const owner = isPlatformAdmin(me.user?.email)
     return NextResponse.json({
       owner,
       enabled: !!cfg && (!!platformCreds() || owner),
@@ -46,7 +47,9 @@ export async function POST(request: Request) {
     const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
     if (!b) return NextResponse.json({ error: 'Bad request.' }, { status: 400 })
     const db = supabaseAdmin()
-    const cfg = await loadRegistrar(db)
+    const who = await getCurrentAccount()
+    const { data: meNow } = await who.supabase.auth.getUser()
+    const cfg = await loadRegistrar(db, { evenIfOff: isPlatformAdmin(meNow.user?.email) })
     if (!cfg) return NextResponse.json({ error: 'Buying domains is not switched on yet.' }, { status: 409 })
 
     if (b.action === 'search') {
