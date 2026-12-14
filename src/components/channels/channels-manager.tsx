@@ -59,15 +59,18 @@ const fieldCls = "h-11 w-full rounded-xl border bg-background px-3 text-sm focus
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
-type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay" | "etsy";
+type Kind = "wix" | "shopify" | "woocommerce" | "bigcommerce" | "squarespace" | "tiktok" | "walmart" | "amazon" | "ebay" | "etsy";
 
-const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart", amazon: "Amazon", ebay: "eBay", etsy: "Etsy" };
+const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", bigcommerce: "BigCommerce", squarespace: "Squarespace", tiktok: "TikTok Shop", walmart: "Walmart", amazon: "Amazon", ebay: "eBay", etsy: "Etsy" };
 
 /** Brand-coloured marks (letters, not logos) and one line about each channel. */
 const BRAND: Record<string, { mark: string; bg: string; fg: string; blurb: string; type: string }> = {
   wix: { mark: "W", bg: "#0c0c0c", fg: "#ffffff", blurb: "Your Wix store: products, orders and stock.", type: "Website" },
   shopify: { mark: "S", bg: "#95bf47", fg: "#0d2b05", blurb: "Sync your Shopify catalogue and orders.", type: "Website" },
   woocommerce: { mark: "Wc", bg: "#7f54b3", fg: "#ffffff", blurb: "WordPress shops with WooCommerce.", type: "Website" },
+  bigcommerce: { mark: "B", bg: "#121118", fg: "#ffffff", blurb: "BigCommerce stores: catalogue, orders and stock.", type: "Website" },
+  squarespace: { mark: "Sq", bg: "#000000", fg: "#ffffff", blurb: "Squarespace Commerce products, orders and stock.", type: "Website" },
+  tiktok: { mark: "TS", bg: "#010101", fg: "#25f4ee", blurb: "Sell in TikTok Shop with orders and stock in step.", type: "Social commerce" },
   walmart: { mark: "W", bg: "#0071dc", fg: "#ffc220", blurb: "Walmart Marketplace orders and inventory.", type: "Marketplace" },
   amazon: { mark: "a", bg: "#232f3e", fg: "#ff9900", blurb: "Amazon Seller Central, any marketplace.", type: "Marketplace" },
   ebay: { mark: "e", bg: "#ffffff", fg: "#e53238", blurb: "eBay listings, orders and stock.", type: "Marketplace" },
@@ -140,6 +143,37 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
       { key: "consumer_secret", placeholder: "Consumer secret (cs_…)", secret: true },
     ],
   },
+  bigcommerce: {
+    steps: [
+      <>In BigCommerce → <b>Settings → Store-level API accounts</b>, create an API account named “Orchidra” (token type: V2/V3 API token).</>,
+      <>Set scopes: <b>Products</b> modify, <b>Orders</b> read-only, <b>Information &amp; settings</b> read-only. Save.</>,
+      <>Copy the <b>Access token</b>, and the <b>store hash</b>: the code after <span className="font-mono text-xs">/stores/</span> in the API path.</>,
+    ],
+    fields: [
+      { key: "store_hash", placeholder: "Store hash, e.g. abc123xyz" },
+      { key: "access_token", placeholder: "Access token", secret: true },
+    ],
+  },
+  squarespace: {
+    steps: [
+      <>In Squarespace → <b>Settings → Advanced → Developer API keys</b>, generate a key named “Orchidra”. Your site needs a Commerce plan.</>,
+      <>Allow <b>Orders</b> (read), <b>Products</b> (read) and <b>Inventory</b> (read and write). Copy the key: Squarespace shows it once.</>,
+    ],
+    fields: [{ key: "api_key", placeholder: "API key", secret: true }],
+  },
+  tiktok: {
+    steps: [
+      <>In TikTok Shop <b>Partner Center</b>, create an app named “Orchidra” with the <b>Product</b>, <b>Order</b> and <b>Inventory</b> scopes.</>,
+      <>Set its redirect URL to <span className="break-all font-mono text-xs">{typeof window !== "undefined" ? window.location.origin : ""}/api/channels/tiktok/callback</span>.</>,
+      <>Copy the <b>App key</b>, <b>App secret</b> and <b>Service ID</b>, paste them below and press Connect. TikTok then asks you to authorize your shop.</>,
+    ],
+    fields: [
+      { key: "region", placeholder: "Where your shop sells", options: [{ value: "global", label: "Global (UK, Europe, Asia)" }, { value: "us", label: "United States" }] },
+      { key: "app_key", placeholder: "App key" },
+      { key: "app_secret", placeholder: "App secret", secret: true },
+      { key: "service_id", placeholder: "Service ID" },
+    ],
+  },
   walmart: {
     steps: [
       <>In Walmart Seller Center → <b>Settings → API Key Management</b>, open the Developer Portal and create a key named “Orchidra”.</>,
@@ -203,9 +237,9 @@ function ConnectStore({ kind, onDone, onClose }: { kind: Kind; onDone: () => voi
   }, [busy, onClose]);
   const submit = async () => {
     setBusy(true);
-    if (kind === "etsy") {
+    if (kind === "etsy" || kind === "tiktok") {
       try {
-        const r = await api<{ url: string }>("/api/channels/etsy/start", { method: "POST", body: JSON.stringify({ name, ...values }) });
+        const r = await api<{ url: string }>(`/api/channels/${kind}/start`, { method: "POST", body: JSON.stringify({ name, ...values }) });
         window.location.href = r.url;
       } catch (e) {
         toast.error((e as Error).message);
@@ -311,7 +345,7 @@ function ConnectStore({ kind, onDone, onClose }: { kind: Kind; onDone: () => voi
             className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_-8px_var(--primary)] disabled:opacity-50"
           >
             {busy && <Loader2 className="size-4 animate-spin" />}
-            {busy ? (kind === "etsy" ? "Opening Etsy…" : "Connecting and importing…") : `Connect ${KIND_LABEL[kind]}`}
+            {busy ? (kind === "etsy" || kind === "tiktok" ? `Opening ${KIND_LABEL[kind]}…` : "Connecting and importing…") : `Connect ${KIND_LABEL[kind]}`}
           </button>
         </div>
       </div>
@@ -607,7 +641,7 @@ export function ChannelsManager() {
           <h2 id="ch-add" className="m-0 text-[15px] font-semibold">{data.channels.length ? "Add a channel" : "Connect your first channel"}</h2>
           <p className="m-0 text-xs text-muted-foreground">Sell everywhere from one catalogue. Products, orders and stock stay in step.</p>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {(Object.keys(FORMS) as Kind[]).map((k) => {
             const on = connectedKinds.has(k);
             return (

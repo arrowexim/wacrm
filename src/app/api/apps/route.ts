@@ -57,6 +57,7 @@ export async function GET() {
       ga4: !!link.prefs?.ga4,
       meta_pixel: !!link.prefs?.meta_pixel,
       wix: kinds.has('wix'), shopify: kinds.has('shopify'), woocommerce: kinds.has('woocommerce'), etsy: kinds.has('etsy'), ebay: kinds.has('ebay'), amazon: kinds.has('amazon'), walmart: kinds.has('walmart'),
+      tiktok_shop: kinds.has('tiktok'), bigcommerce: kinds.has('bigcommerce'), squarespace: kinds.has('squarespace'),
     }
     return NextResponse.json({ connected })
   } catch (err) {

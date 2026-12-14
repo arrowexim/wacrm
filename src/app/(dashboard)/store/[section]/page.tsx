@@ -38,7 +38,7 @@ function Section({ section }: { section: string }) {
   }
   if (section === "domains") return <div className="mx-auto max-w-5xl p-4 md:p-8"><StoreDomains /></div>;
   if (section === "payments") return <div className="mx-auto max-w-5xl p-4 md:p-8"><StorePayments /></div>;
-  if (section === "marketplaces") return <StorePage title="Marketplaces" sub="Wix, Shopify, Etsy, eBay, Amazon, Walmart and WooCommerce: products, orders and stock in step."><ChannelsManager /></StorePage>;
+  if (section === "marketplaces") return <StorePage title="Marketplaces" sub="Wix, Shopify, WooCommerce, BigCommerce, Squarespace, TikTok Shop, Amazon, eBay, Etsy and Walmart: products, orders and stock in step."><ChannelsManager /></StorePage>;
   if (section === "catalogue") return <StorePage title="Catalogue link" sub="A price list buyers can open from WhatsApp."><Catalogue /></StorePage>;
   if (section === "chat") return <StorePage title="Website chat" sub="A WhatsApp button for any other website you have."><WebsiteChat /></StorePage>;
   if (section === "photos") return <StorePage title="Files" sub="Photos the WhatsApp bot sends buyers."><Photos /></StorePage>;

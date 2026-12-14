@@ -16,6 +16,9 @@ import { walmartAdapter } from './walmart'
 import { amazonAdapter } from './amazon'
 import { ebayAdapter } from './ebay'
 import { etsyAdapter } from './etsy'
+import { bigcommerceAdapter } from './bigcommerce'
+import { squarespaceAdapter } from './squarespace'
+import { tiktokAdapter, tiktokStored } from './tiktok'
 import { isSale, storeQty, type ChannelAdapter, type MappedOrder } from './types'
 
 type Db = ReturnType<typeof supabaseAdmin>
@@ -75,6 +78,17 @@ export function adapterFor(
       if (!db || !ch.id) return
       await db.from('sales_channels').update({ credentials_enc: encrypt(JSON.stringify(next)) }).eq('id', ch.id)
     })
+  if (ch.kind === 'bigcommerce') return bigcommerceAdapter({ storeHash: ch.external_id, accessToken: c.accessToken })
+  if (ch.kind === 'squarespace') return squarespaceAdapter({ apiKey: c.apiKey })
+  if (ch.kind === 'tiktok')
+    // TikTok renews its access token every few days: save each renewal.
+    return tiktokAdapter(
+      { appKey: c.appKey, appSecret: c.appSecret, accessToken: c.accessToken, accessExpires: Number(c.accessExpires) || 0, refreshToken: c.refreshToken, shopCipher: c.shopCipher, shopId: ch.external_id },
+      async (next) => {
+        if (!db || !ch.id) return
+        await db.from('sales_channels').update({ credentials_enc: encrypt(JSON.stringify(tiktokStored(next))) }).eq('id', ch.id)
+      },
+    )
   throw new Error(`${ch.kind} is not supported yet.`)
 }
 

@@ -7,6 +7,8 @@ import { normalizeWooUrl, wooAdapter } from '@/lib/channels/woocommerce'
 import { walmartAdapter } from '@/lib/channels/walmart'
 import { AMAZON_MARKETPLACES, amazonAdapter } from '@/lib/channels/amazon'
 import { ebayAdapter } from '@/lib/channels/ebay'
+import { bigcommerceAdapter, normalizeStoreHash } from '@/lib/channels/bigcommerce'
+import { squarespaceAdapter } from '@/lib/channels/squarespace'
 import type { ChannelAdapter } from '@/lib/channels/types'
 import { CHANNEL_PUBLIC_COLUMNS } from '@/lib/channels/sync'
 import { saveChannelAndSync } from '@/lib/channels/connect'
@@ -98,7 +100,19 @@ function buildAdapter(b: Record<string, unknown> | null): { adapter: ChannelAdap
     const creds = { clientId, clientSecret, refreshToken }
     return { adapter: ebayAdapter(creds), creds }
   }
-  return { error: 'Choose Wix, Shopify, WooCommerce, Walmart, Amazon or eBay.' }
+  if (b?.kind === 'bigcommerce') {
+    const storeHash = normalizeStoreHash(str('store_hash'))
+    const accessToken = str('access_token')
+    if (!storeHash) return { error: 'The store hash is the code after /stores/ in your API path, like abc123xyz.' }
+    if (accessToken.length < 20) return { error: 'Paste the whole access token from your BigCommerce API account.' }
+    return { adapter: bigcommerceAdapter({ storeHash, accessToken }), creds: { accessToken } }
+  }
+  if (b?.kind === 'squarespace') {
+    const apiKey = str('api_key')
+    if (apiKey.length < 20) return { error: 'Paste the whole Squarespace API key.' }
+    return { adapter: squarespaceAdapter({ apiKey }), creds: { apiKey } }
+  }
+  return { error: 'Choose Wix, Shopify, WooCommerce, BigCommerce, Squarespace, Walmart, Amazon or eBay.' }
 }
 
 export async function POST(request: Request) {
