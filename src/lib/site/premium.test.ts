@@ -28,7 +28,7 @@ describe('premium themes', () => {
       for (const u of photos) expect(u).toMatch(new RegExp(`^https://.+/themes/${id}/[a-z0-9-]+\\.jpg$`))
       for (const f of FILES) expect(existsSync(join(process.cwd(), 'public/themes', id, `${f}.jpg`)), `${id}/${f}`).toBe(true)
       // no hair words in a non-hair theme
-      expect(JSON.stringify(PREMIUM_COPY[id]) + JSON.stringify(PREMIUM_DEMO[id])).not.toMatch(/\bhair|wig|bundle\b/i)
+      if (id !== 'tresses' && id !== 'bloom') expect(JSON.stringify(PREMIUM_COPY[id]) + JSON.stringify(PREMIUM_DEMO[id])).not.toMatch(/\bhair|wig|bundle\b/i)
     })
   }
 

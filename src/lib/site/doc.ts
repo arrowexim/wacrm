@@ -182,6 +182,27 @@ export const SCHEMES: Record<ThemeId, Scheme[]> = {
     ['#1a221d', '#d6dfd0', '#a9c29a', '#1a221d', '#24302a'],
     ['#e6ece0', '#24302a', '#4f6b57', '#ffffff', '#f7f6f0'],
   ],
+  tresses: [
+    ['#fbf6f0', '#231711', '#5a3320', '#fbf6f0', '#ffffff'],
+    ['#1c120d', '#f3e6d6', '#c99a5b', '#1c120d', '#2a1c14'],
+    ['#c99a5b', '#1c120d', '#1c120d', '#f3e6d6', '#d4ab72'],
+    ['#140c08', '#e2d2bd', '#c99a5b', '#140c08', '#1c120d'],
+    ['#f1e6d8', '#231711', '#5a3320', '#ffffff', '#fbf6f0'],
+  ],
+  gloss: [
+    ['#fff7f8', '#2b1620', '#b0305e', '#ffffff', '#ffffff'],
+    ['#3a1424', '#fde8ee', '#f5a3bd', '#3a1424', '#4a1c2f'],
+    ['#b0305e', '#ffffff', '#ffffff', '#7d1d42', '#c0416d'],
+    ['#2b1620', '#f3d6df', '#f5a3bd', '#2b1620', '#3a1424'],
+    ['#fbe4ea', '#2b1620', '#b0305e', '#ffffff', '#fff7f8'],
+  ],
+  bloom: [
+    ['#faf7f2', '#26302b', '#5e7a68', '#ffffff', '#ffffff'],
+    ['#26302b', '#f1ede4', '#d9c7a7', '#26302b', '#313d37'],
+    ['#5e7a68', '#ffffff', '#ffffff', '#435a4b', '#6c8a76'],
+    ['#1c2420', '#dcd6c8', '#d9c7a7', '#1c2420', '#26302b'],
+    ['#ece6da', '#26302b', '#5e7a68', '#ffffff', '#faf7f2'],
+  ],
 }
 export const SERIF_STACK = 'var(--font-site-serif), Georgia, serif'
 export const SANS_STACK = 'var(--font-site-sans), Inter, system-ui, sans-serif'
@@ -201,6 +222,9 @@ export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> 
   aurum: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   volt: { heading: 'Inter, system-ui, sans-serif', serif: false },
   verdant: { heading: "Georgia, 'Times New Roman', serif", serif: true },
+  tresses: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
+  gloss: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  bloom: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
 }
 
 // ---------- ids ----------
@@ -316,6 +340,9 @@ const PRESET_LOOK: Partial<Record<ThemeId, Partial<ThemeSettings>>> = {
   aurum: { buttons: 'Square', width: 'Narrow', spacing: 'Spacious', card_ratio: 'Portrait', body_font: 'Serif', body_size: 16 },
   volt: { buttons: 'Pill', card_style: 'Card', width: 'Wide' },
   verdant: { buttons: 'Pill', card_style: 'Card', spacing: 'Spacious' },
+  tresses: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Large' },
+  gloss: { buttons: 'Pill', card_style: 'Card', card_ratio: 'Portrait' },
+  bloom: { buttons: 'Rounded', spacing: 'Spacious', card_ratio: 'Portrait' },
 }
 
 export function defaultTheme(preset: ThemeId): ThemeSettings {
@@ -361,6 +388,9 @@ const THEME_NAMES: Record<ThemeId, string> = {
   aurum: 'Aurum',
   volt: 'Volt',
   verdant: 'Verdant',
+  tresses: 'Tresses',
+  gloss: 'Gloss',
+  bloom: 'Bloom',
 }
 
 

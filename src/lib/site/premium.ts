@@ -5,10 +5,11 @@
 // labelled as sample prices and there are no reviews or claims.
 
 import { MORE_COPY, MORE_DEMO, MORE_IDS } from './premium-more'
+import { BEAUTY_COPY, BEAUTY_DEMO, BEAUTY_IDS } from './premium-beauty'
 
 const NEW_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
 /** Every theme is premium: new ones first, then the original nine. */
-export const PREMIUM_IDS = [...NEW_IDS, ...MORE_IDS] as const
+export const PREMIUM_IDS = [...NEW_IDS, ...BEAUTY_IDS, ...MORE_IDS] as const
 export type PremiumId = (typeof PREMIUM_IDS)[number]
 
 const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
@@ -315,5 +316,5 @@ const NEW_COPY: Record<(typeof NEW_IDS)[number], PremiumCopy> = {
   },
 }
 
-export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = { ...NEW_DEMO, ...MORE_DEMO }
-export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = { ...NEW_COPY, ...MORE_COPY }
+export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = { ...NEW_DEMO, ...BEAUTY_DEMO, ...MORE_DEMO }
+export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = { ...NEW_COPY, ...BEAUTY_COPY, ...MORE_COPY }

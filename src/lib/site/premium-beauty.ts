@@ -1,0 +1,150 @@
+// Three beauty themes: hair extensions, nails and a salon. Sample brands,
+// products and words only; the owner replaces them with their own.
+import type { PremiumCopy, PremiumDemo } from './premium'
+
+export const BEAUTY_IDS = ['tresses', 'gloss', 'bloom'] as const
+export type BeautyId = (typeof BEAUTY_IDS)[number]
+
+export const BEAUTY_DEMO: Record<BeautyId, PremiumDemo> = {
+  tresses: {
+    brand: 'Velvet Tresses',
+    products: [
+      { name: 'Body Wave Bundle', category: 'Bundles', price: 85, description: 'Soft, bouncy waves that blend naturally. 100 g per bundle.', options: ['16"', '18"', '20"', '22"', '24"'] },
+      { name: 'Silky Straight Bundle', category: 'Bundles', price: 80, description: 'Sleek and smooth with natural movement. 100 g per bundle.', options: ['16"', '18"', '20"', '22"', '24"'] },
+      { name: 'Deep Curly Bundle', category: 'Bundles', price: 90, description: 'Defined, springy curls that hold their shape. 100 g per bundle.', options: ['16"', '18"', '20"', '22"'] },
+      { name: 'Clip-In Set', category: 'Clip-ins', price: 160, description: 'Seven wefts with secure clips. On in minutes, off at night.', options: ['18"', '22"'] },
+      { name: 'Lace Front Wig', category: 'Wigs', price: 320, description: 'Pre-plucked hairline, glueless fit, ready to wear.', options: ['20"', '24"'] },
+      { name: 'Silk Hair Bonnet', category: 'Hair care', price: 24, description: 'Protects your hair overnight and keeps styles fresh.' },
+    ],
+  },
+  gloss: {
+    brand: 'Gloss Nail Studio',
+    products: [
+      { name: 'Signature Polish Set', category: 'Polish', price: 42, description: 'Six long-wear shades, from soft nude to deep berry.' },
+      { name: 'Press-On Nails', category: 'Press-ons', price: 28, description: 'Salon-quality almond press-ons. 24 nails, glue included.', options: ['Nude', 'French', 'Berry'] },
+      { name: 'At-Home Gel Kit', category: 'Gel', price: 89, description: 'Everything for a gel manicure at home, lamp included.' },
+      { name: 'Cuticle Oil', category: 'Care', price: 16, description: 'Jojoba and vitamin E for healthy, glowing cuticles.' },
+      { name: 'Glass Nail File Set', category: 'Tools', price: 18, description: 'Gentle crystal files that seal the nail edge.' },
+      { name: 'Mini UV/LED Lamp', category: 'Gel', price: 45, description: 'Cures gel polish in 60 seconds. USB powered.' },
+    ],
+  },
+  bloom: {
+    brand: 'Bloom Salon & Spa',
+    products: [
+      { name: 'Signature Blowout', category: 'Hair', price: 55, description: 'Wash, treatment and a long-lasting smooth blowout. 45 minutes.' },
+      { name: 'Gel Manicure', category: 'Nails', price: 45, description: 'Shape, cuticle care and a glossy gel finish. 50 minutes.' },
+      { name: 'Glow Facial', category: 'Skin', price: 95, description: 'Cleanse, exfoliate, mask and massage for radiant skin. 60 minutes.' },
+      { name: 'Colour & Gloss', category: 'Hair', price: 140, description: 'Custom colour with a shine-boosting gloss. From 2 hours.' },
+      { name: 'Nourishing Cuticle Oil', category: 'Shop', price: 16, description: 'Keep your manicure fresh at home.' },
+      { name: 'Silk Hair Bonnet', category: 'Shop', price: 24, description: 'Make your blowout last longer.' },
+    ],
+  },
+}
+
+export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
+  tresses: {
+    announce: ['Free express shipping over $150', 'Book a free virtual colour match'],
+    slides: [
+      { heading: 'Hair that moves like yours', text: 'Premium extensions and wigs, made to blend in and stand out.', button: 'Shop bundles' },
+      { heading: 'Installed with care', text: 'Find a stylist near you or ask us for a fitting guide.', button: 'See how to install' },
+    ],
+    badges: [['100%', 'human hair'], ['Can be', 'coloured & styled'], ['Free', 'colour match'], ['30-day', 'returns, unopened']],
+    categories: 'Shop by style',
+    best: 'Bestsellers',
+    fresh: 'New textures',
+    spotlight: 'Most loved bundle',
+    story: { heading: 'Sorted strand by strand', text: 'Every bundle is checked, washed and wefted by hand, so it looks full from root to tip.', button: 'Our quality' },
+    feature: { heading: 'Length, volume, confidence', text: 'From a subtle boost to waist-length glamour, choose the length and texture that feels like you.', button: 'Find your length' },
+    columnsHeading: 'Why Velvet Tresses',
+    columns: [['Natural look', 'Blends with your own hair for a seamless finish.'], ['Lasts longer', 'With good care, extensions last a year or more.'], ['Expert help', 'Ask us anything about textures, colour and care.']],
+    collage: 'The collection',
+    video: { heading: 'How to install clip-ins', text: 'Add a tutorial video.' },
+    gallery: 'Worn by you',
+    faqHeading: 'Hair questions',
+    faq: [
+      ['How many bundles do I need?', 'Most full looks use 3 bundles up to 20" and 4 for longer lengths.'],
+      ['Can I colour or curl the hair?', 'Yes. Use heat protection and ask a stylist for colour work.'],
+      ['How do I care for my extensions?', 'Wash gently with sulphate-free shampoo, condition and air dry.'],
+      ['How long does delivery take?', 'Express delivery takes 3 to 5 working days.'],
+    ],
+    journal: 'Hair journal',
+    newsletter: { heading: 'Join the Velvet list', text: 'New textures, styling tips and member offers.' },
+    contact: { heading: 'Talk to a hair expert', text: 'Not sure which texture or length? Send us a photo and we will help.' },
+    about: { heading: 'Our story', text: 'Velvet Tresses began with one goal: hair extensions that look natural, feel soft and last.' },
+    posts: [
+      { title: 'Choosing your texture', excerpt: 'Straight, wave or curl?', body: 'Match the texture to your own hair, or to the style you wear most.' },
+      { title: 'Caring for extensions', excerpt: 'Make them last.', body: 'Detangle from the ends up, sleep in a silk bonnet and avoid heavy oils at the weft.' },
+      { title: 'Clip-ins in five minutes', excerpt: 'A quick routine.', body: 'Section, tease lightly at the root, clip in from the bottom up and blend.' },
+    ],
+  },
+  gloss: {
+    announce: ['Free shipping over $35', 'New: almond press-ons in three shades'],
+    slides: [
+      { heading: 'Salon nails, at home', text: 'Long-wear polish, press-ons and gel kits made for perfect nails.', button: 'Shop nails' },
+      { heading: 'Gel, made easy', text: 'Everything you need for a two-week manicure.', button: 'Shop the gel kit' },
+    ],
+    badges: [['Long', 'wear'], ['Vegan &', 'cruelty free'], ['Salon', 'quality'], ['Free', 'shipping $35+']],
+    categories: 'Shop by category',
+    best: 'Best sellers',
+    fresh: 'New shades',
+    spotlight: 'Shade of the season',
+    story: { heading: 'Made by nail artists', text: 'Our shades and tools are tested in our studio before they reach your hands.', button: 'Meet the studio' },
+    feature: { heading: 'Your at-home ritual', text: 'File, prep, paint and seal. A salon finish in thirty minutes.', button: 'Shop tools' },
+    columnsHeading: 'Why Gloss',
+    columns: [['Chip resistant', 'Up to 10 days of shine.'], ['Kind formulas', 'Free from the harshest chemicals.'], ['Easy to use', 'Clear steps and video guides.']],
+    collage: 'The Gloss edit',
+    video: { heading: 'Press-ons in 10 minutes', text: 'Add a nail tutorial video.' },
+    gallery: '#GlossNails',
+    faqHeading: 'Nail questions',
+    faq: [
+      ['How long do press-ons last?', 'Up to two weeks with the included glue.'],
+      ['Is gel safe at home?', 'Yes, follow the steps and use the lamp for the full cure time.'],
+      ['Are your polishes vegan?', 'Yes, all our polishes are vegan and cruelty free.'],
+      ['How long does delivery take?', 'Orders arrive in 2 to 5 working days.'],
+    ],
+    journal: 'Nail notes',
+    newsletter: { heading: 'Get the new shades first', text: 'Launches, nail art ideas and offers.' },
+    contact: { heading: 'Say hello', text: 'Questions about a shade or your order? We are happy to help.' },
+    about: { heading: 'About Gloss', text: 'Gloss started as a tiny nail studio. Now we bring studio-quality nails to your home.' },
+    posts: [
+      { title: 'Make your manicure last', excerpt: 'Three easy habits.', body: 'Prep with a dehydrator, cap the free edge and add top coat every few days.' },
+      { title: 'Choosing a nail shape', excerpt: 'Almond, square or round?', body: 'Almond lengthens the fingers; square is strong and modern.' },
+      { title: 'Nail care basics', excerpt: 'Healthy nails first.', body: 'Oil your cuticles daily and give nails a break between gels.' },
+    ],
+  },
+  bloom: {
+    announce: ['Book online in seconds', 'New clients: 15% off your first visit'],
+    slides: [
+      { heading: 'Your time to bloom', text: 'Hair, nails and skin by people who love what they do.', button: 'Book a visit' },
+      { heading: 'Treat yourself', text: 'Blowouts, manicures and facials, all under one roof.', button: 'See our services' },
+    ],
+    badges: [['Expert', 'stylists'], ['Easy', 'online booking'], ['Premium', 'products'], ['Calm', 'spa space']],
+    categories: 'Our services',
+    best: 'Popular services',
+    fresh: 'Take the salon home',
+    spotlight: 'Most booked',
+    story: { heading: 'A calm place to unwind', text: 'From the moment you arrive, our team takes care of everything. Tea, music and time just for you.', button: 'About the salon' },
+    feature: { heading: 'Nails by our artists', text: 'Gel, nail art and spa manicures that last.', button: 'Book nails' },
+    columnsHeading: 'Why Bloom',
+    columns: [['Skilled team', 'Stylists and therapists with years of experience.'], ['Personal care', 'Every visit starts with a consultation.'], ['Products we trust', 'Gentle, professional brands only.']],
+    collage: 'Inside Bloom',
+    video: { heading: 'Take a tour', text: 'Add a video of your salon.' },
+    gallery: 'Looks we love',
+    faqHeading: 'Visiting us',
+    faq: [
+      ['How do I book?', 'Choose a service and send your booking request. We confirm by message.'],
+      ['Can I reschedule?', 'Yes, just let us know 24 hours before your visit.'],
+      ['Do you have gift cards?', 'Yes, gift cards are available for any service or amount.'],
+      ['Where are you?', 'Find our address and opening hours at the bottom of this page.'],
+    ],
+    journal: 'Beauty notes',
+    newsletter: { heading: 'Join the Bloom club', text: 'Seasonal offers and new treatments, once a month.' },
+    contact: { heading: 'Book or ask a question', text: 'Tell us what you would like and when. We will confirm your time.' },
+    about: { heading: 'About Bloom', text: 'Bloom is a neighbourhood salon and spa where everyone leaves feeling a little more like themselves.' },
+    posts: [
+      { title: 'Make your blowout last', excerpt: 'Day three hair, done.', body: 'Sleep on silk, use dry shampoo at the roots and avoid humidity.' },
+      { title: 'Facial vs. at-home care', excerpt: 'Why both matter.', body: 'A facial deep-cleans; your daily routine keeps the glow going.' },
+      { title: 'Choosing a hair colour', excerpt: 'Warm or cool?', body: 'Look at your veins and the jewellery that suits you best.' },
+    ],
+  },
+}

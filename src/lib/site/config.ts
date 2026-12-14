@@ -6,7 +6,7 @@
 // and the page all agree on what a valid config is.
 // ============================================================
 
-export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism', 'hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
+export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism', 'hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant', 'tresses', 'gloss', 'bloom'] as const
 export type ThemeId = (typeof THEMES)[number]
 
 export const ACCENTS = ['violet', 'rose', 'gold', 'teal', 'ink'] as const
@@ -156,6 +156,30 @@ export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
     industry: 'Skincare & wellness',
     description: 'Soft sage and cream: ingredient story, routine steps, rounded cards and gentle type.',
     features: ['Botanical hero', 'Ingredients story', '3-step routine', 'Rounded product cards'],
+    premium: true,
+  },
+  tresses: {
+    id: 'tresses',
+    name: 'Tresses',
+    industry: 'Hair extensions & wigs',
+    description: 'Rich and glossy: espresso and gold, long-hair photography, texture and length shopping.',
+    features: ['Shop by texture', 'Length options', 'Hair care FAQ', 'Install tutorial video'],
+    premium: true,
+  },
+  gloss: {
+    id: 'gloss',
+    name: 'Gloss',
+    industry: 'Nails & nail care',
+    description: 'Soft blush and berry: playful rounded cards, shade-first shopping, at-home rituals.',
+    features: ['Shade spotlight', 'Rounded cards', 'Nail tutorials', 'Nail care FAQ'],
+    premium: true,
+  },
+  bloom: {
+    id: 'bloom',
+    name: 'Bloom',
+    industry: 'Salons & spas',
+    description: 'Calm and elegant: sage and cream, services as bookable items, booking form and salon story.',
+    features: ['Services menu', 'Booking request form', 'Salon story', 'Visit FAQ'],
     premium: true,
   },
 }
