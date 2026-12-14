@@ -5,15 +5,16 @@
 // reply and send without leaving the CRM.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Inbox, Loader2, Mail, Paperclip, PenLine, Plus, RefreshCw, Reply, Search, Send, Settings2, Star, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bot, Inbox, Languages, Loader2, Mail, Paperclip, PenLine, Plus, RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Sparkles, Star, Trash2, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { MAIL_PRESETS, presetById } from "@/lib/mail/presets";
+import { AgentsView, CAT_STYLE, ReviewView } from "./mail-agents";
 
 interface Box { id: string; address: string; display_name: string | null; provider: string; status: string; last_sync_at: string | null; last_error: string | null; signature: string | null; unread: number }
 interface Addr { name: string; address: string }
-interface Msg { id: string; mail_account_id: string; folder: string; direction: "in" | "out"; from_addr: string | null; from_name: string | null; to_addrs: Addr[]; subject: string | null; snippet: string | null; sent_at: string; seen: boolean; starred: boolean; attachments: { filename: string; size: number }[]; thread_key: string | null }
+interface Msg { id: string; mail_account_id: string; folder: string; direction: "in" | "out"; from_addr: string | null; from_name: string | null; to_addrs: Addr[]; subject: string | null; snippet: string | null; sent_at: string; seen: boolean; starred: boolean; attachments: { filename: string; size: number }[]; thread_key: string | null; ai_category?: string | null; ai_priority?: string | null; ai_summary?: string | null }
 interface Full extends Msg { body_text: string | null; body_html: string | null; cc_addrs: Addr[]; message_id: string | null }
-type Folder = "INBOX" | "SENT" | "STARRED";
+type Folder = "INBOX" | "SENT" | "STARRED" | "REVIEW" | "AGENTS";
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -47,6 +48,13 @@ function HtmlBody({ html, images }: { html: string; images: boolean }) {
       }}
     />
   );
+}
+
+async function ai(body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const r = await fetch("/api/mail/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast.error(d.error || "The AI did not answer"); return null; }
+  return d;
 }
 
 function Connect({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
@@ -117,7 +125,31 @@ function Compose({ boxes, start, onClose, onSent }: { boxes: Box[]; start: { acc
   const [subject, setSubject] = useState(start.subject ?? "");
   const [text, setText] = useState(start.text ?? "");
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [brief, setBrief] = useState("");
+  const [menu, setMenu] = useState(false);
   const inp = "h-10 w-full rounded-xl border bg-background px-3 text-sm";
+  // Keep the quoted email below the cursor out of AI rewrites.
+  const split = (t: string) => { const i = t.search(/\n\nOn .+wrote:\n|\n\n-{5,} Forwarded message/); return i >= 0 ? [t.slice(0, i), t.slice(i)] : [t, ""]; };
+  async function rewrite(style: string) {
+    setMenu(false);
+    const [mine, quote] = split(text);
+    if (!mine.trim()) { toast.error("Write something first, or use Write with AI."); return; }
+    setAiBusy(style);
+    const d = await ai({ action: "rewrite", text: mine, style });
+    setAiBusy(null);
+    if (d?.text) setText(`${String(d.text)}${quote}`);
+  }
+  async function write() {
+    if (!brief.trim()) return;
+    setAiBusy("write");
+    const d = await ai({ action: "write", prompt: brief });
+    setAiBusy(null);
+    if (!d) return;
+    if (d.subject && !subject) setSubject(String(d.subject));
+    setText(`${String(d.text ?? "")}${split(text)[1]}`);
+    setBrief("");
+  }
   async function send() {
     setBusy(true);
     const r = await fetch("/api/mail/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ account, to, cc, subject, text, reply_to_id: start.replyTo }) });
@@ -139,9 +171,26 @@ function Compose({ boxes, start, onClose, onSent }: { boxes: Box[]; start: { acc
           <input className={inp} placeholder="To (separate several with commas)" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
           <input className={inp} placeholder="Cc" aria-label="Cc" value={cc} onChange={(e) => setCc(e.target.value)} />
           <input className={inp} placeholder="Subject" aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          {!split(text)[0].trim() && (
+            <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-1.5 pl-3">
+              <Sparkles className="size-4 shrink-0 text-primary" />
+              <input className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none" placeholder="Write with AI: e.g. thank them and ask for their order quantity" aria-label="Write with AI" value={brief} onChange={(e) => setBrief(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void write(); }} />
+              <button type="button" onClick={() => void write()} disabled={!brief.trim() || !!aiBusy} className="flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{aiBusy === "write" ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Write</button>
+            </div>
+          )}
           <textarea className="min-h-56 w-full resize-y rounded-xl border bg-background p-3 text-sm leading-relaxed" placeholder="Write your message…" aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-xs text-muted-foreground">Your signature is added when it is set.</span>
+            <div className="relative">
+              <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} disabled={!!aiBusy} className="flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm hover:bg-muted">{aiBusy && aiBusy !== "write" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4 text-primary" />} AI</button>
+              {menu && (
+                <div className="absolute bottom-12 left-0 z-10 w-52 overflow-hidden rounded-2xl border bg-card p-1 shadow-xl" role="menu">
+                  {([["improve", "Improve writing"], ["shorter", "Make shorter"], ["friendlier", "Make friendlier"], ["formal", "Make more formal"], ["sales", "More persuasive"], ["fix", "Fix spelling & grammar"]] as const).map(([k, l]) => <button key={k} type="button" role="menuitem" onClick={() => void rewrite(k)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-muted">{l}</button>)}
+                  <div className="my-1 border-t" />
+                  {(["English", "Spanish", "French", "Arabic", "Hindi"] as const).map((l) => <button key={l} type="button" role="menuitem" onClick={() => void rewrite(`translate:${l}`)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-muted"><Languages className="size-3.5" /> To {l}</button>)}
+                </div>
+              )}
+            </div>
+            <span className="flex-1 text-xs text-muted-foreground">Signature added on send.</span>
             <button type="button" onClick={() => void send()} disabled={busy || !to.trim()} className="flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Send</button>
           </div>
         </div>
@@ -193,6 +242,10 @@ export function MailApp() {
   const [compose, setCompose] = useState<null | { account?: string; to?: string; subject?: string; text?: string; replyTo?: string }>(null);
   const [settings, setSettings] = useState<Box | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [review, setReview] = useState(0);
+  const [aiOut, setAiOut] = useState<{ id: string; summary?: string; chips?: string[] } | null>(null);
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [tone, setTone] = useState("friendly");
 
   const loadBoxes = useCallback(async () => {
     const d = await fetch("/api/mail/accounts").then((r) => r.json()).catch(() => ({ accounts: [] }));
@@ -211,12 +264,18 @@ export function MailApp() {
     void loadBoxes();
   }, [loadBoxes]);
   useEffect(() => {
+    // Waiting drafts count for the Review badge.
+    fetch("/api/mail/drafts?status=pending").then((r) => r.json()).then((d) => setReview(d.pending ?? 0)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (folder === "REVIEW" || folder === "AGENTS") return;
     const t = setTimeout(() => void loadList(), q ? 300 : 0);
     return () => clearTimeout(t);
   }, [loadList, q]);
 
   async function openMsg(m: Msg) {
     setImages(false);
+    setAiOut(null);
     const d = await fetch(`/api/mail/messages?id=${m.id}`).then((r) => r.json()).catch(() => null);
     if (d?.message) {
       setOpen(d);
@@ -234,7 +293,8 @@ export function MailApp() {
     const d = await r.json().catch(() => ({}));
     setSyncing(false);
     if (!r.ok) { toast.error(d.error || "Could not check mail"); return; }
-    if (d.errors?.length) toast.error(d.errors[0]); else toast.success(d.added ? `${d.added} new` : "Up to date");
+    if (d.errors?.length) toast.error(d.errors[0]); else toast.success([d.added ? `${d.added} new` : "Up to date", d.sent ? `${d.sent} answered by agents` : "", d.drafted ? `${d.drafted} drafts to review` : ""].filter(Boolean).join(" · "));
+    if (d.drafted) setReview((n) => n + d.drafted);
     void loadBoxes();
     void loadList();
   }
@@ -246,6 +306,25 @@ export function MailApp() {
     text: `\n\nOn ${new Date(m.sent_at).toLocaleString()}, ${m.from_name || m.from_addr} wrote:\n${(m.body_text ?? "").split("\n").slice(0, 40).map((l) => `> ${l}`).join("\n")}`,
     replyTo: m.id,
   });
+
+  async function summarize(m: Full) {
+    setAiBusy("summary");
+    const d = await ai({ action: "summary", id: m.id });
+    setAiBusy(null);
+    if (d?.text) setAiOut((o) => ({ ...(o?.id === m.id ? o : {}), id: m.id, summary: String(d.text) }));
+  }
+  async function suggest(m: Full) {
+    setAiBusy("chips");
+    const d = await ai({ action: "chips", id: m.id });
+    setAiBusy(null);
+    if (Array.isArray(d?.chips)) setAiOut((o) => ({ ...(o?.id === m.id ? o : {}), id: m.id, chips: d!.chips as string[] }));
+  }
+  async function draft(m: Full, hint?: string) {
+    setAiBusy("draft");
+    const d = await ai({ action: "draft", id: m.id, tone, hint });
+    setAiBusy(null);
+    if (d?.text) { const r = replyFor(m); setCompose({ ...r, text: `${String(d.text)}${r.text}` }); }
+  }
 
   if (missing) return <div className="p-6 text-sm text-muted-foreground">Mail needs migration 111. Run it in Supabase, then refresh.</div>;
   if (boxes === null) return <div className="p-6"><Loader2 className="size-5 animate-spin" /></div>;
@@ -271,7 +350,7 @@ export function MailApp() {
       {/* folders and mailboxes */}
       <aside className="hidden w-60 shrink-0 flex-col gap-1 border-r bg-card/60 p-3 lg:flex">
         <button type="button" onClick={() => setCompose({})} className="mb-3 flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground shadow"><PenLine className="size-4" /> Compose</button>
-        {([["INBOX", "Inbox", Inbox, unread], ["STARRED", "Starred", Star, 0], ["SENT", "Sent", Send, 0]] as const).map(([id, label, Icon, n]) => (
+        {([["INBOX", "Inbox", Inbox, unread], ["STARRED", "Starred", Star, 0], ["SENT", "Sent", Send, 0], ["REVIEW", "Review", ShieldCheck, review], ["AGENTS", "Agents", Bot, 0]] as const).map(([id, label, Icon, n]) => (
           <button key={id} type="button" onClick={() => { setFolder(id); setOpen(null); }} aria-pressed={folder === id}
             className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm ${folder === id ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"}`}>
             <Icon className="size-4" /><span className="flex-1 text-left">{label}</span>{n > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{n}</span>}
@@ -292,6 +371,14 @@ export function MailApp() {
         <button type="button" onClick={() => setConnect(true)} className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted"><Plus className="size-4" /> Connect mailbox</button>
       </aside>
 
+      {(folder === "REVIEW" || folder === "AGENTS") ? (
+        <section className="min-w-0 flex-1 overflow-y-auto">
+          <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 lg:hidden">
+            {(["INBOX", "REVIEW", "AGENTS"] as const).map((f) => <button key={f} type="button" onClick={() => setFolder(f)} className={`shrink-0 rounded-full px-3 py-1 text-xs ${folder === f ? "bg-foreground text-background" : "bg-muted"}`}>{f === "INBOX" ? "Inbox" : f === "REVIEW" ? `Review${review ? ` ${review}` : ""}` : "Agents"}</button>)}
+          </div>
+          {folder === "REVIEW" ? <ReviewView onCount={setReview} /> : <AgentsView boxes={boxes} />}
+        </section>
+      ) : (<>
       {/* list */}
       <section className={`flex w-full flex-col border-r md:w-[380px] md:shrink-0 ${cur ? "hidden md:flex" : "flex"}`}>
         <div className="flex items-center gap-2 border-b p-3">
@@ -303,8 +390,8 @@ export function MailApp() {
           <button type="button" aria-label="Check for new mail" onClick={() => void sync()} disabled={syncing} className="rounded-xl border p-2 hover:bg-muted"><RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} /></button>
           <button type="button" aria-label="Compose" onClick={() => setCompose({})} className="rounded-xl bg-primary p-2 text-primary-foreground lg:hidden"><PenLine className="size-4" /></button>
         </div>
-        <div className="flex gap-1 border-b px-3 py-2 lg:hidden">
-          {(["INBOX", "STARRED", "SENT"] as const).map((f) => <button key={f} type="button" onClick={() => setFolder(f)} className={`rounded-full px-3 py-1 text-xs ${folder === f ? "bg-foreground text-background" : "bg-muted"}`}>{f === "INBOX" ? "Inbox" : f === "SENT" ? "Sent" : "Starred"}</button>)}
+        <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 lg:hidden">
+          {(["INBOX", "STARRED", "SENT", "REVIEW", "AGENTS"] as const).map((f) => <button key={f} type="button" onClick={() => { setFolder(f); setOpen(null); }} className={`shrink-0 rounded-full px-3 py-1 text-xs ${folder === f ? "bg-foreground text-background" : "bg-muted"}`}>{f === "INBOX" ? "Inbox" : f === "SENT" ? "Sent" : f === "STARRED" ? "Starred" : f === "REVIEW" ? `Review${review ? ` ${review}` : ""}` : "Agents"}</button>)}
           <button type="button" onClick={() => setConnect(true)} className="ml-auto rounded-full bg-muted px-3 py-1 text-xs">+ Mailbox</button>
         </div>
         <ul className="flex-1 overflow-y-auto">
@@ -319,7 +406,12 @@ export function MailApp() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${m.seen ? "" : "font-semibold"}`}>{who}</span><span className="shrink-0 text-[11px] text-muted-foreground">{when(m.sent_at)}</span></div>
                     <p className={`truncate text-sm ${m.seen ? "text-muted-foreground" : "font-medium"}`}>{m.subject || "(no subject)"}</p>
-                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">{m.attachments?.length > 0 && <Paperclip className="size-3 shrink-0" />}{m.snippet}</p>
+                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      {m.ai_priority === "high" && <span className="size-1.5 shrink-0 rounded-full bg-red-500" title="High priority" />}
+                      {m.ai_category && m.ai_category !== "other" && <span className={`shrink-0 rounded-full px-1.5 py-px text-[10px] capitalize ${CAT_STYLE[m.ai_category] ?? ""}`}>{m.ai_category}</span>}
+                      {m.attachments?.length > 0 && <Paperclip className="size-3 shrink-0" />}
+                      <span className="truncate">{m.ai_summary ? <><Sparkles className="mr-0.5 inline size-3 text-primary" />{m.ai_summary}</> : m.snippet}</span>
+                    </p>
                   </div>
                   <button type="button" aria-label={m.starred ? "Unstar" : "Star"} onClick={(e) => { e.stopPropagation(); void star(m); }} className={`self-start ${m.starred ? "text-amber-500" : "text-muted-foreground opacity-0 group-hover:opacity-100"}`}><Star className={`size-4 ${m.starred ? "fill-current" : ""}`} /></button>
                 </div>
@@ -346,6 +438,26 @@ export function MailApp() {
                     <span className="font-medium">{t.direction === "out" ? "You" : t.from_name || t.from_addr}</span><span className="min-w-0 flex-1 truncate text-muted-foreground">{t.snippet}</span><span className="text-muted-foreground">{when(t.sent_at)}</span>
                   </button>
                 ))}
+              </div>
+            )}
+            {cur.direction === "in" && (
+              <div className="mb-3 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[0.06] via-card to-fuchsia-500/[0.05] p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex items-center gap-1.5 px-1 text-xs font-semibold text-primary"><Sparkles className="size-3.5" /> AI</span>
+                  <button type="button" onClick={() => void summarize(cur)} disabled={!!aiBusy} className="flex h-8 items-center gap-1.5 rounded-xl bg-card px-3 text-xs shadow-sm hover:bg-muted">{aiBusy === "summary" && <Loader2 className="size-3 animate-spin" />}Summarize</button>
+                  <button type="button" onClick={() => void suggest(cur)} disabled={!!aiBusy} className="flex h-8 items-center gap-1.5 rounded-xl bg-card px-3 text-xs shadow-sm hover:bg-muted">{aiBusy === "chips" && <Loader2 className="size-3 animate-spin" />}Quick replies</button>
+                  <span className="flex items-center overflow-hidden rounded-xl bg-card shadow-sm">
+                    <button type="button" onClick={() => void draft(cur)} disabled={!!aiBusy} className="flex h-8 items-center gap-1.5 bg-primary px-3 text-xs font-semibold text-primary-foreground">{aiBusy === "draft" ? <Loader2 className="size-3 animate-spin" /> : <Wand2 className="size-3" />}Draft reply</button>
+                    <select aria-label="Tone" value={tone} onChange={(e) => setTone(e.target.value)} className="h-8 bg-transparent px-2 text-xs outline-none">{["friendly", "formal", "short", "warm", "sales"].map((t) => <option key={t} value={t}>{t[0].toUpperCase() + t.slice(1)}</option>)}</select>
+                  </span>
+                  {cur.ai_category && <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] capitalize ${CAT_STYLE[cur.ai_category] ?? ""}`}>{cur.ai_category}{cur.ai_priority === "high" ? " · high priority" : ""}</span>}
+                </div>
+                {(aiOut?.id === cur.id && aiOut.summary) ? <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-card p-3 text-sm leading-relaxed">{aiOut.summary}</p> : cur.ai_summary ? <p className="mt-2 px-1 text-sm text-muted-foreground">{cur.ai_summary}</p> : null}
+                {aiOut?.id === cur.id && aiOut.chips && aiOut.chips.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {aiOut.chips.map((c, i) => <button key={i} type="button" onClick={() => void draft(cur, c)} className="max-w-full rounded-2xl border bg-card px-3 py-2 text-left text-xs hover:border-primary hover:bg-primary/5">{c}</button>)}
+                  </div>
+                )}
               </div>
             )}
             <div className="rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
@@ -377,6 +489,7 @@ export function MailApp() {
           </div>
         )}
       </section>
+      </>)}
 
       {connect && <Connect onClose={() => setConnect(false)} onDone={() => { setConnect(false); void loadBoxes(); void loadList(); }} />}
       {compose && <Compose boxes={boxes} start={compose} onClose={() => setCompose(null)} onSent={() => { setCompose(null); if (folder === "SENT") void loadList(); }} />}

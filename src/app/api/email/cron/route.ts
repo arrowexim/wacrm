@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { runCampaignBatch } from '@/lib/email/campaigns'
 import { MAIL_ACCOUNT_COLS, syncMailAccount, type MailAccountRow } from '@/lib/mail/sync'
+import { runMailAgents } from '@/lib/mail/agent'
 
 export const runtime = 'nodejs'
 export const maxDuration = 240
@@ -37,6 +38,12 @@ export async function GET(request: Request) {
       if (left < 15_000) break
       const r = await syncMailAccount(db, row, Math.min(left - 10_000, 40_000))
       mail[row.address] = r.error ?? r.added
+      // Then let the mailbox's agent work the new mail.
+      const more = 225_000 - (Date.now() - started)
+      if (more > 40_000) {
+        const a = await runMailAgents(db, row, Math.min(more - 10_000, 90_000)).catch((e) => ({ error: String(e).slice(0, 120) }))
+        mail[`${row.address} agent`] = JSON.stringify(a)
+      }
     }
   }
   return NextResponse.json({ campaigns: results, mail })

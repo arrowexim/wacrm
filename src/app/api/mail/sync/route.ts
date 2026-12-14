@@ -4,6 +4,7 @@ import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit'
 import { MAIL_ACCOUNT_COLS, syncMailAccount, type MailAccountRow } from '@/lib/mail/sync'
+import { runMailAgents } from '@/lib/mail/agent'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
     const { data } = await q
     const started = Date.now()
     let added = 0
+    let drafted = 0
+    let sent = 0
     const errors: string[] = []
     for (const row of (data ?? []) as MailAccountRow[]) {
       const left = 90_000 - (Date.now() - started)
@@ -27,8 +30,13 @@ export async function POST(request: Request) {
       const r = await syncMailAccount(db, row, left - 5_000)
       added += r.added
       if (r.error) errors.push(`${row.address}: ${r.error}`)
+      const more = 90_000 - (Date.now() - started)
+      if (more > 30_000) {
+        const a = await runMailAgents(db, row, more - 8_000).catch(() => null)
+        if (a) { drafted += a.drafted; sent += a.sent; if (a.error) errors.push(`Agent: ${a.error}`) }
+      }
     }
-    return NextResponse.json({ added, errors })
+    return NextResponse.json({ added, errors, drafted, sent })
   } catch (err) {
     return toErrorResponse(err)
   }
