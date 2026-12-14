@@ -146,8 +146,22 @@ describe('theme presets', () => {
       expect(html.length, t).toBeGreaterThan(1000)
     }
     const spark = renderToStaticMarkup(<Storefront data={data(defaultDoc({ theme: 'spark' }))} template="home" base="/c/tok" />)
-    expect(spark).toContain('The one you will keep coming back to')
+    expect(spark).toContain('The pillow you will never want to leave')
     expect(spark).toContain('Swiss Lace Closure 4x4')
+  })
+})
+
+describe('premium footer', () => {
+  it('shows newsletter, brand, payments and back to top; Simple keeps the old look', () => {
+    const doc = defaultDoc({ title: 'Ember Roasters', theme: 'ember' })
+    const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    expect(html).toContain('Get first pour')
+    expect(html).toContain('PayPal')
+    expect(html).toContain('Back to top')
+    expect(html).toMatch(/© \d{4} Ember Roasters/)
+    doc.footer[0].settings.style = 'Simple'
+    const simple = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+    expect(simple).not.toContain('Back to top')
   })
 })
 

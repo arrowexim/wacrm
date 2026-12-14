@@ -12,14 +12,14 @@ describe('demo photos', () => {
     expect(photos).toEqual(['https://x/a.jpg', 'https://x/q.jpg'])
   })
   it('fills only empty photo spots and leaves the input alone', () => {
-    const doc = defaultDoc({ theme: 'velocity' })
+    const doc = defaultDoc({ theme: 'velocity', demo: false })
     const before = JSON.stringify(doc)
     const out = fillDemoImages(doc, ['https://x/1.jpg', 'https://x/2.jpg'])
     expect(JSON.stringify(doc)).toBe(before)
     const slides = out.templates.home[0].blocks
     expect(slides.every((b) => String(b.settings.image).startsWith('https://x/'))).toBe(true)
     expect(fillDemoImages(doc, [])).toBe(doc)
-    const banner = defaultDoc({ theme: 'spark' })
+    const banner = defaultDoc({ theme: 'spark', demo: false })
     banner.templates.home[0].settings.image = 'https://mine/hero.jpg'
     expect(fillDemoImages(banner, ['https://x/1.jpg']).templates.home[0].settings.image).toBe('https://mine/hero.jpg')
   })
@@ -27,7 +27,7 @@ describe('demo photos', () => {
 
 describe('live theme photos first', () => {
   it('puts the live banner photo before gallery and product photos', () => {
-    const live = defaultDoc({ theme: 'lustre' })
+    const live = defaultDoc({ theme: 'lustre', demo: false })
     live.templates.home[0].settings.image = 'https://x/models.jpg'
     const photos = storePhotos({ doc: live, gallery: [{ key: 'g', image: 'https://x/g.jpg', caption: '', url: '' }], priceRows: [], products: [] })
     expect(photos[0]).toBe('https://x/models.jpg')

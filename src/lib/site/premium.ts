@@ -4,7 +4,11 @@
 // Everything here is sample content the owner replaces: demo prices are
 // labelled as sample prices and there are no reviews or claims.
 
-export const PREMIUM_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
+import { MORE_COPY, MORE_DEMO, MORE_IDS } from './premium-more'
+
+const NEW_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
+/** Every theme is premium: new ones first, then the original nine. */
+export const PREMIUM_IDS = [...NEW_IDS, ...MORE_IDS] as const
 export type PremiumId = (typeof PREMIUM_IDS)[number]
 
 const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
@@ -27,7 +31,7 @@ export interface PremiumDemo {
   products: DemoProduct[]
 }
 
-export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = {
+const NEW_DEMO: Record<(typeof NEW_IDS)[number], PremiumDemo> = {
   hearth: {
     brand: 'Hearth & Co.',
     products: [
@@ -128,7 +132,7 @@ export interface PremiumCopy {
   posts: { title: string; excerpt: string; body: string }[]
 }
 
-export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = {
+const NEW_COPY: Record<(typeof NEW_IDS)[number], PremiumCopy> = {
   hearth: {
     announce: ['Free delivery on orders over $150', 'New ceramics just landed'],
     slides: [
@@ -310,3 +314,6 @@ export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = {
     ],
   },
 }
+
+export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = { ...NEW_DEMO, ...MORE_DEMO }
+export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = { ...NEW_COPY, ...MORE_COPY }

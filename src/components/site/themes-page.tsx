@@ -9,9 +9,8 @@ import { ChevronDown, Eye, Loader2, MoreHorizontal, Upload } from "lucide-react"
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { THEME_INFO, THEMES, type ThemeId } from "@/lib/site/config";
-import { isPremium, PREMIUM_DEMO, PREMIUM_IDS } from "@/lib/site/premium";
+import { PREMIUM_DEMO, PREMIUM_IDS } from "@/lib/site/premium";
 
-const FREE = THEMES.filter((t) => !isPremium(t));
 import { SCHEMES } from "@/lib/site/doc";
 
 interface Summary {
@@ -283,33 +282,6 @@ export function ThemesPage() {
         </ul>
       </section>
 
-      {/* starting points */}
-      <section aria-label="Free themes" className="flex flex-col gap-3">
-        <h2 className="m-0 text-base font-semibold">Free themes <span className="text-sm font-normal text-[#616161]">({FREE.length})</span></h2>
-        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3">
-          {FREE.map((t) => (
-            <li key={t} className="flex flex-col overflow-hidden rounded-2xl border border-[#e3e3e3] bg-white text-[#1a1a1a]">
-              <div className="p-3"><Thumb colors={SCHEMES[t].map((x) => x[0])} big /></div>
-              <div className="flex flex-1 flex-col gap-1 px-3 pb-3">
-                <span className="font-semibold">{THEME_INFO[t].name}</span>
-                <span className="text-xs text-[#616161]">{THEME_INFO[t].industry} · {THEME_INFO[t].description}</span>
-                {THEME_INFO[t].features && (
-                  <ul className="m-0 mt-1 flex flex-wrap gap-1 p-0">
-                    {THEME_INFO[t].features!.map((f) => <li key={f} className="list-none rounded-full bg-[#f1f1f1] px-2 py-0.5 text-[11px] text-[#616161]">{f}</li>)}
-                  </ul>
-                )}
-                <span className="text-[11px] text-[#616161]">Comes with demo text, layout and your own photos to edit.</span>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <a href={`/theme-demo?t=${t}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#d4d4d4] bg-white text-sm font-medium"><Eye className="size-4" /> Preview demo</a>
-                  <button type="button" disabled={full || busy === `create-${t}`} onClick={() => void act(`create-${t}`, { action: "create", preset: t }, `${THEME_INFO[t].name} added to your library`)} className="inline-flex h-10 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                    Add to library
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

@@ -512,8 +512,18 @@ export const SECTIONS: Record<string, SectionDef> = {
     single: true,
     required: true,
     description: 'Links, contact details and copyright',
-    fields: [{ type: 'text', id: 'copyright', label: 'Copyright line', default: '', max: 120 }, scheme(3)],
+    fields: [
+      { type: 'select', id: 'style', label: 'Footer style', options: ['Premium', 'Simple'], default: 'Premium' },
+      { type: 'toggle', id: 'newsletter', label: 'Show newsletter sign-up', default: true },
+      { type: 'text', id: 'newsletter_heading', label: 'Newsletter heading', default: 'Join our newsletter', max: 120 },
+      { type: 'text', id: 'newsletter_text', label: 'Newsletter text', default: 'New arrivals, offers and stories. No spam, unsubscribe any time.', max: 200 },
+      { type: 'text', id: 'payments', label: 'Payment methods (comma separated)', default: 'Visa, Mastercard, PayPal, Apple Pay', max: 200 },
+      { type: 'toggle', id: 'back_to_top', label: 'Show "Back to top"', default: true },
+      { type: 'text', id: 'copyright', label: 'Copyright line', default: '', max: 120 },
+      scheme(3),
+    ],
     blocks: {
+      brand: { name: 'Brand & tagline', fields: [{ type: 'richtext', id: 'text', label: 'Tagline', default: '' }], limit: 1 },
       text: { name: 'Text', fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'About', max: 60 }, { type: 'richtext', id: 'text', label: 'Text', default: '' }], limit: 3 },
       links: {
         name: 'Links',
@@ -526,7 +536,7 @@ export const SECTIONS: Record<string, SectionDef> = {
       },
       contact: { name: 'Contact details', fields: [{ type: 'text', id: 'heading', label: 'Heading', default: 'Contact', max: 60 }], limit: 1 },
     },
-    defaultBlocks: [{ type: 'links' }, { type: 'contact' }],
+    defaultBlocks: [{ type: 'brand' }, { type: 'links' }, { type: 'contact' }],
   },
 }
 

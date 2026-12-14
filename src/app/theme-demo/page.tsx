@@ -40,7 +40,14 @@ function Demo() {
   // Premium themes show their own demo brand, products and photos.
   const base = useMemo(() => (store && isPremium(preset) ? premiumDemoStore(preset, store) : store), [store, preset]);
   const doc = useMemo(
-    () => (base ? (premium ? defaultDoc({ title: base.title, theme: preset }) : fillDemoImages(defaultDoc({ title: base.title, theme: preset }), storePhotos(base))) : null),
+    () => {
+      if (!base) return null;
+      if (!premium) return fillDemoImages(defaultDoc({ title: base.title, theme: preset }), storePhotos(base));
+      const d = defaultDoc({ title: base.title, theme: preset });
+      // Sample contact details so the footer shows filled in.
+      d.store = { ...d.store, address: "12 Sample Street, Your City", hours: "Mon–Sat, 10am–6pm", email: "hello@example.com" };
+      return d;
+    },
     [base, preset, premium],
   );
   // Shown as buyers see it (no editor hints), with tracking off.

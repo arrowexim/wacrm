@@ -562,7 +562,138 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         </Wrap>
       );
     }
-    case "footer": {
+    case "footer":
+      return st.style === "Simple" ? <SimpleFooter sec={sec} ctx={ctx} /> : <PremiumFooter sec={sec} ctx={ctx} />;
+    default:
+      return null;
+  }
+}
+
+
+function FooterBlocks({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const store = ctx.doc.store;
+  const wa = waLink(ctx, "Hi!");
+  return (
+    <>
+      {sec.blocks.filter((b) => b.on && b.type !== "brand").map((b) => (
+        <div key={b.id} className="flex flex-col gap-3">
+          {s(b.settings.heading) && <h2 className="m-0 text-[13px] font-semibold uppercase tracking-[0.12em]">{s(b.settings.heading)}</h2>}
+          {b.type === "text" && <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-75" />}
+          {b.type === "links" && b.settings.source !== "Lines below" && (
+            <MenuList items={b.settings.source === "Main menu" ? ctx.data.content.menus.main : ctx.data.content.menus.footer} ctx={ctx} />
+          )}
+          {b.type === "links" && b.settings.source === "Lines below" && (
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm">
+              {s(b.settings.items).split("\n").map((line, i) => {
+                const [label, link = ""] = line.split("|").map((x) => x.trim());
+                const safe = /^(\/[A-Za-z0-9\-_/]*|#[A-Za-z0-9\-_]+|https:\/\/[^\s"'<>]+|mailto:[^\s"'<>]+)$/.test(link) ? link : "#";
+                return label ? <li key={i}><a href={href(ctx, safe)} className="no-underline opacity-75 transition-opacity hover:opacity-100" style={{ color: "inherit" }}>{label}</a></li> : null;
+              })}
+            </ul>
+          )}
+          {b.type === "contact" && (
+            <div className="flex flex-col gap-2 text-sm opacity-75">
+              {store.address && <span>{store.address}</span>}
+              {store.hours && <span>{store.hours}</span>}
+              {store.email && <a href={`mailto:${store.email}`} className="no-underline hover:underline" style={{ color: "inherit" }}>{store.email}</a>}
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline" style={{ color: "inherit" }}>WhatsApp +{ctx.data.whatsapp}</a>}
+              {store.instagram && <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline" style={{ color: "inherit" }}>@{store.instagram}</a>}
+            </div>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+const SOCIAL_SHORT: Record<string, string> = { instagram: "IG", facebook: "f", youtube: "▶", tiktok: "TT", pinterest: "P", x: "X", linkedin: "in" };
+
+function FooterNewsletter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "done">("idle");
+  const [err, setErr] = useState("");
+  const token = ctx.base.startsWith("/c/") ? ctx.base.slice(3) : (ctx.data.token ?? "");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (ctx.editor) return setErr("Forms send on your live store, not in the editor.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setErr(ctx.t("Please enter a valid email."));
+    setState("sending");
+    setErr("");
+    try {
+      const res = await fetch(`/api/public/store/${token}/form`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, kind: "newsletter", page: typeof window !== "undefined" ? window.location.pathname : "" }) });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b?.error ?? ctx.t("Something went wrong. Please try again."));
+      setState("done");
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x));
+      setState("idle");
+    }
+  };
+  const st = sec.settings;
+  return (
+    <div className="grid grid-cols-1 items-end gap-6 border-b py-10 @3xl:grid-cols-2 @3xl:py-14" style={{ borderColor: "color-mix(in srgb, currentColor 15%, transparent)" }}>
+      <div className="flex flex-col gap-2">
+        <p className="m-0 text-2xl font-semibold leading-tight @3xl:text-3xl" style={{ fontFamily: "var(--heading-font)" }}>{s(st.newsletter_heading)}</p>
+        {s(st.newsletter_text) && <p className="m-0 text-sm opacity-70">{s(st.newsletter_text)}</p>}
+      </div>
+      {state === "done" ? (
+        <p role="status" className="m-0 text-sm font-semibold">{ctx.t("Thank you!")}</p>
+      ) : (
+        <form onSubmit={submit} noValidate className="flex w-full flex-col gap-2">
+          <div className="flex w-full items-stretch overflow-hidden border" style={{ borderColor: "color-mix(in srgb, currentColor 35%, transparent)", borderRadius: "var(--btn-radius)" }}>
+            <label className="sr-only" htmlFor={`fn-${sec.id}`}>{ctx.t("Email")}</label>
+            <input id={`fn-${sec.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder={ctx.t("Email")} className="min-h-12 min-w-0 flex-1 bg-transparent px-4 text-base outline-none placeholder:opacity-60" style={{ color: "inherit" }} />
+            <button type="submit" disabled={state === "sending"} className="min-h-12 shrink-0 px-5 text-sm font-semibold disabled:opacity-60" style={{ background: "var(--btn)", color: "var(--btn-text)" }}>{ctx.t("Subscribe")}</button>
+          </div>
+          {err && <p role="alert" className="m-0 text-xs">{err}</p>}
+        </form>
+      )}
+    </div>
+  );
+}
+
+function PremiumFooter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const brand = sec.blocks.find((b) => b.on && b.type === "brand");
+  const logo = s(ctx.doc.header.find((h) => h.type === "header")?.settings.logo_text) || ctx.data.content.prefs.title || ctx.data.title;
+  const socials = SOCIALS.filter((k) => ctx.doc.theme.social[k]);
+  const pays = s(st.payments).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const year = new Date().getFullYear();
+  const cols = sec.blocks.filter((b) => b.on && b.type !== "brand").length;
+  return (
+    <Wrap>
+      {st.newsletter !== false && <FooterNewsletter sec={sec} ctx={ctx} />}
+      <div className="grid grid-cols-1 gap-10 py-12 @2xl:grid-cols-2 @4xl:[grid-template-columns:1.6fr_repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": Math.max(1, cols) } as CSSProperties}>
+        <div className="flex max-w-sm flex-col gap-4">
+          <a href={href(ctx, "/")} className="text-2xl font-semibold tracking-tight no-underline" style={{ color: "inherit", fontFamily: "var(--heading-font)" }}>{logo}</a>
+          {brand && s(brand.settings.text) && <Rich text={s(brand.settings.text)} ctx={ctx} className="text-sm leading-relaxed opacity-75" />}
+          {socials.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {socials.map((k) => (
+                <a key={k} href={ctx.doc.theme.social[k]} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABELS[k]} className="inline-flex size-10 items-center justify-center rounded-full border text-[12px] font-semibold no-underline transition-colors hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]" style={{ color: "inherit", borderColor: "color-mix(in srgb, currentColor 30%, transparent)" }}>{SOCIAL_SHORT[k]}</a>
+              ))}
+            </div>
+          )}
+        </div>
+        <FooterBlocks sec={sec} ctx={ctx} />
+      </div>
+      <div className="flex flex-col gap-4 border-t py-6 text-xs @3xl:flex-row @3xl:items-center @3xl:justify-between" style={{ borderColor: "color-mix(in srgb, currentColor 15%, transparent)" }}>
+        <p className="m-0 opacity-70">{s(st.copyright) || `© ${year} ${logo}`}</p>
+        {pays.length > 0 && (
+          <ul aria-label={ctx.t("Payment methods")} className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            {pays.map((x) => <li key={x} className="rounded-md border px-2 py-1 text-[11px] font-semibold opacity-80" style={{ borderColor: "color-mix(in srgb, currentColor 25%, transparent)" }}>{x}</li>)}
+          </ul>
+        )}
+        {st.back_to_top !== false && (
+          <a href="#top" onClick={(e) => { e.preventDefault(); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }); }} className="no-underline opacity-70 hover:opacity-100" style={{ color: "inherit" }}>↑ {ctx.t("Back to top")}</a>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
+function SimpleFooter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
       const store = ctx.doc.store;
       const wa = waLink(ctx, "Hi!");
       return (
@@ -606,10 +737,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
           {s(st.copyright) && <p className="m-0 border-t py-4 text-xs opacity-70" style={{ borderColor: "var(--border)" }}>{s(st.copyright)}</p>}
         </Wrap>
       );
-    }
-    default:
-      return null;
-  }
+    
 }
 
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {

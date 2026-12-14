@@ -78,23 +78,23 @@ export const MAX_BLOCKS = 50
 export type Scheme = [string, string, string, string, string]
 export const SCHEMES: Record<ThemeId, Scheme[]> = {
   lustre: [
-    ['#120c20', '#f4efff', '#ffffff', '#120c20', '#1c1430'],
-    ['#faf8f4', '#1b1722', '#1b1722', '#ffffff', '#ffffff'],
-    ['#5b3df0', '#ffffff', '#ffffff', '#3b2a9c', '#6e55f2'],
-    ['#0b0b0b', '#ffffff', '#ffffff', '#0b0b0b', '#1a1a1a'],
-    ['#fde9ef', '#2a1720', '#be185d', '#ffffff', '#ffffff'],
+    ['#0b0a08', '#f3ead8', '#c9a45c', '#0b0a08', '#16130f'],
+    ['#000000', '#f3ead8', '#c9a45c', '#000000', '#121010'],
+    ['#c9a45c', '#0b0a08', '#0b0a08', '#f3ead8', '#d4b372'],
+    ['#000000', '#d8cdb6', '#c9a45c', '#000000', '#121010'],
+    ['#16130f', '#f3ead8', '#c9a45c', '#0b0a08', '#1f1b16'],
   ],
   maison: [
     ['#faf8f4', '#1b1722', '#1b1722', '#ffffff', '#ffffff'],
-    ['#ffffff', '#1b1722', '#5b3df0', '#ffffff', '#faf8f4'],
     ['#1b1722', '#faf8f4', '#faf8f4', '#1b1722', '#2b2633'],
+    ['#ffffff', '#1b1722', '#5b3df0', '#ffffff', '#faf8f4'],
     ['#f2ece2', '#2b2118', '#2b2118', '#ffffff', '#ffffff'],
-    ['#efe7f7', '#2a1d44', '#2a1d44', '#ffffff', '#ffffff'],
+    ['#f7e9e7', '#2b1d1d', '#8a3b4a', '#ffffff', '#ffffff'],
   ],
   wholesale: [
     ['#ffffff', '#0f172a', '#0f766e', '#ffffff', '#f8fafc'],
-    ['#f8fafc', '#0f172a', '#0f172a', '#ffffff', '#ffffff'],
     ['#0f172a', '#f8fafc', '#14b8a6', '#0f172a', '#1e293b'],
+    ['#f8fafc', '#0f172a', '#0f172a', '#ffffff', '#ffffff'],
     ['#0f766e', '#ffffff', '#ffffff', '#0f766e', '#14857c'],
     ['#f1f5f9', '#0f172a', '#0f766e', '#ffffff', '#ffffff'],
   ],
@@ -186,7 +186,7 @@ export const SCHEMES: Record<ThemeId, Scheme[]> = {
 export const SERIF_STACK = 'var(--font-site-serif), Georgia, serif'
 export const SANS_STACK = 'var(--font-site-sans), Inter, system-ui, sans-serif'
 export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> = {
-  lustre: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
+  lustre: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   maison: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   wholesale: { heading: 'Inter, system-ui, sans-serif', serif: false },
   velocity: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
@@ -448,7 +448,6 @@ function premiumPages(id: PremiumId): Partial<Record<TemplateId, Section[]>> {
 }
 
 function presetHome(preset: ThemeId): Section[] | null {
-  if (isPremium(preset)) return premiumHome(preset)
   switch (preset) {
     case 'velocity':
       return [
@@ -574,16 +573,31 @@ function presetHome(preset: ThemeId): Section[] | null {
   }
 }
 
-export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): SiteDoc {
+/**
+ * A new document. With a theme, it carries that theme's full demo store
+ * (sections, words and photos); pass demo: false for the bare layout
+ * (used when converting an old site, which keeps its own content).
+ */
+export function defaultDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean } = {}): SiteDoc {
   const title = opts.title ?? ''
+  const demo = opts.demo !== false && !!opts.theme && isPremium(opts.theme) ? (opts.theme as PremiumId) : null
   return {
     v: 2,
     theme: defaultTheme(opts.theme ?? 'lustre'),
     store: { email: '', address: '', hours: '', instagram: '' },
-    header: [makeSection('announcement_bar', {}, PRESET_ANNOUNCEMENT[opts.theme ?? 'lustre']), makeSection('header', { logo_text: title, ...(opts.theme === 'atelier' || opts.theme === 'prism' || opts.theme === 'aurum' || opts.theme === 'hearth' ? { logo_position: 'Center' } : {}) })],
-    footer: [makeSection('footer', { copyright: title ? `© ${title}` : '' })],
+    header: [makeSection('announcement_bar', {}, demo ? PREMIUM_COPY[demo].announce.map((t) => ann(t)) : PRESET_ANNOUNCEMENT[opts.theme ?? 'lustre']), makeSection('header', { logo_text: title, ...(opts.theme === 'atelier' || opts.theme === 'prism' || opts.theme === 'aurum' || opts.theme === 'hearth' ? { logo_position: 'Center' } : {}) })],
+    footer: [
+      demo
+        ? makeSection('footer', { copyright: '', newsletter_heading: PREMIUM_COPY[demo].newsletter.heading, newsletter_text: PREMIUM_COPY[demo].newsletter.text }, [
+            { type: 'brand', settings: { text: PREMIUM_COPY[demo].slides[0].text } },
+            { type: 'links', settings: { heading: 'Shop', source: 'Main menu' } },
+            { type: 'links', settings: { heading: 'Help', source: 'Lines below', items: 'About us | /pages/about\nContact | /pages/contact\nJournal | /blogs/news\nSearch | /search' } },
+            { type: 'contact', settings: { heading: 'Get in touch' } },
+          ])
+        : makeSection('footer', { copyright: title ? `© ${title}` : '' }),
+    ],
     templates: {
-      home: presetHome(opts.theme ?? 'lustre') ?? [
+      home: (demo ? premiumHome(demo) : presetHome(opts.theme ?? 'lustre')) ?? [
         makeSection('image_banner'),
         makeSection('trust_badges'),
         makeSection('price_list'),
@@ -602,7 +616,7 @@ export function defaultDoc(opts: { title?: string; theme?: ThemeId } = {}): Site
       page: [makeSection('main_page')],
       blog: [makeSection('main_blog')],
       article: [makeSection('main_article'), makeSection('blog_posts', { heading: 'More from the blog' })],
-      ...(opts.theme && isPremium(opts.theme) ? premiumPages(opts.theme) : {}),
+      ...(demo ? premiumPages(demo) : {}),
     },
   }
 }
@@ -727,7 +741,7 @@ export function cleanTheme(raw: unknown): ThemeSettings {
 /** A v1 settings object (theme, headline, sections …) becomes a v2 document. */
 export function migrateV1(input: unknown, title?: string): SiteDoc {
   const old = cleanSite(input)
-  const doc = defaultDoc({ title, theme: old.theme })
+  const doc = defaultDoc({ title, theme: old.theme, demo: false })
   doc.store = { email: old.email, address: old.address, hours: old.hours, instagram: old.instagram }
   const banner = makeSection('image_banner', { image: old.heroImage }, [
     { type: 'heading', settings: { text: old.headline || title || 'Your store', size: 'Large' } },
