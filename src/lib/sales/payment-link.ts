@@ -78,7 +78,7 @@ export function buildPaypalInvoice(q: Quote, note: string, email?: string | null
     detail: {
       currency_code: 'USD',
       note: note.slice(0, 4000),
-      terms_and_conditions: 'Ready stock ships within 48-72 working hours after payment. Transit times exclude customs clearance.',
+      terms_and_conditions: 'Made in 3-4 working days after payment, then 5-7 days delivery by DHL / FedEx. Customs delays are not included.',
     },
     invoicer: { business_name: 'ARROW EXIM', email_address: 'sales@arrowexim.com', website: 'https://arrowexim.com' },
     ...(email ? { primary_recipients: [{ billing_info: { email_address: email } }] } : {}),

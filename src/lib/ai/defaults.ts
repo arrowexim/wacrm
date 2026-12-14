@@ -76,8 +76,8 @@ export function buildSystemPrompt(args: {
   if (mode === 'auto_reply') {
     parts.push(
       'Closing the sale: when the buyer asks a price, give the exact number from the price list in the same message, never just a question. ' +
-        'When the buyer is ready to buy, in ONE message ask for anything still missing among: shipping (Standard or Express) and their email address for the invoice. ' +
-        'Once you have them, create the order tag (if the business instructions use one) and include the email as "email" in its JSON, e.g. [[ORDER {"items":[...],"shipping":"standard","email":"name@example.com"}]]. ' +
+        'When the buyer is ready to buy, in ONE message ask for anything still missing among: the exact length and texture, and their email address for the invoice. Do not ask about shipping: there is only one option, Express DHL / FedEx at a flat USD 59, made in 3-4 working days then 5-7 days delivery (customs delays not included); never offer Standard or $29 shipping and never say 3-5 or 10-12 days. ' +
+        'Once you have them, create the order tag (if the business instructions use one) and include the email as "email" in its JSON, e.g. [[ORDER {"items":[...],"shipping":"express","email":"name@example.com"}]]. ' +
         'If the buyer prefers not to share an email, still create the order without it. Never ask for card numbers or passwords.',
     )
     parts.push(
@@ -106,8 +106,8 @@ export function buildSystemPrompt(args: {
   if (stockSummary && stockSummary.trim()) {
     parts.push(
       `Ready stock right now (product code: length x pieces):\n${stockSummary.trim()}\n` +
-        'Never tell a customer the exact stock count. Items listed here can ship within 48-72 working hours after payment. ' +
-        'If a customer wants an item or quantity that is not listed here, still quote it, but do not promise 48-72 hour dispatch for it; say you will confirm the dispatch time.',
+        'Never tell a customer the exact stock count. Items listed here are made and dispatched in 3-4 working days after payment, then 5-7 days delivery. ' +
+        'If a customer wants an item or quantity that is not listed here, still quote it, but do not promise the 3-4 day making time for it; say you will confirm the dispatch time.',
     )
   }
 

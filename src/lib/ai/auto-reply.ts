@@ -603,7 +603,7 @@ async function handleOrder(args: {
 
   const emailed = result.provider === 'paypal' && order?.email ? `\nThe invoice is also in your email (${order.email}).` : ''
   await send(
-    `Here's your secure payment link (${result.provider === 'paypal' ? 'PayPal - card or PayPal' : 'card'}):\n${result.url}\n\n${breakdown}${emailed}\n\nWe ship within 48-72 working hours after payment.`,
+    `Here's your secure payment link (${result.provider === 'paypal' ? 'PayPal - card or PayPal' : 'card'}):\n${result.url}\n\n${breakdown}${emailed}\n\nMade in 3-4 working days after payment, then 5-7 days delivery by DHL / FedEx (customs delays not included).`,
   )
   await alertOwner({
     accountId,

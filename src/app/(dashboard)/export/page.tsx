@@ -392,8 +392,7 @@ function NewQuote({
             value={shipping}
             onChange={(e) => setShipping(e.target.value as "standard" | "express")}
           >
-            <option value="express">Express DHL/FedEx (3–5 days)</option>
-            <option value="standard">Standard Delhivery (10–12 days)</option>
+            <option value="express">Express DHL / FedEx, flat $59 (5–7 days delivery)</option>
           </select>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} disabled={!contact} />

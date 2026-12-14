@@ -8,11 +8,10 @@ describe('volumeDiscountPct', () => {
 })
 
 describe('shippingCost', () => {
-  it('charges per started kg', () => {
-    expect(shippingCost('standard', 1)).toEqual({ kg: 1, cost: 29 })
-    expect(shippingCost('standard', 20)).toEqual({ kg: 2, cost: 34 })
-    expect(shippingCost('express', 20)).toEqual({ kg: 2, cost: 69 })
-    expect(shippingCost('express', 21)).toEqual({ kg: 3, cost: 79 })
+  it('is a flat $59 express on every order', () => {
+    expect(shippingCost('standard', 1)).toEqual({ kg: 1, cost: 59 })
+    expect(shippingCost('express', 20)).toEqual({ kg: 2, cost: 59 })
+    expect(shippingCost('express', 21)).toEqual({ kg: 3, cost: 59 })
   })
 })
 
@@ -22,17 +21,17 @@ describe('quoteOrder', () => {
     expect(q.subtotal).toBe(1700)
     expect(q.discountPct).toBe(3)
     expect(q.discount).toBe(51)
-    expect(q.shipping).toBe(69)
-    expect(q.fee).toBe(120.26) // 7% of (1649 + 69)
-    expect(q.total).toBe(1838.26)
+    expect(q.shipping).toBe(59)
+    expect(q.fee).toBe(119.56) // 7% of (1649 + 59)
+    expect(q.total).toBe(1827.56)
   })
 
   it('prices a small retail order with no discount', () => {
     const q = quoteOrder({ items: [{ product: 'straight_1b', length: 18, qty: 3 }], shipping: 'standard' })
     expect(q.subtotal).toBe(240)
     expect(q.discount).toBe(0)
-    expect(q.shipping).toBe(29)
-    expect(q.total).toBe(287.83)
+    expect(q.shipping).toBe(59)
+    expect(q.total).toBe(319.93)
   })
 
   it('prices the sample kit without volume discount', () => {
@@ -51,7 +50,7 @@ describe('quoteOrder', () => {
 
   it('formats a readable breakdown', () => {
     const text = formatQuote(quoteOrder({ items: [{ product: 'wavy_1b', length: 18, qty: 20 }], shipping: 'express' }))
-    expect(text).toContain('Total: $1838.26 USD')
+    expect(text).toContain('Total: $1827.56 USD')
     expect(text).toContain('Volume discount 3%')
   })
 })

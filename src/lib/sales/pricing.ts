@@ -107,11 +107,18 @@ export function volumeDiscountPct(pieces: number): number {
   return 0
 }
 
-/** 10 bundles ≈ 1 kg; billed per started kg, minimum 1 kg. */
-export function shippingCost(method: ShippingMethod, pieces: number): { kg: number; cost: number } {
+/** Shipping notice shown to buyers (matches arrowexim.com). */
+export const SHIPPING_TERMS = 'Made in 3-4 working days, then 5-7 days delivery by DHL / FedEx (customs delays not included).'
+
+/**
+ * Flat USD 59 Express (DHL / FedEx) on every order, as on arrowexim.com.
+ * The old $29 Standard option was retired in Dec 2026: "standard" is still
+ * accepted from older order tags but is priced and shipped as Express.
+ * 10 bundles ≈ 1 kg (weight is shown for reference only).
+ */
+export function shippingCost(_method: ShippingMethod, pieces: number): { kg: number; cost: number } {
   const kg = Math.max(1, Math.ceil(pieces / 10))
-  const cost = method === 'express' ? 59 + 10 * (kg - 1) : 29 + 5 * (kg - 1)
-  return { kg, cost }
+  return { kg, cost: 59 }
 }
 
 /** Price an order from the fixed list. Throws QuoteError on anything unknown. */
@@ -166,7 +173,7 @@ export function quoteOrder(order: OrderInput): Quote {
       .reduce((s, l) => s + unitDiscount(l.unitPrice, discountPct) * l.qty, 0),
   )
   const subtotal = round2(discountable + kitTotal)
-  const { kg, cost } = shippingCost(order.shipping, pieces)
+  const { kg, cost } = shippingCost('express', pieces)
   const fee = round2(((subtotal - discount + cost) * PAYMENT_FEE_PCT) / 100)
   const total = round2(subtotal - discount + cost + fee)
   return {
@@ -175,7 +182,7 @@ export function quoteOrder(order: OrderInput): Quote {
     subtotal,
     discountPct,
     discount,
-    shippingMethod: order.shipping,
+    shippingMethod: 'express',
     weightKg: kg,
     shipping: cost,
     feePct: PAYMENT_FEE_PCT,
@@ -190,7 +197,7 @@ export function formatQuote(q: Quote): string {
   const parts = [
     items,
     q.discount > 0 ? `Volume discount ${q.discountPct}%: -$${q.discount.toFixed(2)}` : null,
-    `Shipping (${q.shippingMethod === 'express' ? 'Express DHL/FedEx, 3-5 days' : 'Standard, 10-12 days'}, ${q.weightKg} kg): $${q.shipping.toFixed(2)}`,
+    `Shipping (Express DHL / FedEx, 5-7 days delivery): $${q.shipping.toFixed(2)}`,
     `Payment fee ${q.feePct}%: $${q.fee.toFixed(2)}`,
     `Total: $${q.total.toFixed(2)} USD`,
   ]

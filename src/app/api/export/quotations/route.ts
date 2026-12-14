@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     let sendError: string | null = null
     if (b?.send && contact && conversationId) {
       const text = created.link
-        ? `Your ARROW EXIM quotation:\n\n${formatQuote(created.quote)}\n\nSecure payment link:\n${created.link.url}\n\nWe ship within 48-72 working hours after payment.`
+        ? `Your ARROW EXIM quotation:\n\n${formatQuote(created.quote)}\n\nSecure payment link:\n${created.link.url}\n\nMade in 3-4 working days after payment, then 5-7 days delivery by DHL / FedEx (customs delays not included).`
         : `Your ARROW EXIM quotation:\n\n${formatQuote(created.quote)}\n\nWe'll send your secure payment link shortly.`
       try {
         await engineSendText({ accountId: ctx.accountId, userId: ctx.userId, conversationId, contactId: contact.id, text })

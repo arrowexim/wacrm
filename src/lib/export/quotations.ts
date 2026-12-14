@@ -128,7 +128,7 @@ export async function markQuotationPaid(db: Db, accountId: string, quotationId: 
       `Order paid. Goods $${Number(claimed.goods_usd).toFixed(2)} at Rs ${fx.inr_per_usd.toFixed(2)}/$ = Rs ${p.revenue_inr.toLocaleString('en-IN')}\n` +
       `Stock cost Rs ${p.cost_inr.toLocaleString('en-IN')}\nProfit Rs ${p.profit_inr.toLocaleString('en-IN')}` +
       (short.length ? `\nSTOCK SHORT: ${short.map((s) => `${s.qty} x ${s.product} ${s.length}"`).join(', ')}` : '') +
-      `\nPack and ship within 48-72 working hours.`,
+      `\nMade in 3-4 working days, then 5-7 days delivery by DHL / FedEx.`,
     priority: 'high',
     click: claimed.conversation_id ? inboxLink(claimed.conversation_id) : 'https://crm.arrowexim.com/export',
   })
