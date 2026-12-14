@@ -29,7 +29,7 @@ describe('Storefront', () => {
   it('renders the home page with links under the store address and no empty reviews', () => {
     const html = renderToStaticMarkup(<Storefront data={data()} template="home" base="/c/tok" />)
     expect(html).toContain('href="/c/tok/collections/all"')
-    expect(html).toContain('Raw Indian temple hair, factory direct')
+    expect(html).toContain('Made for you, delivered fast')
     expect(html).toContain('https://wa.me/919884111108')
     expect(html).not.toContain('Add a real buyer review')
     expect(html).toContain('Bundle prices')

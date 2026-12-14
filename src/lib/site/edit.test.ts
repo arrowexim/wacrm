@@ -49,6 +49,6 @@ describe('site edits', () => {
   })
   it('labels blocks with their words', () => {
     const d = defaultDoc()
-    expect(E.blockLabel(d.templates.home[0], d.templates.home[0].blocks[0])).toMatch(/^Heading – Raw Indian/)
+    expect(E.blockLabel(d.templates.home[0], d.templates.home[0].blocks[0])).toMatch(/^Heading – Made for you/)
   })
 })
