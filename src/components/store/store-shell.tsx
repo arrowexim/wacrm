@@ -205,7 +205,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#1a1a1a] lg:py-2 lg:pr-2">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f1f1f1] text-[#303030] dark:bg-[#141414] dark:text-[#e3e3e3] lg:rounded-xl">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f1f1f1] text-[#303030] accent-[#303030] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#e3e3e3] lg:rounded-xl">
           <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#1f1f1f]">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 lg:hidden">
               <Menu className="size-5" />
