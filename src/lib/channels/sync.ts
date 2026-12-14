@@ -8,6 +8,7 @@ import { fetchAllPages } from '@/lib/supabase/paged-query'
 import type { supabaseAdmin } from '@/lib/automations/admin-client'
 import { decrypt, encrypt } from '@/lib/whatsapp/encryption'
 import { applyMove } from '@/lib/inventory'
+import { normName } from '@/lib/inventory/names'
 import { alertOwner, markBroken } from '@/lib/sales/owner-alert'
 import { wixAdapter } from './wix'
 import { shopifyAdapter } from './shopify'
@@ -104,6 +105,9 @@ export interface ImportSummary {
   products_created: number
   variants_created: number
   linked_by_sku: number
+  linked_by_name?: number
+  /** Store products with no match in OrchidBird (not created: link them by hand or turn on "Add new products"). */
+  unmatched?: number
   listings: number
   details_updated?: number
 }
@@ -129,15 +133,25 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
     allRows<{ variant_id: string; external_product_id: string; external_variant_id: string }>((a, b) =>
       db.from('channel_listings').select('variant_id, external_product_id, external_variant_id').eq('channel_id', ch.id).order('id').range(a, b),
     ),
-    allRows<{ id: string; external_key: string }>((a, b) =>
-      db.from('products').select('id, external_key').eq('account_id', acc).not('external_key', 'is', null).order('id').range(a, b),
+    allRows<{ id: string; external_key: string | null; name: string; active: boolean }>((a, b) =>
+      db.from('products').select('id, external_key, name, active').eq('account_id', acc).order('id').range(a, b),
     ),
     allRows<{ id: string; product_id: string; sku: string | null; name: string }>((a, b) =>
       db.from('product_variants').select('id, product_id, sku, name').eq('account_id', acc).order('id').range(a, b),
     ),
   ])
   const listed = new Map((listings ?? []).map((l) => [`${l.external_product_id}|${l.external_variant_id}`, l.variant_id as string]))
-  const productByKey = new Map((products ?? []).map((p) => [p.external_key as string, p.id as string]))
+  const productByKey = new Map((products ?? []).filter((p) => p.external_key).map((p) => [p.external_key as string, p.id as string]))
+  // Name → product, only when one active product has that name.
+  const nameCount = new Map<string, number>()
+  for (const p of products ?? []) if (p.active !== false) nameCount.set(normName(p.name), (nameCount.get(normName(p.name)) ?? 0) + 1)
+  const byName = new Map<string, string>()
+  for (const p of products ?? []) if (p.active !== false && nameCount.get(normName(p.name)) === 1) byName.set(normName(p.name), p.id as string)
+  const variantsOf = new Map<string, { id: string; name: string }[]>()
+  for (const v of allVariants ?? []) variantsOf.set(v.product_id as string, [...(variantsOf.get(v.product_id as string) ?? []), { id: v.id as string, name: String(v.name) }])
+  // New store products become OrchidBird products only when the business turns it on.
+  const createNew = (ch.settings as Record<string, unknown> | null | undefined)?.create_products === true
+  const unmatched: { name: string; sku: string | null }[] = []
   const variantById = new Map((allVariants ?? []).map((v) => [v.id as string, v]))
   // SKU → variant, only when the SKU is unique in OrchidBird.
   const skuCount = new Map<string, number>()
@@ -167,6 +181,22 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
         linkRows.push({ variant_id: skuMatch, group: g, v })
         bySku.delete(v.sku!.toLowerCase()) // one Wix variant per OrchidBird variant
         summary.linked_by_sku++
+        continue
+      }
+      // Same product name already in OrchidBird: link to its matching option.
+      const pid = byName.get(normName(g.name))
+      if (pid) {
+        const opts = variantsOf.get(pid) ?? []
+        const hit = opts.find((o) => o.name.toLowerCase() === v.name.toLowerCase()) ?? (opts.length === 1 && g.variants.length === 1 ? opts[0] : undefined)
+        if (hit) {
+          linkRows.push({ variant_id: hit.id, group: g, v })
+          summary.linked_by_name = (summary.linked_by_name ?? 0) + 1
+          continue
+        }
+      }
+      if (!createNew && !productByKey.has(productKey(g.externalProductId))) {
+        if (unmatched.length < 200) unmatched.push({ name: v.name && v.name !== 'Default' ? `${g.name} · ${v.name}` : g.name, sku: v.sku ?? null })
+        summary.unmatched = (summary.unmatched ?? 0) + 1
         continue
       }
       toCreate.push({ group: g, v })
@@ -268,7 +298,10 @@ export async function importCatalog(db: Db, ch: ChannelRow, adapter: ChannelAdap
     if (error) throw new Error(`Could not link products: ${error.message}`)
   }
   summary.listings = listingRows.length
-  await db.from('sales_channels').update({ products_synced_at: now, updated_at: now }).eq('id', ch.id)
+  await db
+    .from('sales_channels')
+    .update({ products_synced_at: now, updated_at: now, settings: { ...((ch.settings as Record<string, unknown> | null) ?? {}), unmatched, unmatched_at: now } })
+    .eq('id', ch.id)
   // 5. Page link, description and photo per product (Google / Meta feeds).
   if (adapter.productDetails) {
     try {

@@ -16,7 +16,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (typeof b?.push_stock === 'boolean') patch.push_stock = b.push_stock
   if (typeof b?.import_orders === 'boolean') patch.import_orders = b.import_orders
   if (typeof b?.name === 'string' && b.name.trim()) patch.name = b.name.trim().slice(0, 120)
-  
+  if (typeof b?.create_products === 'boolean') {
+    // Kept in settings: when on, store products with no match become OrchidBird products.
+    const { data: cur } = await supabaseAdmin().from('sales_channels').select('settings').eq('id', id).eq('account_id', ctx.accountId).maybeSingle()
+    patch.settings = { ...((cur?.settings as Record<string, unknown> | null) ?? {}), create_products: b.create_products }
+  }
+
   const { data, error } = await supabaseAdmin()
     .from('sales_channels')
     .update(patch)

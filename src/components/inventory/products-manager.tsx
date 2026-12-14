@@ -4,7 +4,7 @@
 // desktop /products page and the phone app's Stock tab.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Loader2, Plus, Search } from "lucide-react";
+import { ChevronDown, Combine, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +58,8 @@ export function ProductsManager({ compact = false }: { compact?: boolean }) {
   const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [dupes, setDupes] = useState<{ groups: { name: string; keep: { category: string | null }; merge: { category: string | null }[] }[]; duplicates: number } | null>(null);
+  const [merging, setMerging] = useState<"ask" | "busy" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -69,10 +71,25 @@ export function ProductsManager({ compact = false }: { compact?: boolean }) {
     }
   }, []);
 
+  const loadDupes = useCallback(async () => {
+    const r = await fetch("/api/products/merge").then((x) => x.json()).catch(() => null);
+    if (r?.groups) setDupes(r);
+  }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-  }, [load]);
+    void loadDupes();
+  }, [load, loadDupes]);
+  async function merge() {
+    setMerging("busy");
+    const r = await fetch("/api/products/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true }) });
+    const d = await r.json().catch(() => ({}));
+    setMerging(null);
+    if (!r.ok) { toast.error(d.error || "Could not merge"); return; }
+    toast.success(`Merged ${d.merged} duplicates into one product each (${d.options_combined} options combined, ${d.options_moved} moved). Duplicates are archived.`);
+    void load();
+    void loadDupes();
+  }
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -137,6 +154,28 @@ export function ProductsManager({ compact = false }: { compact?: boolean }) {
           <Plus className="size-4" aria-hidden="true" /> Product
         </button>
       </div>
+
+      {!compact && !!dupes?.duplicates && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm">
+          <div className="flex items-center gap-3">
+            <Combine className="size-5 flex-none text-amber-600" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><b>{dupes.duplicates} duplicate products</b> share a name with another (often one per marketplace). Merge them into one product each.</span>
+            {merging !== "ask" && <button type="button" onClick={() => setMerging("ask")} className="h-9 flex-none rounded-xl bg-foreground px-3 text-xs font-semibold text-background">Review</button>}
+          </div>
+          {merging && (
+            <>
+              <ul className="max-h-56 space-y-1 overflow-y-auto rounded-xl bg-card p-2 text-xs">
+                {dupes.groups.slice(0, 80).map((g, i) => <li key={i} className="flex gap-2"><span className="min-w-0 flex-1 truncate font-medium">{g.name}</span><span className="text-muted-foreground">{g.merge.length + 1} copies → 1</span></li>)}
+              </ul>
+              <p className="text-xs text-muted-foreground">Stock, history and marketplace links move to one product. The extra copies are archived (not deleted), so you can still see them under archived products.</p>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setMerging(null)} className="h-9 rounded-xl px-3 text-xs hover:bg-muted">Cancel</button>
+                <button type="button" onClick={() => void merge()} disabled={merging === "busy"} className="flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground">{merging === "busy" && <Loader2 className="size-3.5 animate-spin" />}Merge {dupes.duplicates} duplicates</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {adding && (
         <NewProduct

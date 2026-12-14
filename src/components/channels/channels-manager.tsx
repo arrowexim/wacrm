@@ -27,6 +27,7 @@ interface Channel {
   orders_synced_until: string | null;
   stock_pushed_at: string | null;
   listings: number;
+  settings?: { create_products?: boolean; unmatched?: { name: string; sku: string | null }[] } | null;
 }
 
 interface Order {
@@ -378,11 +379,11 @@ function ChannelCard({ ch, orders, onChange }: { ch: Channel; orders: number; on
     setBusy(what);
     try {
       const r = await api<{
-        products?: { products_created: number; variants_created: number; linked_by_sku: number; listings: number };
+        products?: { products_created: number; variants_created: number; linked_by_sku: number; linked_by_name?: number; unmatched?: number; listings: number };
         orders?: { fetched: number; new_sales: number };
         stock?: { updated: number; failed: number };
       }>(`/api/channels/${ch.id}/sync`, { method: "POST", body: JSON.stringify({ what }) });
-      if (r.products) toast.success(`${r.products.listings} store options linked (${r.products.variants_created} new)`);
+      if (r.products) toast.success(`${r.products.listings} listings linked to your products${r.products.variants_created ? ` (${r.products.variants_created} new)` : ""}${r.products.unmatched ? ` · ${r.products.unmatched} with no match, not added` : ""}`);
       if (r.orders) toast.success(`${r.orders.fetched} order updates, ${r.orders.new_sales} new sales`);
       if (r.stock) toast.success(`Stock sent for ${r.stock.updated} options${r.stock.failed ? `, ${r.stock.failed} failed` : ""}`);
     } catch (e) {
@@ -471,7 +472,23 @@ function ChannelCard({ ch, orders, onChange }: { ch: Channel; orders: number; on
               }}
             />
           </label>
+          <label className="flex items-start gap-3 p-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <b className="font-semibold">Add new products from {label}</b>
+              <span className="block text-xs text-muted-foreground">Off: listings only link to your products (same SKU or same name), nothing new is added. On: listings with no match become new products.</span>
+            </span>
+            <Switch checked={!!ch.settings?.create_products} onCheckedChange={(v) => patch({ create_products: v })} aria-label={`Add new products from ${label}`} />
+          </label>
         </div>
+        {!!ch.settings?.unmatched?.length && !ch.settings?.create_products && (
+          <details className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+            <summary className="cursor-pointer font-semibold">{ch.settings.unmatched.length} {label} listings have no match</summary>
+            <p className="mt-1 text-xs text-muted-foreground">Give the product in OrchidBird the same SKU or the same name, then sync products again. They were not added to your Products.</p>
+            <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs">
+              {ch.settings.unmatched.slice(0, 100).map((u, i) => <li key={i} className="flex gap-2"><span className="min-w-0 flex-1 truncate">{u.name}</span>{u.sku && <span className="font-mono text-muted-foreground">{u.sku}</span>}</li>)}
+            </ul>
+          </details>
+        )}
         <button type="button" onClick={disconnect} className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-destructive">
           <Unplug className="size-3.5" /> Disconnect
         </button>
