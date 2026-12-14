@@ -1193,6 +1193,56 @@ const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px
 @supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
 
 // ---------- page ----------
+
+/** Is a section inside its show-from / hide-after dates (store's own day, UTC)? Bad dates are ignored. */
+export function scheduledOn(st: Record<string, unknown>, now = new Date()): boolean {
+  const day = now.toISOString().slice(0, 10);
+  const ok = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (ok(st.adv_show_from) && day < (st.adv_show_from as string)) return false;
+  if (ok(st.adv_show_until) && day > (st.adv_show_until as string)) return false;
+  return true;
+}
+
+const ADV_WIDTH: Record<string, string> = { Narrow: "760px", Wide: "1600px", "Full width": "100%" };
+
+/** Wrapper styles from a section's Advanced settings. */
+export function advancedStyle(st: Record<string, unknown>, sc: string[]): CSSProperties {
+  const out: Record<string, string | number> = {};
+  const w = ADV_WIDTH[String(st.adv_width)];
+  if (w) out["--page-width"] = w;
+  if (Number(st.adv_margin_top)) out.marginTop = Number(st.adv_margin_top);
+  if (Number(st.adv_margin_bottom)) out.marginBottom = Number(st.adv_margin_bottom);
+  if (Number(st.adv_radius)) out.borderRadius = Number(st.adv_radius);
+  const line = `1px solid color-mix(in srgb, ${sc[1]} 18%, transparent)`;
+  if (st.adv_border === "Top" || st.adv_border === "Top and bottom") out.borderTop = line;
+  if (st.adv_border === "Bottom" || st.adv_border === "Top and bottom") out.borderBottom = line;
+  const img = typeof st.adv_bg_image === "string" ? st.adv_bg_image : "";
+  if (img) {
+    const o = Math.min(90, Math.max(0, Number(st.adv_overlay ?? 40))) / 100;
+    out.background = `linear-gradient(rgba(0,0,0,${o}),rgba(0,0,0,${o})), ${cssUrl(img)} center/cover no-repeat, ${sc[0]}`;
+  }
+  return out as CSSProperties;
+}
+
+/** Sections with an "Animation on scroll" setting fade or move in when they come into view. */
+function useReveal() {
+  useEffect(() => {
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.remove("rv-out"); io.unobserve(e.target); }
+    }, { rootMargin: "0px 0px -10% 0px" });
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight) continue;
+      el.classList.add("rv-out");
+      io.observe(el);
+    }
+    return () => io.disconnect();
+  }, []);
+}
+
 /** Headers set to "On scroll up": hide while the shopper scrolls down, show when they scroll up. */
 function useScrollUpHeaders() {
   useEffect(() => {
@@ -1212,6 +1262,7 @@ function useScrollUpHeaders() {
 export function Storefront(props: StorefrontProps) {
   const m = props.data.content.markets;
   useScrollUpHeaders();
+  useReveal();
   return (
     <StoreI18nProvider lang={props.data.lang ?? "en"} ui={props.data.ui ?? null} currencies={m?.currencies ?? []} storeKey={props.base}>
       <StoreBody {...props} />
@@ -1308,12 +1359,18 @@ function StoreBody({
             if (key === "template") firstTemplate = false;
             const body = renderSection(sec, ctx, isFirst);
             if (body === null && !editor) return null;
+            const st = sec.settings;
+            if (!editor && !scheduledOn(st)) return null;
             const selected = editor?.selected === sec.id;
             const pad = sec.type === "announcement_bar" ? {} : { paddingTop: Math.round(Number(sec.settings.pad_top ?? 0) * spacing), paddingBottom: Math.round(Number(sec.settings.pad_bottom ?? 0) * spacing) };
             const extra: CSSProperties = {
               ...(sec.type === "header" && Number(sec.settings.margin_bottom) ? { marginBottom: Number(sec.settings.margin_bottom) } : {}),
               ...(sec.settings.separator === true ? { borderBottom: `1px solid color-mix(in srgb, ${sc[1]} 18%, transparent)` } : {}),
+              ...advancedStyle(st, sc),
             };
+            const hideCls = editor ? "" : `${st.adv_desktop === false ? "@3xl:hidden" : ""} ${st.adv_mobile === false ? "@max-3xl:hidden" : ""}`;
+            const anchor = typeof st.adv_anchor === "string" ? st.adv_anchor.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") : "";
+            const reveal = !editor && typeof st.adv_animation === "string" && st.adv_animation !== "None" ? st.adv_animation : undefined;
             const css = typeof sec.settings.custom_css === "string" && sec.settings.custom_css.trim() ? scopeCss(sec.settings.custom_css, `#s-${sec.id}`) : "";
             const stick = sec.type === "header" && sec.settings.sticky !== false;
             const vars = {
@@ -1327,11 +1384,18 @@ function StoreBody({
               <Tag
                 key={sec.id}
                 id={`s-${sec.id}`}
-                className={`relative ${stick ? "sticky top-0 z-30 transition-transform duration-300" : ""} ${sec.type === "announcement_bar" && sec.settings.large_only === true && !editor ? "@max-3xl:hidden" : ""}`}
+                className={`relative ${stick ? "sticky top-0 z-30 transition-transform duration-300" : ""} ${sec.type === "announcement_bar" && sec.settings.large_only === true && !editor ? "@max-3xl:hidden" : ""} ${hideCls} ${Number(st.adv_radius) ? "overflow-hidden" : ""}`}
+                data-reveal={reveal}
                 data-scroll-up={stick && sec.settings.sticky_mode === "On scroll up" && !editor ? "" : undefined}
                 style={{ ...vars, ...extra, ...(selected ? { outline: "2px solid #5b3df0", outlineOffset: "-2px", zIndex: 31 } : {}) }}
               >
                 {css && <style>{css}</style>}
+                {anchor && <span id={anchor} className="absolute -top-20" aria-hidden="true" />}
+                {editor && (st.adv_desktop === false || st.adv_mobile === false || Boolean(st.adv_show_from) || Boolean(st.adv_show_until)) && (
+                  <span className="absolute left-2 top-2 z-10 rounded bg-[#140f22]/80 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    {[st.adv_desktop === false ? "Hidden on desktop" : "", st.adv_mobile === false ? "Hidden on mobile" : "", st.adv_show_from || st.adv_show_until ? "Scheduled" : ""].filter(Boolean).join(" · ")}
+                  </span>
+                )}
                 {body ?? <div className="px-4 py-6 text-center text-xs opacity-60">{SECTIONS[sec.type]?.name}: nothing to show yet</div>}
                 {editor && (
                   <button

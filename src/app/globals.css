@@ -324,3 +324,10 @@ html[data-theme="rose"] {
   --input: #e2dbee;
   --shadow-card: 0 1px 2px rgb(28 22 38 / 0.04), 0 10px 30px -20px rgb(60 40 110 / 0.25);
 }
+
+/* Storefront: section "Animation on scroll" */
+[data-reveal] { transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+[data-reveal].rv-out { opacity: 0; }
+[data-reveal="Fade up"].rv-out { transform: translateY(32px); }
+[data-reveal="Zoom in"].rv-out { transform: scale(.95); }
+[data-reveal="Slide in"].rv-out { transform: translateX(-40px); }

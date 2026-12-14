@@ -72,6 +72,23 @@ const utilities = (on: boolean): Field[] => [
   { type: 'toggle', id: 'language_selector', label: 'Language selector', default: on },
 ]
 export const CUSTOM_CSS: Field = { type: 'css', id: 'custom_css', label: 'Custom CSS' }
+/** Advanced settings every section gets: visibility, schedule, animation, layout and background. */
+export const ADVANCED: Field[] = [
+  group('Advanced'),
+  { type: 'toggle', id: 'adv_desktop', label: 'Show on desktop', default: true },
+  { type: 'toggle', id: 'adv_mobile', label: 'Show on mobile', default: true },
+  { type: 'text', id: 'adv_show_from', label: 'Show from date (YYYY-MM-DD)', default: '', max: 10, placeholder: '2026-12-20' },
+  { type: 'text', id: 'adv_show_until', label: 'Hide after date (YYYY-MM-DD)', default: '', max: 10, placeholder: '2026-12-31' },
+  { type: 'select', id: 'adv_animation', label: 'Animation on scroll', options: ['None', 'Fade in', 'Fade up', 'Zoom in', 'Slide in'], default: 'None' },
+  { type: 'select', id: 'adv_width', label: 'Content width', options: ['Default', 'Narrow', 'Wide', 'Full width'], default: 'Default' },
+  { type: 'range', id: 'adv_margin_top', label: 'Top margin', min: 0, max: 120, step: 4, unit: 'px', default: 0 },
+  { type: 'range', id: 'adv_margin_bottom', label: 'Bottom margin', min: 0, max: 120, step: 4, unit: 'px', default: 0 },
+  { type: 'range', id: 'adv_radius', label: 'Section corner radius', min: 0, max: 48, step: 2, unit: 'px', default: 0 },
+  { type: 'select', id: 'adv_border', label: 'Border line', options: ['None', 'Top', 'Bottom', 'Top and bottom'], default: 'None' },
+  { type: 'image', id: 'adv_bg_image', label: 'Background image' },
+  { type: 'range', id: 'adv_overlay', label: 'Background overlay', min: 0, max: 90, step: 5, unit: '%', default: 40 },
+  { type: 'text', id: 'adv_anchor', label: 'Anchor ID (link to it with #id)', default: '', max: 40, placeholder: 'offers' },
+]
 const align: Field = { type: 'select', id: 'align', label: 'Alignment', options: ['Left', 'Center', 'Right'], default: 'Center' }
 
 const HEADING: BlockDef = {
@@ -586,7 +603,10 @@ export const SECTIONS: Record<string, SectionDef> = {
 }
 
 // Every section takes its own CSS, last in its settings (like Shopify).
-for (const def of Object.values(SECTIONS)) if (!def.fields.some((f) => f.type === 'css')) def.fields.push(CUSTOM_CSS)
+for (const def of Object.values(SECTIONS)) {
+  if (!def.fields.some((f) => f.id === 'adv_desktop')) def.fields.push(...ADVANCED)
+  if (!def.fields.some((f) => f.type === 'css')) def.fields.push(CUSTOM_CSS)
+}
 
 /** Sections a person may add to a group on a template. */
 export function addableSections(group: GroupId, template: TemplateId): string[] {
