@@ -50,28 +50,44 @@ export async function ebayToken(creds: EbayCreds, f: FetchLike = fetch): Promise
   const key = `${creds.clientId}:${creds.refreshToken}`
   const hit = tokens.get(key)
   if (hit && hit.until > Date.now()) return hit.token
-  let res: Response
-  try {
-    res = await f(`${BASE}/identity/v1/oauth2/token`, {
+  const ask = async (withScope: boolean) => {
+    const res = await f(`${BASE}/identity/v1/oauth2/token`, {
       method: 'POST',
       headers: {
         Authorization: `Basic ${Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64')}`,
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
       },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: creds.refreshToken, scope: SCOPES }).toString(),
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: creds.refreshToken, ...(withScope ? { scope: SCOPES } : {}) }).toString(),
     })
+    const json = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number; error?: string; error_description?: string } | null
+    return { res, json }
+  }
+  let r: Awaited<ReturnType<typeof ask>>
+  try {
+    r = await ask(true)
+    // A token made with other scopes: ask again for the scopes it was given.
+    if (!r.json?.access_token && r.json?.error === 'invalid_scope') r = await ask(false)
   } catch (err) {
     throw new EbayError(`Could not reach eBay (${err instanceof Error ? err.message : 'network error'}).`, 0)
   }
-  const json = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number; error_description?: string } | null
+  const { res, json } = r
   if (!res.ok || !json?.access_token) {
+    const why = [json?.error, json?.error_description].filter(Boolean).join(': ').slice(0, 200)
+    // eBay refresh tokens carry "#r^1#"; the short-lived User Token does not.
+    const looksAccess = !/#r\^1#/.test(creds.refreshToken)
     if (res.status === 400 || res.status === 401)
       throw new EbayError(
-        'eBay did not accept the App ID, Cert ID and refresh token. Make a new User Token with the sell.inventory and sell.fulfillment scopes and paste it again.',
+        `eBay did not accept the App ID, Cert ID and refresh token${why ? ` (${why})` : ''}. ${
+          looksAccess
+            ? 'That looks like the User Token, not the Refresh Token: on the User Tokens page copy the one labelled "Refresh Token".'
+            : /client/i.test(why)
+              ? 'Check the App ID and Cert ID are from the same Production keyset.'
+              : 'Make a new token at User Tokens (OAuth, Production) and paste the Refresh Token again.'
+        }`,
         res.status,
       )
-    throw new EbayError(`eBay sign-in failed (${res.status}).`, res.status)
+    throw new EbayError(`eBay sign-in failed (${res.status}${why ? `: ${why}` : ''}).`, res.status)
   }
   tokens.set(key, { token: json.access_token, until: Date.now() + Math.max(60, (json.expires_in ?? 7200) - 120) * 1000 })
   return json.access_token
