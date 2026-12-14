@@ -5,7 +5,7 @@
 // reply and send without leaving the CRM.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bot, Inbox, Languages, Loader2, Mail, Paperclip, PenLine, Plus, RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Sparkles, Star, Trash2, Wand2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Bot, Inbox, MailOpen, Languages, Loader2, Mail, Paperclip, PenLine, Plus, RefreshCw, Reply, Search, Send, Settings2, ShieldCheck, Sparkles, Star, Trash2, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
 import { MAIL_PRESETS, presetById } from "@/lib/mail/presets";
 import { AgentsView, CAT_STYLE, ReviewView } from "./mail-agents";
@@ -14,7 +14,7 @@ interface Box { id: string; address: string; display_name: string | null; provid
 interface Addr { name: string; address: string }
 interface Msg { id: string; mail_account_id: string; folder: string; direction: "in" | "out"; from_addr: string | null; from_name: string | null; to_addrs: Addr[]; subject: string | null; snippet: string | null; sent_at: string; seen: boolean; starred: boolean; attachments: { filename: string; size: number }[]; thread_key: string | null; ai_category?: string | null; ai_priority?: string | null; ai_summary?: string | null }
 interface Full extends Msg { body_text: string | null; body_html: string | null; cc_addrs: Addr[]; message_id: string | null }
-type Folder = "INBOX" | "SENT" | "STARRED" | "REVIEW" | "AGENTS";
+type Folder = "INBOX" | "SENT" | "STARRED" | "ARCHIVE" | "REVIEW" | "AGENTS";
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -246,6 +246,7 @@ export function MailApp() {
   const [aiOut, setAiOut] = useState<{ id: string; summary?: string; chips?: string[] } | null>(null);
   const [aiBusy, setAiBusy] = useState<string | null>(null);
   const [tone, setTone] = useState("friendly");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const loadBoxes = useCallback(async () => {
     const d = await fetch("/api/mail/accounts").then((r) => r.json()).catch(() => ({ accounts: [] }));
@@ -307,6 +308,25 @@ export function MailApp() {
     replyTo: m.id,
   });
 
+  async function move(ids: string[], action: "trash" | "archive" | "unarchive") {
+    if (!ids.length) return;
+    if (action === "trash" && !window.confirm(ids.length > 1 ? `Delete ${ids.length} emails? They go to the Trash of your mailbox too.` : "Delete this email? It goes to the Trash of your mailbox too.")) return;
+    const r = await fetch("/api/mail/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, action }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast.error(d.error || "Could not do that"); return; }
+    if (d.error) toast.error(d.error);
+    if (d.done) toast.success(action === "trash" ? `Deleted ${d.done}` : action === "archive" ? `Archived ${d.done}` : `Moved ${d.done} to Inbox`);
+    setPicked(new Set());
+    if (open && ids.includes(open.message.id)) setOpen(null);
+    setList((l) => l?.filter((x) => !ids.includes(x.id)) ?? l);
+    void loadBoxes();
+  }
+  async function markUnread(m: Full) {
+    await fetch("/api/mail/messages", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, seen: false }) });
+    setList((l) => l?.map((x) => (x.id === m.id ? { ...x, seen: false } : x)) ?? l);
+    setOpen(null);
+    void loadBoxes();
+  }
   async function summarize(m: Full) {
     setAiBusy("summary");
     const d = await ai({ action: "summary", id: m.id });
@@ -365,8 +385,8 @@ export function MailApp() {
       {/* folders and mailboxes */}
       <aside className="hidden w-60 shrink-0 flex-col gap-1 border-r bg-card/60 p-3 lg:flex">
         <button type="button" onClick={() => setCompose({})} className="mb-3 flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground shadow"><PenLine className="size-4" /> Compose</button>
-        {([["INBOX", "Inbox", Inbox, unread], ["STARRED", "Starred", Star, 0], ["SENT", "Sent", Send, 0], ["REVIEW", "Review", ShieldCheck, review], ["AGENTS", "Agents", Bot, 0]] as const).map(([id, label, Icon, n]) => (
-          <button key={id} type="button" onClick={() => { setFolder(id); setOpen(null); }} aria-pressed={folder === id}
+        {([["INBOX", "Inbox", Inbox, unread], ["STARRED", "Starred", Star, 0], ["SENT", "Sent", Send, 0], ["ARCHIVE", "Archive", Archive, 0], ["REVIEW", "Review", ShieldCheck, review], ["AGENTS", "Agents", Bot, 0]] as const).map(([id, label, Icon, n]) => (
+          <button key={id} type="button" onClick={() => { setFolder(id); setOpen(null); setPicked(new Set()); }} aria-pressed={folder === id}
             className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm ${folder === id ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted"}`}>
             <Icon className="size-4" /><span className="flex-1 text-left">{label}</span>{n > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{n}</span>}
           </button>
@@ -406,18 +426,32 @@ export function MailApp() {
           <button type="button" aria-label="Compose" onClick={() => setCompose({})} className="rounded-xl bg-primary p-2 text-primary-foreground lg:hidden"><PenLine className="size-4" /></button>
         </div>
         <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 lg:hidden">
-          {(["INBOX", "STARRED", "SENT", "REVIEW", "AGENTS"] as const).map((f) => <button key={f} type="button" onClick={() => { setFolder(f); setOpen(null); }} className={`shrink-0 rounded-full px-3 py-1 text-xs ${folder === f ? "bg-foreground text-background" : "bg-muted"}`}>{f === "INBOX" ? "Inbox" : f === "SENT" ? "Sent" : f === "STARRED" ? "Starred" : f === "REVIEW" ? `Review${review ? ` ${review}` : ""}` : "Agents"}</button>)}
+          {(["INBOX", "STARRED", "SENT", "ARCHIVE", "REVIEW", "AGENTS"] as const).map((f) => <button key={f} type="button" onClick={() => { setFolder(f); setOpen(null); }} className={`shrink-0 rounded-full px-3 py-1 text-xs ${folder === f ? "bg-foreground text-background" : "bg-muted"}`}>{f === "INBOX" ? "Inbox" : f === "SENT" ? "Sent" : f === "STARRED" ? "Starred" : f === "ARCHIVE" ? "Archive" : f === "REVIEW" ? `Review${review ? ` ${review}` : ""}` : "Agents"}</button>)}
           <button type="button" onClick={() => setConnect(true)} className="ml-auto rounded-full bg-muted px-3 py-1 text-xs">+ Mailbox</button>
         </div>
+        {picked.size > 0 && (
+          <div className="flex items-center gap-1 border-b bg-primary/5 px-3 py-2 text-sm">
+            <button type="button" onClick={() => setPicked(new Set())} aria-label="Clear selection" className="rounded-lg p-1.5 hover:bg-muted"><X className="size-4" /></button>
+            <span className="flex-1 font-medium">{picked.size} selected</span>
+            {folder === "ARCHIVE"
+              ? <button type="button" onClick={() => void move([...picked], "unarchive")} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs hover:bg-muted"><ArchiveRestore className="size-4" /> To Inbox</button>
+              : <button type="button" onClick={() => void move([...picked], "archive")} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs hover:bg-muted"><Archive className="size-4" /> Archive</button>}
+            <button type="button" onClick={() => void move([...picked], "trash")} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-red-600 hover:bg-red-500/10"><Trash2 className="size-4" /> Delete</button>
+          </div>
+        )}
         <ul className="flex-1 overflow-y-auto">
           {list === null && <li className="p-4"><Loader2 className="size-4 animate-spin" /></li>}
-          {list?.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{q ? "Nothing matches." : folder === "INBOX" ? "No mail yet. Press refresh to check." : "Nothing here yet."}</li>}
+          {list?.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{q ? "Nothing matches." : folder === "INBOX" ? "No mail yet. Press refresh to check." : folder === "ARCHIVE" ? "Nothing archived." : "Nothing here yet."}</li>}
           {list?.map((m) => {
             const who = folder === "SENT" ? `To: ${m.to_addrs.map((a) => a.name || a.address).join(", ")}` : m.from_name || m.from_addr || "Unknown";
             return (
               <li key={m.id}>
                 <div className={`group flex cursor-pointer gap-3 border-b px-3 py-3 transition ${open?.message.id === m.id ? "bg-primary/5" : "hover:bg-muted/60"}`} onClick={() => void openMsg(m)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") void openMsg(m); }}>
-                  <Avatar name={m.from_name || m.from_addr || "?"} />
+                  <span className="relative">
+                    <span className={picked.size ? "hidden" : "group-hover:hidden"}><Avatar name={m.from_name || m.from_addr || "?"} /></span>
+                    <input type="checkbox" aria-label="Select" checked={picked.has(m.id)} onClick={(e) => e.stopPropagation()} onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
+                      className={`size-9 cursor-pointer accent-[var(--primary)] ${picked.size ? "block" : "hidden group-hover:block"}`} />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${m.seen ? "" : "font-semibold"}`}>{who}</span><span className="shrink-0 text-[11px] text-muted-foreground">{when(m.sent_at)}</span></div>
                     <p className={`truncate text-sm ${m.seen ? "text-muted-foreground" : "font-medium"}`}>{m.subject || "(no subject)"}</p>
@@ -428,6 +462,10 @@ export function MailApp() {
                       <span className="truncate">{m.ai_summary ? <><Sparkles className="mr-0.5 inline size-3 text-primary" />{m.ai_summary}</> : m.snippet}</span>
                     </p>
                   </div>
+                  <span className="hidden flex-col gap-1 self-start group-hover:flex">
+                    {folder !== "SENT" && <button type="button" aria-label={folder === "ARCHIVE" ? "Move to Inbox" : "Archive"} title={folder === "ARCHIVE" ? "Move to Inbox" : "Archive"} onClick={(e) => { e.stopPropagation(); void move([m.id], folder === "ARCHIVE" ? "unarchive" : "archive"); }} className="text-muted-foreground hover:text-foreground">{folder === "ARCHIVE" ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}</button>}
+                    <button type="button" aria-label="Delete" title="Delete" onClick={(e) => { e.stopPropagation(); void move([m.id], "trash"); }} className="text-muted-foreground hover:text-red-600"><Trash2 className="size-4" /></button>
+                  </span>
                   <button type="button" aria-label={m.starred ? "Unstar" : "Star"} onClick={(e) => { e.stopPropagation(); void star(m); }} className={`self-start ${m.starred ? "text-amber-500" : "text-muted-foreground opacity-0 group-hover:opacity-100"}`}><Star className={`size-4 ${m.starred ? "fill-current" : ""}`} /></button>
                 </div>
               </li>
@@ -445,6 +483,13 @@ export function MailApp() {
             <div className="mb-4 flex items-center gap-2">
               <button type="button" onClick={() => setOpen(null)} aria-label="Back" className="rounded-xl p-2 hover:bg-muted md:hidden"><ArrowLeft className="size-4" /></button>
               <h1 className="min-w-0 flex-1 font-display text-3xl leading-tight">{cur.subject || "(no subject)"}</h1>
+              <div className="flex shrink-0 items-center gap-1">
+                {cur.direction === "in" && <button type="button" onClick={() => void markUnread(cur)} aria-label="Mark unread" title="Mark unread" className="rounded-xl p-2 hover:bg-muted"><MailOpen className="size-4" /></button>}
+                {cur.folder === "ARCHIVE"
+                  ? <button type="button" onClick={() => void move([cur.id], "unarchive")} aria-label="Move to Inbox" title="Move to Inbox" className="rounded-xl p-2 hover:bg-muted"><ArchiveRestore className="size-4" /></button>
+                  : cur.direction === "in" && <button type="button" onClick={() => void move([cur.id], "archive")} aria-label="Archive" title="Archive" className="rounded-xl p-2 hover:bg-muted"><Archive className="size-4" /></button>}
+                <button type="button" onClick={() => void move([cur.id], "trash")} aria-label="Delete" title="Delete" className="rounded-xl p-2 text-red-600 hover:bg-red-500/10"><Trash2 className="size-4" /></button>
+              </div>
             </div>
             {open && open.thread.length > 0 && (
               <div className="mb-3 flex flex-col gap-1">

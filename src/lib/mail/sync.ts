@@ -205,3 +205,62 @@ export async function sendMail(db: SupabaseClient, row: MailAccountRow, m: Outgo
   }).select('id').single()
   return { id: (data?.id as string | undefined) ?? null, messageId: info.messageId ?? null }
 }
+
+/**
+ * Move one INBOX message in the real mailbox: to Trash or out of the inbox
+ * (archive). Returns null when done, or a plain-words problem.
+ */
+export async function moveInMailbox(row: MailAccountRow, uid: number, to: 'trash' | 'archive'): Promise<string | null> {
+  const conn = connFor(row)
+  if (!(await publicHost(conn.imap.host))) return 'Mail server is not public.'
+  const imap = imapClient(conn)
+  try {
+    await imap.connect()
+    const boxes = await imap.list()
+    const lock = await imap.getMailboxLock('INBOX')
+    try {
+      if (to === 'trash') {
+        const trash = boxes.find((b) => b.specialUse === '\\Trash') ?? boxes.find((b) => /^(trash|deleted items|deleted messages|bin|inbox\.trash)$/i.test(b.path))
+        if (trash) await imap.messageMove(String(uid), trash.path, { uid: true })
+        else await imap.messageDelete(String(uid), { uid: true })
+      } else {
+        const archive = boxes.find((b) => b.specialUse === '\\Archive') ?? boxes.find((b) => b.specialUse === '\\All') ?? boxes.find((b) => /^(archive|archives|inbox\.archive)$/i.test(b.path))
+        if (archive?.specialUse === '\\All') {
+          // Gmail: archiving means taking the Inbox label off.
+          await imap.messageDelete(String(uid), { uid: true })
+        } else if (archive) await imap.messageMove(String(uid), archive.path, { uid: true })
+        else {
+          await imap.mailboxCreate('Archive').catch(() => null)
+          await imap.messageMove(String(uid), 'Archive', { uid: true })
+        }
+      }
+    } finally {
+      lock.release()
+    }
+    await imap.logout()
+    return null
+  } catch (e) {
+    imap.close()
+    return plainMailError(e)
+  }
+}
+
+/** Mark read or unread in the real mailbox too (best effort). */
+export async function flagSeen(row: MailAccountRow, uid: number, seen: boolean): Promise<void> {
+  const conn = connFor(row)
+  if (!(await publicHost(conn.imap.host))) return
+  const imap = imapClient(conn)
+  try {
+    await imap.connect()
+    const lock = await imap.getMailboxLock('INBOX')
+    try {
+      if (seen) await imap.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+      else await imap.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true })
+    } finally {
+      lock.release()
+    }
+    await imap.logout()
+  } catch {
+    imap.close()
+  }
+}
