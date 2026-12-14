@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isPlatformAdmin } from '@/lib/billing/billing'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
-import { accountBalance, NamecomError } from '@/lib/domains/namecom'
+import { accountBalance, hello, NamecomError } from '@/lib/domains/namecom'
 import { loadRegistrar, readRegistrarRow } from '@/lib/domains/registrar'
 
 async function admin() {
@@ -28,7 +28,8 @@ export async function GET() {
     const cfg = await loadRegistrar(db, { evenIfOff: true })
     if (cfg) {
       try {
-        balance = await accountBalance(cfg)
+        await hello(cfg)
+        balance = await accountBalance(cfg).catch(() => null)
       } catch (e) {
         error = e instanceof Error ? e.message : 'Could not reach Name.com'
       }
@@ -93,7 +94,9 @@ export async function POST(request: Request) {
     let check: string | null = null
     if (cfg) {
       try {
-        balance = await accountBalance(cfg)
+        await hello(cfg)
+        // The login works; the balance is a bonus (some accounts may not see it).
+        balance = await accountBalance(cfg).catch(() => null)
       } catch (e) {
         check = e instanceof NamecomError ? e.message : 'Could not reach Name.com'
       }

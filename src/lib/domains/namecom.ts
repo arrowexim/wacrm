@@ -58,7 +58,14 @@ async function call<T>(c: NamecomCreds, method: string, path: string, body?: unk
   const data = (await res.json().catch(() => null)) as (T & { message?: string; details?: string }) | null
   if (!res.ok) {
     const why = data?.message || data?.details || ''
-    if (res.status === 401 || res.status === 403) throw new NamecomError('Name.com did not accept the username and token.', res.status)
+    if (res.status === 401 || res.status === 403) {
+      const hint = /wrong env/i.test(why)
+        ? ' The token is for the other mode: a Production token needs Live, a Development token needs Test.'
+        : /bad token/i.test(why)
+          ? ' The token is wrong or was deleted: make a new one.'
+          : ''
+      throw new NamecomError(`Name.com did not accept the username and token${why ? ` (${String(why).slice(0, 120)})` : ''}.${hint}`, res.status)
+    }
     throw new NamecomError(`Name.com answered ${res.status}${why ? `: ${String(why).slice(0, 200)}` : ''}`, res.status)
   }
   return (data ?? {}) as T
@@ -107,6 +114,11 @@ export async function createRecord(c: NamecomCreds, domain: string, r: DnsRecord
 
 export async function setAutorenew(c: NamecomCreds, domain: string, on: boolean): Promise<void> {
   await call(c, 'PATCH', `/core/v1/domains/${encodeURIComponent(domain)}`, { autorenewEnabled: on })
+}
+
+/** Checks only that the username and token work. */
+export async function hello(c: NamecomCreds): Promise<void> {
+  await call(c, 'GET', '/core/v1/hello')
 }
 
 export async function accountBalance(c: NamecomCreds): Promise<number | null> {
