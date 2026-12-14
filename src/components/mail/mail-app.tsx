@@ -339,6 +339,21 @@ export function MailApp() {
           <p className="relative mt-3 max-w-xl text-sm text-white/70">Connect sales@, info@ or any mailbox. Read, reply and send next to your WhatsApp chats, leads and buyers. Works with Titan, Google Workspace, Zoho, Microsoft 365, Hostinger, GoDaddy and any IMAP mailbox.</p>
           <button type="button" onClick={() => setConnect(true)} className="relative mt-6 flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-semibold text-[#140f22]"><Plus className="size-4" /> Connect a mailbox</button>
         </div>
+        <div className="rounded-3xl border bg-card p-6 shadow-[var(--shadow-card)]">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary"><Sparkles className="size-3.5" /> Agentic Mail</p>
+          <h2 className="mt-1 text-2xl font-semibold">AI agents that answer your email</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Connect a mailbox above, then open <b>Agents</b> in Mail to turn one on.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {([
+              [Bot, "Mail agents", "Each agent works one mailbox: sorts new mail (lead, order, support, invoice…), sets a priority and writes the reply in your voice."],
+              [ShieldCheck, "Review queue", "Replies wait for a one-tap check, with the reason and how sure the agent is. Edit, send or discard."],
+              [Sparkles, "Sends on its own, within rules", "Only when you allow it: confidence level, sending hours, daily limit, known contacts, words you always check yourself."],
+              [Wand2, "AI in every email", "Summarize a thread, quick replies, draft in a chosen tone, rewrite, fix grammar and translate."],
+            ] as const).map(([Icon, t, d]) => (
+              <div key={t} className="flex gap-3 rounded-2xl bg-muted/50 p-4"><Icon className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="text-sm font-semibold">{t}</p><p className="mt-0.5 text-xs text-muted-foreground">{d}</p></div></div>
+            ))}
+          </div>
+        </div>
         {connect && <Connect onClose={() => setConnect(false)} onDone={() => { setConnect(false); void loadBoxes(); void loadList(); }} />}
       </div>
     );
