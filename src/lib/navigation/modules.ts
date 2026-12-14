@@ -48,6 +48,7 @@ export const MODULES: Module[] = [
   { id: "tasks", labelKey: "tasks", label: "Tasks", hint: "Follow-ups and to-dos", icon: ListChecks, href: "/tasks", appHref: "/app/tasks", group: "today" },
 
   { id: "inbox", labelKey: "inbox", label: "Chats", hint: "WhatsApp inbox", icon: MessageSquare, href: "/inbox", appHref: "/app/chats", group: "sell", core: true },
+  { id: "mail", labelKey: "mail", label: "Mail", hint: "Your business email: Titan, Google Workspace, Zoho, Outlook and more", icon: Mail, href: "/mail", group: "sell" },
   { id: "leads", labelKey: "leads", label: "Leads", hint: "Enquiries, AI replies, follow-ups, board", icon: Target, href: "/leads", appHref: "/app/leads", group: "sell" },
   { id: "buyers", labelKey: "buyers", label: "Buyers", hint: "Every buyer, orders and scores", icon: UsersRound, href: "/buyers", appHref: "/app/buyers", group: "sell" },
   { id: "contacts", labelKey: "contacts", label: "Contacts", hint: "Address book, imports, tags", icon: Users, href: "/contacts", group: "sell" },

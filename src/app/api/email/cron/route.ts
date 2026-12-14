@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { runCampaignBatch } from '@/lib/email/campaigns'
+import { MAIL_ACCOUNT_COLS, syncMailAccount, type MailAccountRow } from '@/lib/mail/sync'
 
 export const runtime = 'nodejs'
 export const maxDuration = 240
@@ -27,5 +28,16 @@ export async function GET(request: Request) {
     if (left < 10_000) break
     results[c.id as string] = await runCampaignBatch(db, c.id as string, left)
   }
-  return NextResponse.json({ campaigns: results })
+  // Then fetch new mail for connected mailboxes, oldest sync first, with the time left.
+  const mail: Record<string, number | string> = {}
+  const { data: boxes, error: boxErr } = await db.from('mail_accounts').select(MAIL_ACCOUNT_COLS).neq('status', 'paused').order('last_sync_at', { ascending: true, nullsFirst: true }).limit(40)
+  if (!boxErr) {
+    for (const row of (boxes ?? []) as MailAccountRow[]) {
+      const left = 225_000 - (Date.now() - started)
+      if (left < 15_000) break
+      const r = await syncMailAccount(db, row, Math.min(left - 10_000, 40_000))
+      mail[row.address] = r.error ?? r.added
+    }
+  }
+  return NextResponse.json({ campaigns: results, mail })
 }

@@ -74,6 +74,8 @@ const MESSAGES_FILE = `./messages/${APP_LOCALE}.json`;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Mail libraries use Node sockets and streams: load them as plain Node modules.
+  serverExternalPackages: ["imapflow", "mailparser", "nodemailer"],
   // Mail readers (enquiry emails → Leads) use Node sockets: keep them
   // out of the server bundle.
   turbopack: {
