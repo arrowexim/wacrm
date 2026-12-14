@@ -303,3 +303,24 @@ html[data-theme="rose"] {
   background-clip: text;
   color: transparent;
 }
+
+/* The Stores admin canvas is always light (Shopify-style), whatever the
+ * app's mode: shared components inside it use the light tokens. */
+.store-canvas {
+  --background: #faf8fc;
+  --foreground: #1c1626;
+  --card: #ffffff;
+  --card-2: #f7f4fb;
+  --card-foreground: #1c1626;
+  --popover: #ffffff;
+  --popover-foreground: #1c1626;
+  --secondary: #f2eef8;
+  --secondary-foreground: #2a2238;
+  --muted: #f2eef8;
+  --muted-foreground: #6b6280;
+  --accent: #efe9fb;
+  --accent-foreground: #2a2238;
+  --border: #ebe5f3;
+  --input: #e2dbee;
+  --shadow-card: 0 1px 2px rgb(28 22 38 / 0.04), 0 10px 30px -20px rgb(60 40 110 / 0.25);
+}

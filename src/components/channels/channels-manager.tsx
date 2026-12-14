@@ -4,11 +4,12 @@
 // stock in step. Desktop /channels and the phone app's Stores screen.
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShoppingBag, Store, Unplug } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Package, Plus, RefreshCw, ShoppingBag, Unplug, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AMAZON_MARKETPLACES } from "@/lib/channels/amazon";
 import { ProductFeedCard } from "./product-feed-card";
+import { Switch } from "@/components/ui/switch";
 import { isSelloraApp, whatsappHref } from "@/lib/wa-link";
 
 interface Channel {
@@ -55,13 +56,45 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 const fieldCls = "h-11 w-full rounded-xl border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
-const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "never");
 const money = (n: number | null, c: string | null) =>
   n === null ? "" : new Intl.NumberFormat("en-US", { style: "currency", currency: c || "USD" }).format(Number(n));
 
 type Kind = "wix" | "shopify" | "woocommerce" | "walmart" | "amazon" | "ebay" | "etsy";
 
 const KIND_LABEL: Record<string, string> = { wix: "Wix", shopify: "Shopify", woocommerce: "WooCommerce", walmart: "Walmart", amazon: "Amazon", ebay: "eBay", etsy: "Etsy" };
+
+/** Brand-coloured marks (letters, not logos) and one line about each channel. */
+const BRAND: Record<string, { mark: string; bg: string; fg: string; blurb: string; type: string }> = {
+  wix: { mark: "W", bg: "#0c0c0c", fg: "#ffffff", blurb: "Your Wix store: products, orders and stock.", type: "Website" },
+  shopify: { mark: "S", bg: "#95bf47", fg: "#0d2b05", blurb: "Sync your Shopify catalogue and orders.", type: "Website" },
+  woocommerce: { mark: "Wc", bg: "#7f54b3", fg: "#ffffff", blurb: "WordPress shops with WooCommerce.", type: "Website" },
+  walmart: { mark: "W", bg: "#0071dc", fg: "#ffc220", blurb: "Walmart Marketplace orders and inventory.", type: "Marketplace" },
+  amazon: { mark: "a", bg: "#232f3e", fg: "#ff9900", blurb: "Amazon Seller Central, any marketplace.", type: "Marketplace" },
+  ebay: { mark: "e", bg: "#ffffff", fg: "#e53238", blurb: "eBay listings, orders and stock.", type: "Marketplace" },
+  etsy: { mark: "E", bg: "#f1641e", fg: "#ffffff", blurb: "Your Etsy shop, signed in with Etsy.", type: "Marketplace" },
+};
+
+function Mark({ kind, size = "md" }: { kind: string; size?: "sm" | "md" | "lg" }) {
+  const b = BRAND[kind] ?? { mark: "?", bg: "#6d4cff", fg: "#fff" };
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("flex flex-none items-center justify-center rounded-xl font-bold shadow-sm ring-1 ring-black/5", size === "lg" ? "size-12 text-lg" : size === "sm" ? "size-8 rounded-lg text-sm" : "size-10 text-base")}
+      style={{ background: b.bg, color: b.fg }}
+    >
+      {b.mark}
+    </span>
+  );
+}
+
+const ago = (s: string | null) => {
+  if (!s) return "Never";
+  const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+  if (m < 1) return "Just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
+};
 
 interface Field {
   key: string;
@@ -155,8 +188,7 @@ const FORMS: Record<Kind, { steps: React.ReactNode[]; fields: Field[] }> = {
   },
 };
 
-function ConnectStore({ onDone }: { onDone: () => void }) {
-  const [kind, setKind] = useState<Kind>("shopify");
+function ConnectStore({ kind, onDone, onClose }: { kind: Kind; onDone: () => void; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -164,6 +196,11 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
   const ready =
     form.fields.filter((f) => !f.optional).every((f) => values[f.key]?.trim()) &&
     (kind !== "shopify" || !!values.access_token?.trim() || (!!values.client_id?.trim() && !!values.client_secret?.trim()));
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
   const submit = async () => {
     setBusy(true);
     if (kind === "etsy") {
@@ -192,85 +229,116 @@ function ConnectStore({ onDone }: { onDone: () => void }) {
       if (r.products_error) toast.warning(r.products_error);
       if (r.orders_error) toast.warning(r.orders_error);
       onDone();
+      onClose();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  const b = BRAND[kind];
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-      <div className="flex items-center gap-2">
-        <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
-        <h2 className="font-semibold">Connect a website store</h2>
-      </div>
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-        {(Object.keys(FORMS) as Kind[]).map((k) => (
-          <button
-            key={k}
-            onClick={() => {
-              setKind(k);
-              setValues({});
-            }}
-            className={cn("h-10 rounded-xl border text-sm font-medium", kind === k && "border-primary bg-primary/15 text-primary")}
-          >
-            {KIND_LABEL[k]}
-          </button>
-        ))}
-      </div>
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        {form.steps.map((st, i) => (
-          <li key={i}>{st}</li>
-        ))}
-        <li>Paste below. Keys are stored encrypted and never shown again.</li>
-      </ol>
-      <input className={fieldCls} placeholder="Store name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
-      {/* Not a sign-in form: text inputs (secrets masked with CSS) so the
-          browser never autofills a saved email and password here. */}
-      {form.fields.map((f) =>
-        f.options ? (
-          <select
-            key={`${kind}-${f.key}`}
-            aria-label={f.placeholder}
-            className={fieldCls}
-            value={values[f.key] ?? ""}
-            onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-          >
-            <option value="">{f.placeholder}…</option>
-            {f.options.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+      <button type="button" aria-label="Close" onClick={() => !busy && onClose()} className="absolute inset-0 bg-[#140f22]/50 backdrop-blur-[2px]" />
+      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-y-auto border-l bg-card text-card-foreground shadow-2xl">
+        <div className="relative overflow-hidden border-b p-5">
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: b.bg === "#ffffff" ? "linear-gradient(90deg,#e53238,#0064d2,#f5af02,#86b817)" : b.bg }} />
+          <div className="flex items-start gap-3">
+            <Mark kind={kind} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{b.type}</p>
+              <h2 id="connect-title" className="font-display text-2xl leading-tight">Connect {KIND_LABEL[kind]}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{b.blurb}</p>
+            </div>
+            <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-1 flex-col gap-5 p-5">
+          <ol className="m-0 flex list-none flex-col gap-3 p-0">
+            {[...form.steps, <>Paste the details below. Keys are stored encrypted and never shown again.</>].map((st, i) => (
+              <li key={i} className="flex gap-3 text-sm leading-relaxed">
+                <span className="flex size-6 flex-none items-center justify-center rounded-full bg-primary-soft-2 text-xs font-bold text-primary">{i + 1}</span>
+                <span className="text-muted-foreground [&_b]:text-foreground">{st}</span>
+              </li>
             ))}
-          </select>
-        ) : (
-        <input
-          key={`${kind}-${f.key}`}
-          className={fieldCls}
-          placeholder={f.placeholder}
-          name={`store-${f.key}`}
-          type="text"
-          style={f.secret ? ({ WebkitTextSecurity: "disc" } as CSSProperties) : undefined}
-          value={values[f.key] ?? ""}
-          onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-          autoComplete="off"
-          spellCheck={false}
-          data-1p-ignore
-          data-lpignore="true"
-        />
-        ),
-      )}
+          </ol>
+          <div className="flex flex-col gap-2.5 rounded-2xl border bg-card-2 p-4">
+            <input className={fieldCls} placeholder="Store name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+            {/* Not a sign-in form: text inputs (secrets masked with CSS) so the
+                browser never autofills a saved email and password here. */}
+            {form.fields.map((f) =>
+              f.options ? (
+                <select
+                  key={`${kind}-${f.key}`}
+                  aria-label={f.placeholder}
+                  className={fieldCls}
+                  value={values[f.key] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                >
+                  <option value="">{f.placeholder}…</option>
+                  {f.options.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  key={`${kind}-${f.key}`}
+                  className={fieldCls}
+                  placeholder={f.placeholder}
+                  aria-label={f.placeholder}
+                  name={`store-${f.key}`}
+                  type="text"
+                  style={f.secret ? ({ WebkitTextSecurity: "disc" } as CSSProperties) : undefined}
+                  value={values[f.key] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-1p-ignore
+                  data-lpignore="true"
+                />
+              ),
+            )}
+          </div>
+        </div>
+        <div className="sticky bottom-0 flex gap-2 border-t bg-card p-4">
+          <button type="button" onClick={onClose} disabled={busy} className="h-11 rounded-xl border px-4 text-sm font-medium hover:bg-muted">Cancel</button>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={busy || !ready}
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-[0_6px_18px_-8px_var(--primary)] disabled:opacity-50"
+          >
+            {busy && <Loader2 className="size-4 animate-spin" />}
+            {busy ? (kind === "etsy" ? "Opening Etsy…" : "Connecting and importing…") : `Connect ${KIND_LABEL[kind]}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SyncTile({ label, when: at, busy, disabled, onClick, icon: Icon }: { label: string; when: string | null; busy: boolean; disabled: boolean; onClick: () => void; icon: typeof RefreshCw }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-card-2 p-3">
+      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <Icon className="size-3.5" aria-hidden="true" /> {label}
+      </div>
+      <div className="text-sm font-semibold">{ago(at)}</div>
       <button
-        onClick={submit}
-        disabled={busy || !ready}
-        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="mt-auto flex h-8 items-center justify-center gap-1.5 rounded-lg border bg-card text-xs font-semibold hover:border-primary hover:text-primary disabled:opacity-40"
       >
-        {busy && <Loader2 className="size-4 animate-spin" />}
-        {busy ? (kind === "etsy" ? "Opening Etsy…" : "Connecting and importing…") : `Connect ${KIND_LABEL[kind]}`}
+        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Sync now
       </button>
     </div>
   );
 }
 
-function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
+function ChannelCard({ ch, orders, onChange }: { ch: Channel; orders: number; onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const sync = async (what: "orders" | "products" | "stock") => {
     setBusy(what);
@@ -310,127 +378,165 @@ function ChannelCard({ ch, onChange }: { ch: Channel; onChange: () => void }) {
   };
   const v1 = ch.kind === "wix" && !!ch.catalog_version && ch.catalog_version !== "V3_CATALOG";
   const label = KIND_LABEL[ch.kind] ?? "the store";
+  const ok = ch.status === "ok";
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-      <div className="flex items-center gap-2">
-        <Store className="size-5 text-primary" aria-hidden="true" />
-        <div className="min-w-0">
-          <h2 className="truncate font-semibold">{ch.name}</h2>
-          <p className="text-xs text-muted-foreground">{KIND_LABEL[ch.kind] ?? ch.kind} · {ch.listings} options linked</p>
+    <article className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-card)]">
+      <div className="flex items-center gap-3 border-b p-4">
+        <Mark kind={ch.kind} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[15px] font-semibold">{ch.name}</h3>
+          <p className="text-xs text-muted-foreground">{BRAND[ch.kind]?.type ?? "Channel"} · {KIND_LABEL[ch.kind] ?? ch.kind}{ch.currency ? ` · ${ch.currency}` : ""}</p>
         </div>
-        {ch.status === "ok" ? (
-          <span className="ml-auto flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-semibold text-primary">
-            <CheckCircle2 className="size-3.5" /> Connected
-          </span>
-        ) : (
-          <span className="ml-auto flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-1 text-[11px] font-semibold text-destructive">
-            <AlertTriangle className="size-3.5" /> Problem
-          </span>
+        <span className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold", ok ? "bg-[#14a670]/12 text-[#0b8a5a]" : "bg-destructive/12 text-destructive")}>
+          <span aria-hidden="true" className={cn("size-1.5 rounded-full", ok ? "bg-[#14a670]" : "bg-destructive")} />
+          {ok ? "Live" : "Needs attention"}
+        </span>
+      </div>
+      <div className="flex flex-col gap-4 p-4">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-primary-soft p-3">
+            <dt className="text-xs text-muted-foreground">Linked listings</dt>
+            <dd className="m-0 text-xl font-bold">{ch.listings.toLocaleString("en-US")}</dd>
+          </div>
+          <div className="rounded-xl bg-primary-soft p-3">
+            <dt className="text-xs text-muted-foreground">Orders here</dt>
+            <dd className="m-0 text-xl font-bold">{orders.toLocaleString("en-US")}</dd>
+          </div>
+        </dl>
+        {ch.last_error && (
+          <p className="m-0 flex gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 size-4 flex-none" aria-hidden="true" /> {ch.last_error}
+          </p>
         )}
+        {v1 && <p className="m-0 text-sm text-muted-foreground">This store uses the older Wix catalog: orders sync now, products and stock come next.</p>}
+        <div className="grid grid-cols-3 gap-2">
+          <SyncTile label="Orders" icon={ShoppingBag} when={ch.orders_synced_until} busy={busy === "orders"} disabled={!!busy} onClick={() => sync("orders")} />
+          <SyncTile label="Products" icon={Package} when={ch.products_synced_at} busy={busy === "products"} disabled={!!busy || !!v1} onClick={() => sync("products")} />
+          <SyncTile label="Stock" icon={Zap} when={ch.stock_pushed_at} busy={busy === "stock"} disabled={!!busy || !!v1 || !ch.push_stock} onClick={() => sync("stock")} />
+        </div>
+        <div className="flex flex-col divide-y rounded-xl border">
+          <label className="flex items-start gap-3 p-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <b className="font-semibold">Bring in orders</b>
+              <span className="block text-xs text-muted-foreground">Every 30 minutes. Paid orders come off Orchidra stock once, and you get a phone alert.</span>
+            </span>
+            <Switch checked={ch.import_orders} onCheckedChange={(v) => patch({ import_orders: v })} aria-label={`Bring in orders from ${ch.name}`} />
+          </label>
+          <label className="flex items-start gap-3 p-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <b className="font-semibold">Send stock to {label}</b>
+              <span className="block text-xs text-muted-foreground">Off by default. Only options you have counted or moved in Orchidra are sent; the rest stay as they are.</span>
+            </span>
+            <Switch
+              checked={ch.push_stock}
+              disabled={!!v1}
+              aria-label={`Send stock to ${label}`}
+              onCheckedChange={(v) => {
+                if (v && !window.confirm(`Send Orchidra stock to ${label}? Options whose stock you manage in Orchidra will show that exact quantity there; any at 0 show as out of stock.`)) return;
+                patch({ push_stock: v });
+              }}
+            />
+          </label>
+        </div>
+        <button type="button" onClick={disconnect} className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-destructive">
+          <Unplug className="size-3.5" /> Disconnect
+        </button>
       </div>
-      {ch.last_error && <p className="rounded-xl bg-destructive/10 p-2.5 text-sm text-destructive">{ch.last_error}</p>}
-      {v1 && <p className="text-sm text-muted-foreground">This store uses the older Wix catalog: orders sync now, products and stock come next.</p>}
-      <dl className="grid grid-cols-1 gap-1 text-xs text-muted-foreground sm:grid-cols-3">
-        <div>Latest order update: <span className="text-foreground">{when(ch.orders_synced_until)}</span></div>
-        <div>Products imported: <span className="text-foreground">{when(ch.products_synced_at)}</span></div>
-        <div>Stock sent: <span className="text-foreground">{when(ch.stock_pushed_at)}</span></div>
-      </dl>
-      <div className="grid grid-cols-3 gap-2">
-        {(["orders", "products", "stock"] as const).map((w) => (
-          <button
-            key={w}
-            onClick={() => sync(w)}
-            disabled={!!busy || (w !== "orders" && !!v1) || (w === "stock" && !ch.push_stock)}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium disabled:opacity-40"
-          >
-            {busy === w ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            {w === "orders" ? "Orders" : w === "products" ? "Products" : "Stock"}
-          </button>
-        ))}
-      </div>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={ch.import_orders} onChange={(e) => patch({ import_orders: e.target.checked })} />
-        <span>
-          <b>Bring in orders</b>
-          <span className="block text-xs text-muted-foreground">Every 30 minutes. Paid orders come off Orchidra stock once, and you get a phone alert.</span>
-        </span>
-      </label>
-      <label className="flex items-start gap-3 text-sm">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 accent-primary"
-          checked={ch.push_stock}
-          disabled={!!v1}
-          onChange={(e) => {
-            if (
-              e.target.checked &&
-              !window.confirm(
-                `Send Orchidra stock to ${label}? Options whose stock you manage in Orchidra will show that exact quantity there; any at 0 show as out of stock.`,
-              )
-            )
-              return;
-            patch({ push_stock: e.target.checked });
-          }}
-        />
-        <span>
-          <b>Send stock to {label}</b>
-          <span className="block text-xs text-muted-foreground">
-            Off by default. Only options you have counted or moved in Orchidra are sent; the rest stay as they are on the store.
-          </span>
-        </span>
-      </label>
-      <button onClick={disconnect} className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-destructive">
-        <Unplug className="size-3.5" /> Disconnect
-      </button>
-    </div>
+    </article>
   );
 }
 
-function OrderRow({ o, channel }: { o: Order; channel?: Channel }) {
-  const paid = o.payment_status === "PAID";
+function statusOf(o: Order): { label: string; cls: string } {
+  if (o.status === "CANCELED") return { label: "Cancelled", cls: "bg-muted text-muted-foreground" };
+  if (o.payment_status !== "PAID") return { label: "Not paid", cls: "bg-[#e08a3c]/15 text-[#b45f14]" };
+  if (o.fulfillment_status === "FULFILLED") return { label: "Shipped", cls: "bg-[#14a670]/12 text-[#0b8a5a]" };
+  return { label: "Paid · to ship", cls: "bg-primary-soft-2 text-primary" };
+}
+
+function OrdersTable({ orders, channels }: { orders: Order[]; channels: Channel[] }) {
+  const [filter, setFilter] = useState<string>("all");
+  const byId = new Map(channels.map((c) => [c.id, c]));
+  const shown = orders.filter((o) => filter === "all" || o.channel_id === filter);
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border bg-card p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm font-semibold">
-          #{o.number} · {o.buyer_name || o.buyer_email || "Buyer"}
-          {o.country ? ` · ${o.country}` : ""}
-        </span>
-        <span
-          className={cn(
-            "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-            o.status === "CANCELED" ? "bg-muted text-muted-foreground" : paid ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive",
-          )}
-        >
-          {o.status === "CANCELED" ? "Cancelled" : paid ? (o.fulfillment_status === "FULFILLED" ? "Shipped" : "Paid · to ship") : "Not paid"}
-        </span>
+    <section aria-labelledby="ch-orders" className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <h2 id="ch-orders" className="mr-auto text-[15px] font-semibold">Channel orders</h2>
+        <div role="group" aria-label="Filter by channel" className="flex flex-wrap gap-1">
+          {[{ id: "all", name: "All" }, ...channels].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={filter === c.id}
+              onClick={() => setFilter(c.id)}
+              className={cn("min-h-8 rounded-lg px-3 text-xs font-semibold", filter === c.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted")}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="text-[13px] text-muted-foreground">
-        {o.items.map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ""}`).join(" · ")}
-      </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-bold">{money(o.total, o.currency)}</span>
-        <span className="text-xs text-muted-foreground">
-          {channel?.name ?? "Store"} · {o.ordered_at ? new Date(o.ordered_at).toLocaleDateString("en-IN") : ""}
-        </span>
-      </div>
-      {o.stock_note && <p className="text-xs text-muted-foreground">{o.stock_note}</p>}
-      {o.buyer_phone && (
-        <a
-          href={whatsappHref(o.buyer_phone)}
-          target={isSelloraApp() ? undefined : "_blank"}
-          rel="noreferrer"
-          className="self-start text-xs font-medium text-primary"
-        >
-          WhatsApp {o.buyer_phone}
-        </a>
+      {shown.length === 0 ? (
+        <p className="m-0 p-8 text-center text-sm text-muted-foreground">No channel orders yet. They appear here as soon as a connected store gets one.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead>
+              <tr className="border-b bg-card-2 text-left text-xs text-muted-foreground">
+                <th scope="col" className="px-4 py-2.5 font-semibold">Order</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Buyer</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Items</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Status</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.slice(0, 50).map((o) => {
+                const ch = byId.get(o.channel_id);
+                const st = statusOf(o);
+                return (
+                  <tr key={o.id} className="border-b last:border-0 hover:bg-card-2">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        {ch && <Mark kind={ch.kind} size="sm" />}
+                        <div>
+                          <div className="font-semibold">#{o.number}</div>
+                          <div className="text-xs text-muted-foreground">{ch?.name ?? "Store"} · {o.ordered_at ? new Date(o.ordered_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : ""}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{o.buyer_name || o.buyer_email || "Buyer"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {o.country ?? ""}
+                        {o.buyer_phone && (
+                          <>
+                            {o.country ? " · " : ""}
+                            <a href={whatsappHref(o.buyer_phone)} target={isSelloraApp() ? undefined : "_blank"} rel="noreferrer" className="font-medium text-primary">WhatsApp</a>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td className="max-w-[260px] px-4 py-3 text-xs text-muted-foreground">
+                      <span className="line-clamp-2">{o.items.map((i) => `${i.qty} × ${i.name}${i.option ? ` (${i.option})` : ""}`).join(" · ")}</span>
+                      {o.stock_note && <span className="mt-0.5 block text-[11px]">{o.stock_note}</span>}
+                    </td>
+                    <td className="px-4 py-3"><span className={cn("whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold", st.cls)}>{st.label}</span></td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(o.total, o.currency)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
 export function ChannelsManager() {
   const [data, setData] = useState<{ channels: Channel[]; orders: Order[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState<Kind | null>(null);
   const load = useCallback(
     () => api<{ channels: Channel[]; orders: Order[] }>("/api/channels").then(setData, (e: Error) => setError(e.message)),
     [],
@@ -453,34 +559,91 @@ export function ChannelsManager() {
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;
   if (!data) return <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />;
-  const byId = new Map(data.channels.map((c) => [c.id, c]));
+
+  const counts = new Map<string, number>();
+  for (const o of data.orders) counts.set(o.channel_id, (counts.get(o.channel_id) ?? 0) + 1);
+  const connectedKinds = new Set(data.channels.map((c) => c.kind));
+  const listings = data.channels.reduce((n, c) => n + c.listings, 0);
+  const issues = data.channels.filter((c) => c.status !== "ok").length;
+  const toShip = data.orders.filter((o) => o.payment_status === "PAID" && o.fulfillment_status !== "FULFILLED" && o.status !== "CANCELED").length;
+  const stats = [
+    { label: "Connected channels", value: data.channels.length, note: `${Object.keys(FORMS).length} available` },
+    { label: "Linked listings", value: listings, note: "Products in step" },
+    { label: "Orders to ship", value: toShip, note: `${data.orders.length} recent orders` },
+    { label: "Needs attention", value: issues, note: issues ? "Check the channel below" : "All channels healthy", warn: issues > 0 },
+  ];
 
   return (
-    <div className="flex flex-col gap-4">
-      {data.channels.map((c) => (
-        <ChannelCard key={c.id} ch={c} onChange={() => void load()} />
-      ))}
-      {data.channels.length === 0 ? (
-        <ConnectStore onDone={() => void load()} />
-      ) : (
-        <details className="rounded-2xl border bg-card p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Connect another store (Wix, Shopify, WooCommerce, Walmart, Amazon, eBay, Etsy)</summary>
-          <div className="mt-3">
-            <ConnectStore onDone={() => void load()} />
+    <div className="flex flex-col gap-6">
+      {/* summary */}
+      <section aria-label="Channel summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col gap-1 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)]">
+            <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
+            <span className={cn("text-2xl font-bold tabular-nums", s.warn && "text-destructive")}>{s.value.toLocaleString("en-US")}</span>
+            <span className="text-xs text-muted-foreground">{s.note}</span>
           </div>
-        </details>
-      )}
-
-      <ProductFeedCard />
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-bold">Store orders</h2>
-        {data.orders.length === 0 && <p className="text-sm text-muted-foreground">No store orders yet.</p>}
-        {data.orders.map((o) => (
-          <OrderRow key={o.id} o={o} channel={byId.get(o.channel_id)} />
         ))}
       </section>
 
+      {/* connected */}
+      {data.channels.length > 0 && (
+        <section aria-labelledby="ch-yours" className="flex flex-col gap-3">
+          <div className="flex items-end justify-between gap-2">
+            <h2 id="ch-yours" className="m-0 text-[15px] font-semibold">Your channels</h2>
+            <span className="text-xs text-muted-foreground">Orders every 30 minutes · products and stock on demand</span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {data.channels.map((c) => (
+              <ChannelCard key={c.id} ch={c} orders={counts.get(c.id) ?? 0} onChange={() => void load()} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* gallery */}
+      <section aria-labelledby="ch-add" className="flex flex-col gap-3">
+        <div>
+          <h2 id="ch-add" className="m-0 text-[15px] font-semibold">{data.channels.length ? "Add a channel" : "Connect your first channel"}</h2>
+          <p className="m-0 text-xs text-muted-foreground">Sell everywhere from one catalogue. Products, orders and stock stay in step.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {(Object.keys(FORMS) as Kind[]).map((k) => {
+            const on = connectedKinds.has(k);
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setConnecting(k)}
+                className="group flex flex-col gap-3 rounded-2xl border bg-card p-4 text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/40"
+              >
+                <div className="flex items-center gap-3">
+                  <Mark kind={k} />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">{KIND_LABEL[k]}</div>
+                    <div className="text-xs text-muted-foreground">{BRAND[k].type}</div>
+                  </div>
+                  {on && (
+                    <span className="flex items-center gap-1 rounded-full bg-[#14a670]/12 px-2 py-0.5 text-[11px] font-semibold text-[#0b8a5a]">
+                      <CheckCircle2 className="size-3" aria-hidden="true" /> Connected
+                    </span>
+                  )}
+                </div>
+                <p className="m-0 text-[13px] leading-snug text-muted-foreground">{BRAND[k].blurb}</p>
+                <span className="mt-auto inline-flex items-center gap-1 text-[13px] font-semibold text-primary">
+                  {on ? <><Plus className="size-3.5" aria-hidden="true" /> Add another</> : <>Connect <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <OrdersTable orders={data.orders} channels={data.channels} />
+
+      <ProductFeedCard />
+
+      {connecting && <ConnectStore kind={connecting} onDone={() => void load()} onClose={() => setConnecting(null)} />}
     </div>
   );
 }
