@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, ChevronRight, CreditCard, FileText, Globe, Image as ImageIcon, Languages, ListTree, Percent, Plug, Settings2, Store, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, CreditCard, FileText, Globe, Image as ImageIcon, Languages, ListTree, Percent, Plug, Search, Settings2, Store, Wallet, type LucideIcon } from "lucide-react";
 import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { money, unify, useStoreData } from "./store-data";
 import { sourceLabel } from "./store-home";
@@ -190,6 +190,7 @@ export function StoreSettings() {
           { href: "/store/payments", title: "Payments", text: "PayPal checkout on your store", icon: Wallet },
           { href: "/store/discounts", title: "Discounts", text: "Codes buyers use at checkout", icon: Percent },
           { href: "/store/domains", title: "Domains", text: "Your store on your own address", icon: Globe },
+          { href: "/store/seo", title: "SEO & GEO", text: "Google, Bing and AI search: sitemap, schema, llms.txt, location", icon: Search },
           { href: "/store/markets", title: "Languages & currencies", text: "Translate the store and show buyers' currency", icon: Languages },
           { href: "/store/embeds", title: "App embeds", text: "WhatsApp chat button and other add-ons", icon: Plug },
           { href: "/store/marketplaces", title: "Sales channels", text: "Wix, Shopify, Etsy, eBay, Amazon, Walmart", icon: Store },

@@ -10,6 +10,7 @@ import { StoreCustomers } from "@/components/store/store-customers";
 import { ThemesPage } from "@/components/site/themes-page";
 import { StoreContentPanel, type ContentTab } from "@/components/site/store-content";
 import { StoreDomains } from "@/components/site/store-domains";
+import { StoreSeo } from "@/components/site/store-seo";
 import { StorePayments } from "@/components/site/store-orders";
 import { ChannelsManager } from "@/components/channels/channels-manager";
 import { Catalogue, Photos, WebsiteChat } from "@/components/share/share-manager";
@@ -36,7 +37,8 @@ function Section({ section }: { section: string }) {
     const c = CONTENT[section];
     return <StorePage title={c.title} sub={c.sub} wide><StoreContentPanel key={c.tab} tab={c.tab} /></StorePage>;
   }
-  if (section === "domains") return <div className="mx-auto max-w-5xl p-4 md:p-8"><StoreDomains /></div>;
+  if (section === "domains") return <div className="mx-auto w-full max-w-6xl p-4 md:p-8"><StoreDomains /></div>;
+  if (section === "seo") return <div className="mx-auto w-full max-w-6xl p-4 md:p-8"><StoreSeo /></div>;
   if (section === "payments") return <div className="mx-auto max-w-5xl p-4 md:p-8"><StorePayments /></div>;
   if (section === "marketplaces") return <StorePage title="Marketplaces" sub="Wix, Shopify, WooCommerce, BigCommerce, Squarespace, TikTok Shop, Amazon, eBay, Etsy and Walmart: products, orders and stock in step."><ChannelsManager /></StorePage>;
   if (section === "catalogue") return <StorePage title="Catalogue link" sub="A price list buyers can open from WhatsApp."><Catalogue /></StorePage>;

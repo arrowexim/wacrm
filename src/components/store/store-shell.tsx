@@ -60,9 +60,11 @@ const CHANNELS: Item[] = [
     href: "/store/themes",
     label: "Online Store",
     icon: Store,
-    match: ["/store/preferences", "/store/embeds"],
+    match: ["/store/preferences", "/store/embeds", "/store/domains", "/store/seo"],
     children: [
       { href: "/store/themes", label: "Themes" },
+      { href: "/store/domains", label: "Domains" },
+      { href: "/store/seo", label: "SEO & GEO" },
       { href: "/store/preferences", label: "Preferences" },
       { href: "/store/embeds", label: "App embeds" },
     ],
@@ -147,7 +149,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   }, []);
 
   const close = () => setOpen(false);
-  const settingsOn = isOn(path, "/store/settings", ["/store/payments", "/store/domains"]);
+  const settingsOn = isOn(path, "/store/settings", ["/store/payments"]);
 
   const nav = (
     <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#140f22] px-2 pb-2 pt-3 text-white">

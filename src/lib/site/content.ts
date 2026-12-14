@@ -6,6 +6,7 @@
 // ============================================================
 
 import { cleanLink, newId } from './doc'
+import { cleanSeo, defaultSeo, type SeoGeo } from './seo'
 import { cleanUrl } from './config'
 import { cleanMarkets, defaultMarkets, type Markets } from './markets'
 
@@ -58,6 +59,8 @@ export interface StoreContent {
   menus: { main: MenuItem[]; footer: MenuItem[] }
   prefs: Prefs
   embeds: Embeds
+  /** SEO & GEO: search engines, AI search and business location. */
+  seo: SeoGeo
   /** Other languages and currencies. */
   markets: Markets
 }
@@ -112,6 +115,7 @@ export function defaultContent(): StoreContent {
     prefs: { title: '', description: '', share_image: '', password_on: false, password_hash: '', password_message: 'Opening soon.', ga4: '', meta_pixel: '', google_verify: '' },
     embeds: { whatsapp: { on: true, position: 'Right', label: 'Chat with us', message: 'Hi! I have a question.' } },
     markets: defaultMarkets(),
+    seo: defaultSeo(),
   }
 }
 
@@ -206,6 +210,7 @@ export function cleanContent(input: unknown, keepHash = ''): StoreContent {
       },
     },
     markets: cleanMarkets(b.markets),
+    seo: cleanSeo(b.seo),
   }
 }
 

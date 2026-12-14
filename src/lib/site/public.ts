@@ -66,12 +66,24 @@ export function storeMeta(data: StoreData | null, title?: string, description?: 
   return {
     title: { absolute: title ? `${title} | ${site}` : site },
     description: desc,
-    // Store links stay out of search; a store on its own domain is indexed.
-    robots: { index: data.base === '' },
+    // Store links stay out of search; a store on its own domain is indexed unless turned off.
+    robots: { index: data.base === '' && data.content.seo.index },
+    ...(data.content.seo.keywords.length ? { keywords: data.content.seo.keywords } : {}),
     manifest: `${data.base ?? ''}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: site.slice(0, 30), statusBarStyle: 'default' },
     openGraph: { title: title || site, description: desc, siteName: site, ...(img ? { images: [{ url: img }] } : {}) },
-    ...(p.google_verify ? { verification: { google: p.google_verify } } : {}),
+    ...(p.google_verify || data.content.seo.bing_verify || data.content.seo.pinterest_verify
+      ? {
+          verification: {
+            ...(p.google_verify ? { google: p.google_verify } : {}),
+            other: {
+              ...(data.content.seo.bing_verify ? { 'msvalidate.01': data.content.seo.bing_verify } : {}),
+              ...(data.content.seo.pinterest_verify ? { 'p:domain_verify': data.content.seo.pinterest_verify } : {}),
+            },
+          },
+        }
+      : {}),
+    other: geoMeta(data),
     ...(data.doc.theme.favicon ? { icons: { icon: [{ url: data.doc.theme.favicon }] } } : {}),
   }
 }
@@ -98,4 +110,26 @@ export async function checkoutLink(token: string): Promise<{ accountId: string; 
 export async function storeBase(token: string): Promise<string> {
   const h = await headers()
   return h.get('x-orchidra-domain') ? '' : `/c/${token}`
+}
+
+/** Geo meta tags from the business location (region, place and coordinates). */
+function geoMeta(data: StoreData): Record<string, string> {
+  const b = data.content.seo.business
+  const out: Record<string, string> = {}
+  if (b.country) out['geo.region'] = b.region ? `${b.country}-${b.region.slice(0, 3).toUpperCase()}` : b.country
+  if (b.city) out['geo.placename'] = b.city
+  if (b.lat && b.lng) {
+    out['geo.position'] = `${b.lat};${b.lng}`
+    out.ICBM = `${b.lat}, ${b.lng}`
+  }
+  return out
+}
+
+/** Where this request reached the store: its own domain, or the store link on the app. */
+export async function storeOrigin(token: string): Promise<{ origin: string; base: string; ownDomain: boolean }> {
+  const h = await headers()
+  const own = h.get('x-orchidra-domain')
+  if (own) return { origin: `https://${own}`, base: '', ownDomain: true }
+  const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+  return { origin: app, base: `/c/${token}`, ownDomain: false }
 }

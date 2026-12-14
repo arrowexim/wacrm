@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Image as ImageIcon, Link2, Loader2, Megaphone, PenLine, Send,
-  Settings2, Sparkles, Star, Trash2, Upload, Video, X, XCircle,
+  CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Heart, Image as ImageIcon, LayoutDashboard, Link2, Loader2, Megaphone, MessageCircle, PenLine, Plus, Search, Send,
+  Settings2, Share2, Sparkles, Star, Trash2, Upload, Video, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { GoogleTab } from "./google-tab";
@@ -49,6 +49,24 @@ const NET: Record<Network, { label: string; dot: string; chip: string }> = {
   threads: { label: "Threads", dot: "bg-neutral-900 dark:bg-white", chip: "bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white" },
 };
 const SOON: string[] = [];
+/** Caption limits per network (characters). */
+const LIMIT: Record<Network, number> = { facebook: 63206, instagram: 2200, threads: 500, linkedin: 3000, pinterest: 500, google: 1500, tiktok: 2200, youtube: 5000 };
+/** Widely used starting slots (local time). A general guide, not measured from this account. */
+const GOOD_SLOTS: { day: number; hour: number }[] = [
+  { day: 2, hour: 11 }, { day: 3, hour: 13 }, { day: 4, hour: 19 }, { day: 5, hour: 10 }, { day: 6, hour: 11 }, { day: 0, hour: 18 },
+];
+function nextSlots(n = 4, from = new Date()): Date[] {
+  const out: Date[] = [];
+  for (let add = 0; add < 14 && out.length < n; add++) {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + add);
+    for (const sl of GOOD_SLOTS) {
+      if (sl.day !== d.getDay()) continue;
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), sl.hour, 0);
+      if (t.getTime() > from.getTime() + 15 * 60000) out.push(t);
+    }
+  }
+  return out.slice(0, n);
+}
 const STATUS: Record<Post["status"], { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
   scheduled: { label: "Scheduled", cls: "bg-sky-500/10 text-sky-600" },
@@ -71,7 +89,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 /* ---------------------------------------------------------------- composer */
 
-function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube, onDone, editing, clear }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; youtube: YoutubeInfo | null; onDone: () => void; editing: Post | null; clear: () => void }) {
+function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube, onDone, editing, clear, initialAt }: { pages: Page[]; threads: ThreadsInfo | null; linkedin: LinkedinInfo | null; pinterest: PinterestInfo | null; google: GoogleInfo | null; tiktok: TiktokInfo | null; youtube: YoutubeInfo | null; onDone: () => void; editing: Post | null; clear: () => void; initialAt?: Date | null }) {
   const [caption, setCaption] = useState("");
   const [media, setMedia] = useState<Media[]>([]);
   const [networks, setNetworks] = useState<Network[]>(["facebook", "instagram"]);
@@ -86,6 +104,13 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
   const [tkCreator, setTkCreator] = useState<TiktokCreator | null>(null);
   const [videoSec, setVideoSec] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!initialAt || editing) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start a post on the day picked in the calendar
+    setMode("schedule");
+    setAt(localInput(initialAt));
+  }, [initialAt, editing]);
 
   useEffect(() => {
     if (!editing) return;
@@ -262,7 +287,16 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
               ))}
               <span>{(caption.match(/#/g) ?? []).length} hashtags</span>
             </span>
-            <span className={caption.length > 2200 ? "text-red-600" : ""}>{caption.length.toLocaleString()} / 2,200</span>
+            <span className="flex flex-wrap justify-end gap-1.5">
+              {networks.map((n) => {
+                const over = caption.length > LIMIT[n];
+                return (
+                  <span key={n} title={`${NET[n].label}: ${LIMIT[n].toLocaleString()} characters`} className={`flex items-center gap-1 rounded-full px-2 py-0.5 ${over ? "bg-red-500/10 text-red-600" : "bg-muted"}`}>
+                    <span className={`size-1.5 rounded-full ${NET[n].dot}`} />{Math.max(0, LIMIT[n] - caption.length).toLocaleString()}
+                  </span>
+                );
+              })}
+            </span>
           </div>
         </div>
 
@@ -320,6 +354,17 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
           {mode === "schedule" && (
             <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-9 rounded-xl border bg-background px-2 text-sm" />
           )}
+          {mode === "schedule" && (
+            <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">Good times (general guide):</span>
+              {nextSlots().map((d) => (
+                <button key={d.toISOString()} type="button" onClick={() => setAt(localInput(d))}
+                  className={`rounded-full border px-2.5 py-1 ${at === localInput(d) ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted"}`}>
+                  {d.toLocaleString(undefined, { weekday: "short", hour: "numeric" })}
+                </button>
+              ))}
+            </div>
+          )}
           <button type="button" onClick={() => void save()} title={mode !== "draft" && problems.length ? problems[0] : undefined} disabled={!!busy || (mode !== "draft" && (problems.length > 0 || (!connected && networks.some((n) => n !== "threads"))))}
             className="ml-auto flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-fuchsia-600 px-5 text-sm font-semibold text-white shadow disabled:opacity-50">
             {busy === "save" ? <Loader2 className="size-4 animate-spin" /> : mode === "schedule" ? <Clock className="size-4" /> : mode === "draft" ? <PenLine className="size-4" /> : <Send className="size-4" />}
@@ -329,7 +374,8 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
         {mode !== "draft" && problems.length > 0 && <p className="-mt-2 text-xs text-amber-600">{problems.join(" · ")}</p>}
       </div>
 
-      <Preview caption={caption} media={media} name={pages[0]?.instagram_username ?? pages[0]?.page_name ?? "your_business"} />
+      <NetworkPreview networks={networks} caption={caption} media={media}
+        names={{ instagram: pages[0]?.instagram_username ?? "your_business", facebook: pages[0]?.page_name ?? "Your Page", linkedin: linkedin?.name ?? "Your company", threads: threads?.username ?? "your_business", pinterest: pinterest?.board ?? "Your board", google: google?.location ?? "Your business", tiktok: tiktok?.name ?? "your_business", youtube: youtube?.channel ?? "Your channel" }} />
 
       {picker && (
         <ProductPicker
@@ -347,34 +393,79 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
   );
 }
 
-function Preview({ caption, media, name }: { caption: string; media: Media[]; name: string }) {
+function Avatar({ n, size = "size-9" }: { n: Network; size?: string }) {
+  return <span className={`${size} shrink-0 rounded-full ${NET[n].dot} p-[2px]`}><span className="flex size-full items-center justify-center rounded-full bg-card text-[10px] font-bold">{NET[n].label[0]}</span></span>;
+}
+
+function Shot({ m, cls }: { m?: Media; cls: string }) {
+  if (!m) return <div className={`${cls} flex flex-col items-center justify-center gap-2 bg-muted text-muted-foreground`}><ImageIcon className="size-7" /><span className="text-xs">Your photo appears here</span></div>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return m.type === "video" ? <video src={m.url} className={`${cls} object-cover`} muted playsInline /> : <img src={m.url} alt="" className={`${cls} object-cover`} />;
+}
+
+/** One preview per picked network, laid out the way that network shows a post. */
+function NetworkPreview({ networks, caption, media, names }: { networks: Network[]; caption: string; media: Media[]; names: Record<Network, string> }) {
+  const list = networks.length ? networks : (["instagram"] as Network[]);
+  const [pick, setPick] = useState<Network>(list[0]);
+  const n = list.includes(pick) ? pick : list[0];
+  const cut = caption.length > LIMIT[n] ? caption.slice(0, LIMIT[n]) : caption;
+  const text = cut || <span className="text-muted-foreground">Your caption…</span>;
   const first = media[0];
+  const name = names[n];
   return (
     <div className="lg:sticky lg:top-4 lg:self-start">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Preview</p>
-      <div className="overflow-hidden rounded-3xl border bg-card shadow-sm">
-        <div className="flex items-center gap-2 px-3 py-2.5">
-          <span className="size-8 rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 p-[2px]"><span className="block size-full rounded-full bg-card" /></span>
-          <span className="text-sm font-semibold">{name}</span>
-        </div>
-        <div className="relative aspect-square bg-muted">
-          {first ? (
-            first.type === "video" ? (
-              <video src={first.url} className="size-full object-cover" muted playsInline />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={first.url} alt="" className="size-full object-cover" />
-            )
-          ) : (
-            <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"><ImageIcon className="size-8" /><span className="text-xs">Your photo appears here</span></div>
-          )}
-          {media.length > 1 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">1/{media.length}</span>}
-        </div>
-        <div className="max-h-60 overflow-y-auto px-3 py-3 text-sm">
-          <span className="font-semibold">{name} </span>
-          <span className="whitespace-pre-wrap">{caption || <span className="text-muted-foreground">Your caption…</span>}</span>
-        </div>
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Preview</p>
+        <span className="text-[11px] text-muted-foreground">How it looks on each network</span>
       </div>
+      <div className="mb-2 flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1">
+        {list.map((x) => (
+          <button key={x} type="button" onClick={() => setPick(x)} aria-pressed={n === x}
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs transition ${n === x ? "bg-card font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+            <span className={`size-2 rounded-full ${NET[x].dot}`} />{NET[x].label}
+          </button>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-3xl border bg-card shadow-[var(--shadow-card)]">
+        {n === "tiktok" || n === "youtube" ? (
+          <div className="relative mx-auto aspect-[9/16] max-h-[520px] bg-black text-white">
+            <Shot m={first} cls="absolute inset-0 size-full" />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pr-14">
+              <p className="text-sm font-semibold">@{name}</p>
+              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs">{cut || "Your caption…"}</p>
+            </div>
+            <div className="absolute bottom-16 right-3 flex flex-col items-center gap-4 text-xs"><Heart className="size-6" /><MessageCircle className="size-6" /><Share2 className="size-6" /></div>
+          </div>
+        ) : n === "pinterest" ? (
+          <div className="p-3">
+            <Shot m={first} cls="aspect-[2/3] w-full rounded-2xl" />
+            <p className="mt-2 line-clamp-2 text-sm font-semibold">{cut.split("\n")[0] || "Pin title"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{name}</p>
+          </div>
+        ) : n === "instagram" ? (
+          <>
+            <div className="flex items-center gap-2 px-3 py-2.5"><Avatar n={n} size="size-8" /><span className="text-sm font-semibold">{name}</span></div>
+            <div className="relative"><Shot m={first} cls="aspect-square w-full" />{media.length > 1 && <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">1/{media.length}</span>}</div>
+            <div className="flex gap-3 px-3 pt-2.5"><Heart className="size-5" /><MessageCircle className="size-5" /><Send className="size-5" /></div>
+            <div className="max-h-56 overflow-y-auto px-3 py-2 text-sm"><span className="font-semibold">{name} </span><span className="whitespace-pre-wrap">{text}</span></div>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 px-3 py-3">
+              <Avatar n={n} />
+              <div className="min-w-0"><p className="truncate text-sm font-semibold">{name}</p><p className="text-[11px] text-muted-foreground">Just now · {NET[n].label}</p></div>
+            </div>
+            <div className={`max-h-56 overflow-y-auto px-3 pb-3 text-sm ${n === "threads" ? "" : ""}`}><p className="whitespace-pre-wrap">{text}</p></div>
+            {(first || n !== "threads") && <Shot m={first} cls={n === "linkedin" || n === "google" ? "aspect-[1.91/1] w-full" : "aspect-[4/5] w-full"} />}
+            <div className="flex justify-around border-t px-3 py-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1"><Heart className="size-4" /> {n === "linkedin" ? "Like" : n === "google" ? "Call" : "Like"}</span>
+              <span className="flex items-center gap-1"><MessageCircle className="size-4" /> {n === "google" ? "Learn more" : "Comment"}</span>
+              <span className="flex items-center gap-1"><Share2 className="size-4" /> Share</span>
+            </div>
+          </>
+        )}
+      </div>
+      {caption.length > LIMIT[n] && <p className="mt-2 text-xs text-red-600">{NET[n].label} takes {LIMIT[n].toLocaleString()} characters; the preview is cut there.</p>}
     </div>
   );
 }
@@ -415,55 +506,228 @@ function ProductPicker({ onClose, onPick }: { onClose: () => void; onPick: (p: {
 
 /* ---------------------------------------------------------------- calendar */
 
-function Calendar({ posts, onOpen }: { posts: Post[]; onOpen: (p: Post) => void }) {
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+function Calendar({ posts, onOpen, onNew }: { posts: Post[]; onOpen: (p: Post) => void; onNew: (d: Date) => void }) {
+  const [view, setView] = useState<"month" | "week">("month");
+  const [anchor, setAnchor] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; });
+  const [only, setOnly] = useState<Network | "all">("all");
   const days = useMemo(() => {
-    const start = new Date(month);
+    if (view === "week") {
+      const start = new Date(anchor);
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      return Array.from({ length: 7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    }
+    const start = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
     start.setDate(1 - ((start.getDay() + 6) % 7));
     return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-  }, [month]);
+  }, [anchor, view]);
   const byDay = useMemo(() => {
     const m = new Map<string, Post[]>();
     for (const p of posts) {
+      if (only !== "all" && !p.networks.includes(only)) continue;
       const k = when(p).toDateString();
       m.set(k, [...(m.get(k) ?? []), p]);
     }
+    for (const l of m.values()) l.sort((x, y) => when(x).getTime() - when(y).getTime());
     return m;
-  }, [posts]);
-  const today = new Date().toDateString();
+  }, [posts, only]);
+  const move = (dir: number) => setAnchor((a) => (view === "week" ? new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
+  const [now] = useState(() => Date.now());
+  const today = new Date(now).toDateString();
+  const title = view === "week"
+    ? `${days[0].toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+    : anchor.toLocaleString(undefined, { month: "long", year: "numeric" });
   return (
-    <div className="rounded-3xl border bg-card p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-2">
-        <h3 className="text-lg font-semibold">{month.toLocaleString(undefined, { month: "long", year: "numeric" })}</h3>
-        <div className="ml-auto flex gap-1">
-          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronLeft className="size-4" /></button>
-          <button type="button" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }} className="rounded-lg border px-2.5 text-sm hover:bg-muted">Today</button>
-          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronRight className="size-4" /></button>
+    <div className="rounded-3xl border bg-card p-4 shadow-[var(--shadow-card)]">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h3 className="font-display text-2xl">{title}</h3>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <select value={only} onChange={(e) => setOnly(e.target.value as Network | "all")} aria-label="Network" className="h-9 rounded-lg border bg-background px-2 text-sm">
+            <option value="all">All networks</option>
+            {(Object.keys(NET) as Network[]).map((n) => <option key={n} value={n}>{NET[n].label}</option>)}
+          </select>
+          <div className="flex rounded-lg border p-0.5">
+            {(["month", "week"] as const).map((v) => (
+              <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={`rounded-md px-3 py-1 text-sm capitalize ${view === v ? "bg-foreground text-background" : ""}`}>{v}</button>
+            ))}
+          </div>
+          <button type="button" aria-label="Previous" onClick={() => move(-1)} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronLeft className="size-4" /></button>
+          <button type="button" onClick={() => { const d = new Date(); d.setHours(0, 0, 0, 0); setAnchor(d); }} className="h-9 rounded-lg border px-2.5 text-sm hover:bg-muted">Today</button>
+          <button type="button" aria-label="Next" onClick={() => move(1)} className="rounded-lg border p-1.5 hover:bg-muted"><ChevronRight className="size-4" /></button>
         </div>
       </div>
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border bg-border text-xs">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="bg-muted/60 px-2 py-1.5 font-medium text-muted-foreground">{d}</div>)}
         {days.map((d) => {
           const list = byDay.get(d.toDateString()) ?? [];
-          const other = d.getMonth() !== month.getMonth();
+          const other = view === "month" && d.getMonth() !== anchor.getMonth();
+          const past = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() < now;
+          const max = view === "week" ? 12 : 3;
           return (
-            <div key={d.toISOString()} className={`min-h-24 bg-card p-1.5 ${other ? "opacity-40" : ""}`}>
-              <span className={`inline-flex size-6 items-center justify-center rounded-full ${d.toDateString() === today ? "bg-primary font-semibold text-primary-foreground" : ""}`}>{d.getDate()}</span>
+            <div key={d.toISOString()} className={`group relative bg-card p-1.5 ${view === "week" ? "min-h-72" : "min-h-28"} ${other ? "opacity-40" : ""}`}>
+              <div className="flex items-center justify-between">
+                <span className={`inline-flex size-6 items-center justify-center rounded-full ${d.toDateString() === today ? "bg-primary font-semibold text-primary-foreground" : ""}`}>{d.getDate()}</span>
+                {!past && (
+                  <button type="button" aria-label={`New post on ${d.toDateString()}`} onClick={() => { const t = new Date(d); t.setHours(11, 0, 0, 0); if (t.getTime() < now) t.setTime(now + 3600_000); onNew(t); }}
+                    className="flex size-6 items-center justify-center rounded-full text-muted-foreground opacity-0 transition hover:bg-primary hover:text-primary-foreground focus:opacity-100 group-hover:opacity-100">
+                    <Plus className="size-3.5" />
+                  </button>
+                )}
+              </div>
               <div className="mt-1 flex flex-col gap-1">
-                {list.slice(0, 3).map((p) => (
-                  <button key={p.id} type="button" onClick={() => onOpen(p)} className={`flex items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-left ${STATUS[p.status].cls}`}>
+                {list.slice(0, max).map((p) => (
+                  <button key={p.id} type="button" onClick={() => onOpen(p)} className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-left ${STATUS[p.status].cls}`}>
                     {p.media[0]?.type === "image" && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.media[0].url} alt="" className="size-4 shrink-0 rounded object-cover" />
+                      <img src={p.media[0].url} alt="" className={`${view === "week" ? "size-7" : "size-4"} shrink-0 rounded object-cover`} />
                     )}
-                    <span className="truncate">{when(p).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} {p.caption.slice(0, 30)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1">
+                        <span className="font-medium">{when(p).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>
+                        <span className="flex -space-x-0.5">{p.networks.slice(0, 4).map((n) => <span key={n} className={`size-1.5 rounded-full ring-1 ring-card ${NET[n].dot}`} />)}</span>
+                      </span>
+                      <span className={`block truncate ${view === "week" ? "" : "hidden xl:block"}`}>{p.caption.slice(0, 60)}</span>
+                    </span>
                   </button>
                 ))}
-                {list.length > 3 && <span className="px-1 text-muted-foreground">+{list.length - 3} more</span>}
+                {list.length > max && <span className="px-1 text-muted-foreground">+{list.length - max} more</span>}
               </div>
             </div>
           );
         })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+        {(["scheduled", "published", "draft", "failed"] as const).map((k) => <span key={k} className="flex items-center gap-1"><span className={`size-2 rounded-full ${STATUS[k].cls}`} />{STATUS[k].label}</span>)}
+        <span>Hover a day and press + to plan a post on it.</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- overview */
+
+function Overview({ posts, connected, onCreate, onOpen, go }: { posts: Post[] | null; connected: Record<Network, boolean>; onCreate: () => void; onOpen: (p: Post) => void; go: (t: "calendar" | "posts" | "settings") => void }) {
+  const [now] = useState(() => Date.now());
+  const list = useMemo(() => posts ?? [], [posts]);
+  const data = useMemo(() => {
+    const day = 864e5;
+    const week = list.filter((p) => p.status === "scheduled" && when(p).getTime() >= now && when(p).getTime() < now + 7 * day).length;
+    const done = list.filter((p) => ["published", "partial", "failed"].includes(p.status) && when(p).getTime() > now - 30 * day);
+    const ok = done.filter((p) => p.status !== "failed").length;
+    const rate = done.length ? Math.round((ok / done.length) * 100) : null;
+    const upcoming = list.filter((p) => p.status === "scheduled" && when(p).getTime() >= now).sort((a, b) => when(a).getTime() - when(b).getTime()).slice(0, 5);
+    const bars = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(now - (13 - i) * day);
+      const key = d.toDateString();
+      return { d, n: list.filter((p) => (p.status === "published" || p.status === "partial") && when(p).toDateString() === key).length };
+    });
+    const mix = (Object.keys(NET) as Network[]).map((n) => ({ n, c: list.filter((p) => p.networks.includes(n) && when(p).getTime() > now - 30 * day).length })).filter((x) => x.c > 0).sort((a, b) => b.c - a.c);
+    const heat: number[][] = Array.from({ length: 7 }, () => Array(6).fill(0));
+    for (const p of list) {
+      if (!(p.status === "published" || p.status === "partial")) continue;
+      const t = when(p);
+      heat[(t.getDay() + 6) % 7][Math.floor(t.getHours() / 4)]++;
+    }
+    return { week, rate, ok, drafts: list.filter((p) => p.status === "draft").length, failed: list.filter((p) => p.status === "failed").length, upcoming, bars, mix, heat };
+  }, [list, now]);
+  const maxBar = Math.max(1, ...data.bars.map((b) => b.n));
+  const maxMix = Math.max(1, ...data.mix.map((m) => m.c));
+  const maxHeat = Math.max(1, ...data.heat.flat());
+  const card = "rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]";
+  if (posts === null) return <Loader2 className="size-5 animate-spin" />;
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:col-span-3 lg:grid-cols-4">
+        {[
+          { l: "Scheduled · next 7 days", v: data.week, go: "calendar" as const },
+          { l: "Published · 30 days", v: data.ok, go: "posts" as const },
+          { l: "Success rate · 30 days", v: data.rate === null ? "—" : `${data.rate}%`, go: "posts" as const },
+          { l: "Drafts / failed", v: `${data.drafts} / ${data.failed}`, go: "posts" as const },
+        ].map((k) => (
+          <button key={k.l} type="button" onClick={() => go(k.go)} className={`${card} text-left transition hover:-translate-y-0.5`}>
+            <p className="text-xs text-muted-foreground">{k.l}</p>
+            <p className="mt-2 font-display text-4xl">{k.v}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className={`${card} lg:col-span-2`}>
+        <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Publishing activity</h3><span className="text-xs text-muted-foreground">Posts published per day · last 14 days</span></div>
+        <div className="flex h-40 items-end gap-1.5">
+          {data.bars.map((b) => (
+            <div key={b.d.toISOString()} className="flex flex-1 flex-col items-center gap-1" title={`${b.d.toLocaleDateString()}: ${b.n}`}>
+              <div className="w-full rounded-t-md bg-gradient-to-t from-primary to-[var(--primary-2,#e64bd8)]" style={{ height: `${(b.n / maxBar) * 100}%`, minHeight: b.n ? 6 : 2, opacity: b.n ? 1 : 0.15 }} />
+              <span className="text-[10px] text-muted-foreground">{b.d.getDate()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={card}>
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Up next</h3><button type="button" onClick={() => go("calendar")} className="text-xs text-primary underline">Calendar</button></div>
+        {data.upcoming.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground">Nothing scheduled.<button type="button" onClick={onCreate} className="flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Plus className="size-4" /> Plan a post</button></div>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {data.upcoming.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => onOpen(p)} className="flex w-full items-center gap-3 rounded-2xl p-1.5 text-left hover:bg-muted">
+                  <span className="size-11 shrink-0 overflow-hidden rounded-xl bg-muted">
+                    {p.media[0]?.type === "image" && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.media[0].url} alt="" className="size-full object-cover" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{p.caption || "No caption"}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{fmt(when(p))}<span className="flex gap-0.5">{p.networks.map((n) => <span key={n} className={`size-1.5 rounded-full ${NET[n].dot}`} />)}</span></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className={card}>
+        <h3 className="mb-3 font-semibold">Channels</h3>
+        <ul className="flex flex-col gap-2">
+          {(Object.keys(NET) as Network[]).map((n) => (
+            <li key={n} className="flex items-center gap-3">
+              <Avatar n={n} size="size-8" />
+              <span className="flex-1 text-sm">{NET[n].label}</span>
+              {connected[n] ? <span className="flex items-center gap-1 text-xs text-emerald-600"><CheckCircle2 className="size-3.5" /> Connected</span> : <button type="button" onClick={() => go("settings")} className="text-xs text-primary underline">Connect</button>}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={card}>
+        <h3 className="mb-3 font-semibold">Network mix · 30 days</h3>
+        {data.mix.length === 0 ? <p className="text-sm text-muted-foreground">No posts in the last 30 days.</p> : (
+          <ul className="flex flex-col gap-2.5">
+            {data.mix.map((m) => (
+              <li key={m.n} className="text-sm">
+                <div className="mb-1 flex justify-between"><span>{NET[m.n].label}</span><span className="text-muted-foreground">{m.c}</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${NET[m.n].dot}`} style={{ width: `${(m.c / maxMix) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className={card}>
+        <h3 className="font-semibold">When you post</h3>
+        <p className="mb-3 text-xs text-muted-foreground">Your published posts by day and time of day.</p>
+        <div className="grid grid-cols-[auto_repeat(6,1fr)] gap-1 text-[10px] text-muted-foreground">
+          <span />
+          {["0–4", "4–8", "8–12", "12–16", "16–20", "20–24"].map((h) => <span key={h} className="text-center">{h}</span>)}
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
+            <Fragment key={d}>
+              <span className="pr-1">{d}</span>
+              {data.heat[i].map((v, j) => <span key={j} title={`${v} posts`} className="aspect-square rounded bg-primary" style={{ opacity: v ? 0.2 + (v / maxHeat) * 0.8 : 0.06 }} />)}
+            </Fragment>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -1378,8 +1642,45 @@ function SettingsTab() {
 
 /* ---------------------------------------------------------------- app */
 
+function PostsList({ posts, onChanged, onEdit }: { posts: Post[] | null; onChanged: () => void; onEdit: (p: Post) => void }) {
+  const [status, setStatus] = useState<Post["status"] | "all">("all");
+  const [net, setNet] = useState<Network | "all">("all");
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => (posts ?? []).filter((p) =>
+    (status === "all" || p.status === status || (status === "published" && p.status === "partial")) &&
+    (net === "all" || p.networks.includes(net)) &&
+    (!q.trim() || p.caption.toLowerCase().includes(q.trim().toLowerCase()))), [posts, status, net, q]);
+  const count = (k: Post["status"]) => (posts ?? []).filter((p) => p.status === k || (k === "published" && p.status === "partial")).length;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 shadow-sm">
+        {(["all", "scheduled", "published", "draft", "failed"] as const).map((k) => (
+          <button key={k} type="button" onClick={() => setStatus(k)} aria-pressed={status === k}
+            className={`rounded-full px-3 py-1.5 text-sm ${status === k ? "bg-foreground text-background" : "hover:bg-muted"}`}>
+            {k === "all" ? "All" : STATUS[k].label} <span className="opacity-60">{k === "all" ? (posts ?? []).length : count(k)}</span>
+          </button>
+        ))}
+        <span className="flex-1" />
+        <select value={net} onChange={(e) => setNet(e.target.value as Network | "all")} aria-label="Network" className="h-9 rounded-lg border bg-background px-2 text-sm">
+          <option value="all">All networks</option>
+          {(Object.keys(NET) as Network[]).map((n) => <option key={n} value={n}>{NET[n].label}</option>)}
+        </select>
+        <label className="relative">
+          <span className="sr-only">Search captions</span>
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search captions" className="h-9 w-48 rounded-lg border bg-background pl-8 pr-2 text-sm" />
+        </label>
+      </div>
+      {posts === null && <Loader2 className="size-5 animate-spin" />}
+      {posts && shown.length === 0 && <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">{posts.length ? "No posts match these filters." : "No posts yet. Create your first one."}</p>}
+      {shown.map((p) => <PostCard key={p.id} p={p} onChanged={onChanged} onEdit={onEdit} />)}
+    </div>
+  );
+}
+
 export function SocialApp() {
-  const [tab, setTab] = useState<"create" | "calendar" | "posts" | "google" | "settings">("create");
+  const [tab, setTab] = useState<"overview" | "create" | "calendar" | "posts" | "google" | "settings">("overview");
+  const [startAt, setStartAt] = useState<Date | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const th = q.get("threads");
@@ -1442,7 +1743,13 @@ export function SocialApp() {
   }, [posts, loadedAt]);
 
   const edit = (p: Post) => { setEditing(p); setTab("create"); };
+  const open = (p: Post) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"));
+  const connected: Record<Network, boolean> = {
+    facebook: pages.length > 0, instagram: !!pages[0]?.instagram_username, threads: !!threads, linkedin: !!linkedin,
+    pinterest: !!pinterest, google: !!google, tiktok: !!tiktok, youtube: !!youtube,
+  };
   const TABS = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "create", label: "Create", icon: PenLine },
     { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "posts", label: "Posts", icon: Megaphone },
@@ -1451,46 +1758,54 @@ export function SocialApp() {
   ] as const;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-500 p-5 text-white shadow-lg sm:p-6">
-        <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-        <div className="relative flex flex-wrap items-end gap-4">
-          <div>
-            <p className="flex items-center gap-2 text-sm/none opacity-90"><Megaphone className="size-4" /> Social marketing</p>
-            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Post, schedule and grow</h1>
-            <p className="mt-1 text-sm opacity-90">
-              {pages.length ? `Connected: ${pages[0].page_name ?? "Facebook Page"}${pages[0].instagram_username ? ` · @${pages[0].instagram_username}` : ""}${threads?.username ? ` · Threads @${threads.username}` : ""}` : "Connect your Facebook Page and Instagram in Settings"}
-            </p>
-          </div>
-          <div className="ml-auto grid grid-cols-4 gap-2 text-center">
-            {[["Scheduled", stats.scheduled], ["Posted (30d)", stats.published], ["Drafts", stats.drafts], ["Failed", stats.failed]].map(([l, v]) => (
-              <div key={l as string} className="rounded-2xl bg-white/15 px-3 py-2 backdrop-blur">
-                <p className="text-xl font-bold">{v as number}</p>
-                <p className="text-[11px] opacity-90">{l as string}</p>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+      <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-5 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.6)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-[#e64bd8]/25 blur-3xl" />
+        <div className="relative flex flex-wrap items-end gap-5">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Megaphone className="size-3.5" /> Social studio</p>
+            <h1 className="mt-2 font-display text-4xl leading-none sm:text-5xl">Plan, publish, grow.</h1>
+            <div className="mt-4 flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {(Object.keys(NET) as Network[]).map((n) => (
+                  <span key={n} title={`${NET[n].label}: ${connected[n] ? "connected" : "not connected"}`} className={`size-8 rounded-full p-[2px] ring-2 ring-[#140f22] ${connected[n] ? NET[n].dot : "bg-white/15"}`}>
+                    <span className="flex size-full items-center justify-center rounded-full bg-[#140f22] text-[10px] font-bold">{NET[n].label[0]}</span>
+                  </span>
+                ))}
               </div>
-            ))}
+              <span className="text-sm text-white/70">{Object.values(connected).filter(Boolean).length} of 8 channels connected</span>
+            </div>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[["Scheduled", stats.scheduled], ["Posted 30d", stats.published], ["Drafts", stats.drafts], ["Failed", stats.failed]].map(([l, v]) => (
+                <div key={l as string} className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 backdrop-blur">
+                  <p className="font-display text-2xl">{v as number}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-white/60">{l as string}</p>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => { setEditing(null); setStartAt(null); setTab("create"); }} className="flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-semibold text-[#140f22] shadow-lg hover:bg-white/90">
+              <Plus className="size-4" /> Create post
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1">
+      <div className="sticky top-16 z-10 flex gap-1 overflow-x-auto rounded-2xl border bg-card/90 p-1 shadow-sm backdrop-blur">
         {TABS.map((t) => (
-          <button key={t.id} type="button" onClick={() => setTab(t.id)}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${tab === t.id ? "bg-primary font-medium text-primary-foreground shadow" : "text-muted-foreground hover:bg-muted"}`}>
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-pressed={tab === t.id}
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${tab === t.id ? "bg-foreground font-medium text-background shadow" : "text-muted-foreground hover:bg-muted"}`}>
             <t.icon className="size-4" />{t.label}
           </button>
         ))}
       </div>
 
-      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} tiktok={tiktok} youtube={youtube} editing={editing} clear={() => setEditing(null)} onDone={() => { void load(); }} />}
-      {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={(p) => (["draft", "scheduled", "failed"].includes(p.status) ? edit(p) : setTab("posts"))} /> : <Loader2 className="size-5 animate-spin" />)}
-      {tab === "posts" && (
-        <div className="flex flex-col gap-2">
-          {posts === null && <Loader2 className="size-5 animate-spin" />}
-          {posts?.length === 0 && <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No posts yet. Create your first one.</p>}
-          {posts?.map((p) => <PostCard key={p.id} p={p} onChanged={() => void load()} onEdit={edit} />)}
-        </div>
-      )}
+      {tab === "overview" && <Overview posts={posts} connected={connected} onCreate={() => setTab("create")} onOpen={open} go={setTab} />}
+      {tab === "create" && <Composer pages={pages} threads={threads} linkedin={linkedin} pinterest={pinterest} google={google} tiktok={tiktok} youtube={youtube} editing={editing} initialAt={startAt} clear={() => { setEditing(null); setStartAt(null); }} onDone={() => { void load(); }} />}
+      {tab === "calendar" && (posts ? <Calendar posts={posts} onOpen={open} onNew={(d) => { setEditing(null); setStartAt(d); setTab("create"); }} /> : <Loader2 className="size-5 animate-spin" />)}
+      {tab === "posts" && <PostsList posts={posts} onChanged={() => void load()} onEdit={edit} />}
       {tab === "google" && <GoogleTab />}
       {tab === "settings" && <SettingsTab />}
     </div>
