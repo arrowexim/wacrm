@@ -75,6 +75,10 @@ function fieldSpec(f: Field): string {
     case 'image':
     case 'video':
       return `${f.id}: (${f.type}; you cannot set this)`
+    case 'css':
+      return `${f.id}: CSS for this section only (plain declarations or rules)`
+    case 'heading':
+      return ''
   }
 }
 
@@ -109,9 +113,9 @@ function catalog(template: TemplateId): string {
     if (d.templates && !d.templates.includes(template)) continue
     const flags = [d.group !== 'template' ? `${d.group} only` : '', d.single ? 'one only' : '', d.required ? 'cannot remove' : ''].filter(Boolean)
     lines.push(`- ${type} — ${d.name}${flags.length ? ` (${flags.join(', ')})` : ''}: ${d.description}`)
-    if (d.fields.length) lines.push(`    fields: ${d.fields.map(fieldSpec).join('; ')}`)
+    if (d.fields.length) lines.push(`    fields: ${d.fields.map(fieldSpec).filter(Boolean).join('; ')}`)
     for (const [bt, bd] of Object.entries(d.blocks ?? {})) {
-      lines.push(`    block ${bt}${bd.limit ? ` (max ${bd.limit})` : ''}: ${bd.fields.map(fieldSpec).join('; ') || 'no fields'}`)
+      lines.push(`    block ${bt}${bd.limit ? ` (max ${bd.limit})` : ''}: ${bd.fields.map(fieldSpec).filter(Boolean).join('; ') || 'no fields'}`)
     }
   }
   return lines.join('\n')

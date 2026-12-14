@@ -21,6 +21,24 @@ export interface FieldCtx {
   linkOptions: { value: string; label: string }[];
 }
 
+function CssField({ label, value, onChange }: { label: string; value: string; onChange: (v: unknown, typing?: boolean) => void }) {
+  const [open, setOpen] = useState(!!value);
+  return (
+    <div className="-mx-4 border-t border-[#ebebeb] px-4 pt-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between text-[13px] font-semibold text-[#1a1a1a]">
+        {label}
+        <span aria-hidden="true" className={cn("transition-transform", open && "rotate-180")}>⌄</span>
+      </button>
+      {open && (
+        <label className="mt-2 flex flex-col gap-1.5 text-xs text-[#616161]">
+          Applies to this section only. Write declarations (color: red;) or rules (h2 {"{"} font-size: 40px {"}"}).
+          <textarea rows={6} spellCheck={false} className={cn(input, "h-auto py-2 font-mono text-xs leading-relaxed")} value={value} maxLength={4000} placeholder={"h2 { letter-spacing: .02em; }"} onChange={(e) => onChange(e.target.value, true)} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function FieldControl({ field, value, onChange, ctx }: { field: Field; value: unknown; onChange: (v: unknown, typing?: boolean) => void; ctx: FieldCtx }) {
   const id = `f-${field.id}`;
   switch (field.type) {
@@ -127,6 +145,10 @@ export function FieldControl({ field, value, onChange, ctx }: { field: Field; va
         </label>
       );
     }
+    case "heading":
+      return <h3 className="-mx-4 mt-2 border-t border-[#ebebeb] px-4 pt-4 text-[13px] font-semibold text-[#1a1a1a]">{field.label}</h3>;
+    case "css":
+      return <CssField label={field.label} value={String(value ?? "")} onChange={onChange} />;
     case "collection":
       return (
         <label className="grid grid-cols-[110px_1fr] items-center gap-2 text-[13px] text-[#303030]">

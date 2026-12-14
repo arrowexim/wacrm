@@ -294,6 +294,10 @@ export function cleanField(f: Field, v: unknown): unknown {
     }
     case 'video':
       return cleanVideo(v)
+    case 'heading':
+      return undefined
+    case 'css':
+      return cleanCss(typeof v === 'string' ? v.slice(0, 4000) : '')
     case 'collection': {
       const s = str(v, 60)
       return s === 'all' || /^[a-z0-9][a-z0-9-]{0,59}$/.test(s) ? s : (f.default ?? 'all')
@@ -304,7 +308,7 @@ export function cleanField(f: Field, v: unknown): unknown {
 function cleanSettings(fields: Field[], raw: unknown): Record<string, unknown> {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const out: Record<string, unknown> = {}
-  for (const f of fields) out[f.id] = cleanField(f, r[f.id])
+  for (const f of fields) if (f.type !== 'heading') out[f.id] = cleanField(f, r[f.id])
   return out
 }
 

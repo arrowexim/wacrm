@@ -197,55 +197,29 @@ function Grid({ cols, children, className = "gap-3" }: { cols: number; children:
   );
 }
 
+/** Scope a section's own CSS to it: rules get the section prefix, bare declarations apply to the section. */
+export function scopeCss(raw: string, scope: string): string {
+  const css = cleanCss(raw)
+  if (!css.includes("{")) return `${scope}{${css}}`
+  return css.replace(/([^{}@]+)\{([^{}]*)\}/g, (_m, sel: string, body: string) => {
+    const scoped = sel
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => (x === ":scope" || x === "&" ? scope : `${scope} ${x}`))
+      .join(", ")
+    return `${scoped}{${body}}`
+  })
+}
+
 // ---------- sections ----------
 function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
   const st = sec.settings;
   switch (sec.type) {
-    case "announcement_bar": {
-      const items = sec.blocks.filter((b) => b.on && s(b.settings.text));
-      if (!items.length) return null;
-      return (
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-[0.12em]">
-          {items.map((b) => (s(b.settings.link) ? <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline" style={{ color: "inherit" }}>{s(b.settings.text)}</a> : <span key={b.id}>{s(b.settings.text)}</span>))}
-        </div>
-      );
-    }
-    case "header": {
-      const fromMenu = st.menu !== "Links in this section";
-      const links = (fromMenu ? ctx.data.content.menus.main.map((m, i) => ({ id: `m${i}`, on: true, type: "link", settings: { label: m.label, link: m.link } })) : sec.blocks).filter((b) => b.on && s(b.settings.label));
-      const center = st.logo_position === "Center";
-      return (
-        <Wrap>
-          <div className={`relative flex items-center justify-between gap-6 py-4 ${center ? "@3xl:flex-col @3xl:gap-3" : ""}`}>
-            <a href={href(ctx, "/")} className="flex flex-col items-center no-underline" style={{ color: "var(--text)" }}>
-              {s(st.logo) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={s(st.logo)} alt={s(st.logo_text) || ctx.data.title} className="max-h-14 w-auto" />
-              ) : (
-                <span className="whitespace-nowrap text-2xl" style={HEAD_STYLE}>{s(st.logo_text) || ctx.data.title}</span>
-              )}
-              {s(st.tagline) && <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.18em] opacity-70">{s(st.tagline)}</span>}
-            </a>
-            <nav aria-label="Main menu" className="hidden flex-wrap gap-x-6 gap-y-2 text-sm uppercase tracking-[0.12em] @3xl:flex">
-              {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
-            </nav>
-            {/* Language and currency: beside the menu on wide screens (top right when the logo is centred), inside the menu on phones. */}
-            <div className={`hidden items-center gap-2 @3xl:flex ${center ? "@3xl:absolute @3xl:right-0 @3xl:top-4" : ""}`}>
-              {st.search !== false && <a href={href(ctx, "/search")} aria-label={ctx.t("Search")} className="inline-flex size-11 items-center justify-center no-underline" style={{ color: "var(--text)" }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></a>}
-              <LocaleSwitch ctx={ctx} />
-            </div>
-            <details className="relative @3xl:hidden">
-              <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center text-xl">☰</summary>
-              <div className="absolute right-0 top-12 z-40 flex min-w-48 flex-col rounded-xl p-2 shadow-xl" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
-                {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="min-h-11 px-3 py-3 text-sm no-underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
-                {st.search !== false && <div className="px-1 py-2"><SearchForm ctx={ctx} /></div>}
-                <div className="px-3 py-2"><LocaleSwitch ctx={ctx} /></div>
-              </div>
-            </details>
-          </div>
-        </Wrap>
-      );
-    }
+    case "announcement_bar":
+      return <AnnouncementBar sec={sec} ctx={ctx} />;
+    case "header":
+      return <HeaderBar sec={sec} ctx={ctx} />;
     case "image_banner": {
       const img = s(st.image);
       const ov = n(st.overlay, 30) / 100;
@@ -326,18 +300,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         </Wrap>
       );
     }
-    case "image_with_text": {
-      const img = s(st.image);
-      const second = st.placement === "Image second";
-      return (
-        <Wrap>
-          <div className="grid grid-cols-1 items-stretch overflow-hidden @3xl:grid-cols-2" style={{ border: "1px solid var(--border)" }}>
-            <div className={`min-h-[260px] ${second ? "@3xl:order-2" : ""}`} style={{ background: img ? `${cssUrl(img)} center/cover` : "var(--gradient)" }} role={img ? "img" : undefined} aria-label={img ? "Photo" : undefined} />
-            <div className="flex flex-col justify-center p-8 @3xl:p-12"><ContentBlocks blocks={sec.blocks} ctx={ctx} align={s(st.align)} first={isFirst} /></div>
-          </div>
-        </Wrap>
-      );
-    }
+    case "image_with_text":
+      return <ImageWithText sec={sec} ctx={ctx} first={isFirst} />;
     case "rich_text":
       return (
         <Wrap>
@@ -740,6 +704,177 @@ function SimpleFooter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
     
 }
 
+
+function SocialIcons({ ctx, size = "size-8" }: { ctx: Ctx; size?: string }) {
+  const list = SOCIALS.filter((k) => ctx.doc.theme.social[k]);
+  if (!list.length) return null;
+  return (
+    <div className="flex items-center gap-1">
+      {list.map((k) => (
+        <a key={k} href={ctx.doc.theme.social[k]} target="_blank" rel="noopener noreferrer" aria-label={SOCIAL_LABELS[k]} className={`inline-flex ${size} items-center justify-center rounded-full text-[10px] font-bold no-underline opacity-80 hover:opacity-100`} style={{ color: "inherit" }}>
+          {SOCIAL_SHORT[k]}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function AnnouncementBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const items = sec.blocks.filter((b) => b.on && s(b.settings.text));
+  const rotate = st.autoplay === true && items.length > 1;
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const secs = Math.min(10, Math.max(3, n(st.speed, 5)));
+  useEffect(() => {
+    if (!rotate || paused) return;
+    const t = setInterval(() => setI((x) => (x + 1) % items.length), secs * 1000);
+    return () => clearInterval(t);
+  }, [rotate, paused, items.length, secs]);
+  if (!items.length) return null;
+  const one = (b: Block) => (s(b.settings.link) ? <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline" style={{ color: "inherit" }}>{s(b.settings.text)}</a> : <span key={b.id}>{s(b.settings.text)}</span>);
+  const social = st.social === true;
+  const locale = st.country_selector === true || st.language_selector === true;
+  const arrow = "inline-flex size-7 items-center justify-center rounded-full opacity-70 hover:opacity-100";
+  return (
+    <div className="mx-auto grid w-full max-w-[var(--page-width)] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em]">
+      <div className="hidden justify-start normal-case tracking-normal @3xl:flex">{social && <SocialIcons ctx={ctx} />}</div>
+      {rotate ? (
+        <div className="col-span-3 flex items-center justify-center gap-2 text-center @3xl:col-span-1" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel">
+          <button type="button" aria-label="Previous announcement" className={arrow} onClick={() => setI((x) => (x - 1 + items.length) % items.length)}>‹</button>
+          <div aria-live="polite" className="min-w-0 flex-1 truncate">{one(items[i % items.length])}</div>
+          <button type="button" aria-label="Next announcement" className={arrow} onClick={() => setI((x) => (x + 1) % items.length)}>›</button>
+        </div>
+      ) : (
+        <div className="col-span-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-center @3xl:col-span-1">{items.map(one)}</div>
+      )}
+      <div className="hidden justify-end normal-case tracking-normal @3xl:flex">{locale && <LocaleSwitch ctx={ctx} lang={st.language_selector === true} money={st.country_selector === true} />}</div>
+    </div>
+  );
+}
+
+function HeaderBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const fromMenu = st.menu !== "Links in this section";
+  const links = (fromMenu ? ctx.data.content.menus.main.map((m, i) => ({ id: `m${i}`, on: true, type: "link", settings: { label: m.label, link: m.link } })) : sec.blocks).filter((b) => b.on && s(b.settings.label));
+  const pos = s(st.logo_position) || "Left";
+  const top = pos === "Top left" || pos === "Top center";
+  const center = pos === "Center" || pos === "Top center";
+  const drawer = st.menu_type === "Drawer";
+  const mobileCenter = st.mobile_logo === "Center";
+  const lang = st.language_selector !== false;
+  const money = st.country_selector !== false;
+  const logoH = Math.min(120, Math.max(24, n(st.logo_height, 56)));
+  const schemes = ctx.doc.theme.schemes;
+  const ms = schemes[typeof st.menu_scheme === "number" ? st.menu_scheme : 0] ?? schemes[0];
+
+  const logo = (
+    <a href={href(ctx, "/")} className={`flex flex-col no-underline ${center ? "items-center" : "items-start"} ${mobileCenter ? "@max-3xl:absolute @max-3xl:left-1/2 @max-3xl:-translate-x-1/2 @max-3xl:items-center" : ""}`} style={{ color: "var(--text)" }}>
+      {s(st.logo) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={s(st.logo)} alt={s(st.logo_text) || ctx.data.title} className="w-auto" style={{ maxHeight: logoH }} />
+      ) : (
+        <span className="whitespace-nowrap text-2xl" style={HEAD_STYLE}>{s(st.logo_text) || ctx.data.title}</span>
+      )}
+      {s(st.tagline) && <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.18em] opacity-70">{s(st.tagline)}</span>}
+    </a>
+  );
+  const nav = (cls: string, color = "var(--text)") => (
+    <nav aria-label="Main menu" className={cls}>
+      {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color }}>{s(b.settings.label)}</a>)}
+    </nav>
+  );
+  const icons = (
+    <div className="hidden items-center gap-2 @3xl:flex">
+      {st.search !== false && <a href={href(ctx, "/search")} aria-label={ctx.t("Search")} className="inline-flex size-11 items-center justify-center no-underline" style={{ color: "var(--text)" }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></a>}
+      {(lang || money) && <LocaleSwitch ctx={ctx} lang={lang} money={money} />}
+    </div>
+  );
+  const menuButton = (
+    <details className={`relative ${drawer ? "" : "@3xl:hidden"} ${mobileCenter ? "@max-3xl:order-first" : ""}`}>
+      <summary aria-label="Menu" className="flex size-11 cursor-pointer list-none items-center justify-center text-xl">☰</summary>
+      <div className={`absolute top-12 z-40 flex min-w-56 flex-col rounded-xl p-2 shadow-xl ${mobileCenter ? "left-0" : "right-0"}`} style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
+        {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="min-h-11 px-3 py-3 text-sm no-underline" style={{ color: "var(--text)" }}>{s(b.settings.label)}</a>)}
+        {st.search !== false && <div className="px-1 py-2"><SearchForm ctx={ctx} /></div>}
+        {(lang || money) && <div className="px-3 py-2"><LocaleSwitch ctx={ctx} lang={lang} money={money} /></div>}
+      </div>
+    </details>
+  );
+  const navCls = "hidden flex-wrap gap-x-6 gap-y-2 text-sm uppercase tracking-[0.12em] @3xl:flex";
+
+  if (top) {
+    return (
+      <>
+        <Wrap>
+          <div className={`relative flex items-center gap-4 ${center ? "@3xl:justify-center" : "justify-between"} justify-between`}>
+            {logo}
+            <div className={`flex items-center gap-1 ${center ? "@3xl:absolute @3xl:right-0" : ""}`}>{icons}{menuButton}</div>
+          </div>
+        </Wrap>
+        {!drawer && links.length > 0 && (
+          <div className="mt-3 hidden @3xl:block" style={{ background: ms[0], color: ms[1], borderTop: `1px solid color-mix(in srgb, ${ms[1]} 14%, transparent)` }}>
+            <Wrap>{nav(`${navCls} py-3 ${center ? "justify-center" : ""}`, ms[1])}</Wrap>
+          </div>
+        )}
+      </>
+    );
+  }
+  if (pos === "Middle left") {
+    return (
+      <Wrap>
+        <div className="relative flex items-center gap-8">
+          {logo}
+          {!drawer && nav(navCls)}
+          <div className="ml-auto flex items-center gap-1">{icons}{menuButton}</div>
+        </div>
+      </Wrap>
+    );
+  }
+  return (
+    <Wrap>
+      <div className={`relative flex items-center justify-between gap-6 ${pos === "Center" ? "@3xl:flex-col @3xl:gap-3" : ""}`}>
+        {logo}
+        {!drawer && nav(navCls)}
+        <div className={`flex items-center gap-1 ${pos === "Center" ? "@3xl:absolute @3xl:right-0 @3xl:top-0" : ""}`}>{icons}{menuButton}</div>
+      </div>
+    </Wrap>
+  );
+}
+
+function ImageWithText({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boolean }) {
+  const st = sec.settings;
+  const img = s(st.image);
+  const second = st.placement === "Image second";
+  const mobileSecond = st.mobile_image === "Image second";
+  const adapt = (s(st.image_height) || "Adapt to image") === "Adapt to image";
+  const minH = st.image_height === "Small" ? 280 : st.image_height === "Large" ? 560 : 420;
+  const cols = st.image_width === "Small" ? "@3xl:grid-cols-[2fr_3fr]" : st.image_width === "Large" ? "@3xl:grid-cols-[3fr_2fr]" : "@3xl:grid-cols-2";
+  const colsSecond = st.image_width === "Small" ? "@3xl:grid-cols-[3fr_2fr]" : st.image_width === "Large" ? "@3xl:grid-cols-[2fr_3fr]" : "@3xl:grid-cols-2";
+  const shape = st.image_shape === "Rounded" ? { borderRadius: 24 } : st.image_shape === "Arch" ? { borderRadius: "999px 999px 16px 16px" } : st.image_shape === "Circle" ? { borderRadius: "50%", aspectRatio: "1 / 1" } : {};
+  const layout = s(st.layout) || "Card";
+  const justify = st.content_position === "Top" ? "justify-start" : st.content_position === "Bottom" ? "justify-end" : "justify-center";
+  const imageEl = adapt && img ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={img} alt="" className="block h-auto w-full object-cover" style={shape} loading="lazy" />
+  ) : (
+    <div className="h-full w-full" style={{ minHeight: minH, background: img ? `${cssUrl(img)} center/cover` : "var(--gradient)", ...shape }} role={img ? "img" : undefined} aria-label={img ? "Photo" : undefined} />
+  );
+  const overlap = layout === "Overlap";
+  const body = (
+    <div className={`grid grid-cols-1 items-stretch ${second ? colsSecond : cols} ${layout === "Card" ? "overflow-hidden" : "gap-8 @3xl:gap-12"}`} style={layout === "Card" ? { border: "1px solid var(--border)" } : undefined}>
+      <div className={`${second ? "@3xl:order-2" : "@3xl:order-1"} ${mobileSecond ? "order-2" : "order-1"} ${st.image_shape === "Circle" ? "flex items-center justify-center" : ""}`}>{imageEl}</div>
+      <div
+        className={`relative flex flex-col ${justify} ${second ? "@3xl:order-1" : "@3xl:order-2"} ${mobileSecond ? "order-1" : "order-2"} ${layout === "Card" ? "p-8 @3xl:p-12" : "py-2"} ${overlap ? (second ? "@3xl:-mr-24 @3xl:z-[1]" : "@3xl:-ml-24 @3xl:z-[1]") : ""}`}
+      >
+        <div className={overlap ? "p-8 shadow-xl @3xl:p-10" : ""} style={overlap ? { background: "var(--surface)", borderRadius: 16, alignSelf: "center" } : undefined}>
+          <ContentBlocks blocks={sec.blocks} ctx={ctx} align={s(st.align)} first={first} />
+        </div>
+      </div>
+    </div>
+  );
+  return st.width === "Full width" ? <div className="w-full">{body}</div> : <Wrap>{body}</Wrap>;
+}
+
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
   const p = product ?? ctx.product;
   const { add } = useBasket();
@@ -814,10 +949,12 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
   );
 }
 
-function LocaleSwitch({ ctx }: { ctx: Ctx }) {
+function LocaleSwitch({ ctx, lang = true, money = true }: { ctx: Ctx; lang?: boolean; money?: boolean }) {
   const m = ctx.data.content.markets;
-  const { currency, currencies, setCurrency } = useStoreI18n();
-  const langs = m?.languages ?? [];
+  const i18n = useStoreI18n();
+  const { currency, setCurrency } = i18n;
+  const currencies = money ? i18n.currencies : [];
+  const langs = lang ? (m?.languages ?? []) : [];
   if (!langs.length && !currencies.length) return null;
   const pick = "h-9 max-w-36 rounded-lg border bg-transparent px-2 text-xs";
   const style = { borderColor: "var(--border)", color: "var(--text)" };
@@ -1056,8 +1193,25 @@ const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px
 @supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
 
 // ---------- page ----------
+/** Headers set to "On scroll up": hide while the shopper scrolls down, show when they scroll up. */
+function useScrollUpHeaders() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const down = y > last && y > 120;
+      document.querySelectorAll<HTMLElement>("[data-scroll-up]").forEach((el) => (el.style.transform = down ? "translateY(-100%)" : ""));
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+}
+
 export function Storefront(props: StorefrontProps) {
   const m = props.data.content.markets;
+  useScrollUpHeaders();
   return (
     <StoreI18nProvider lang={props.data.lang ?? "en"} ui={props.data.ui ?? null} currencies={m?.currencies ?? []} storeKey={props.base}>
       <StoreBody {...props} />
@@ -1155,7 +1309,13 @@ function StoreBody({
             const body = renderSection(sec, ctx, isFirst);
             if (body === null && !editor) return null;
             const selected = editor?.selected === sec.id;
-            const pad = sec.type === "header" || sec.type === "announcement_bar" ? {} : { paddingTop: Math.round(Number(sec.settings.pad_top ?? 0) * spacing), paddingBottom: Math.round(Number(sec.settings.pad_bottom ?? 0) * spacing) };
+            const pad = sec.type === "announcement_bar" ? {} : { paddingTop: Math.round(Number(sec.settings.pad_top ?? 0) * spacing), paddingBottom: Math.round(Number(sec.settings.pad_bottom ?? 0) * spacing) };
+            const extra: CSSProperties = {
+              ...(sec.type === "header" && Number(sec.settings.margin_bottom) ? { marginBottom: Number(sec.settings.margin_bottom) } : {}),
+              ...(sec.settings.separator === true ? { borderBottom: `1px solid color-mix(in srgb, ${sc[1]} 18%, transparent)` } : {}),
+            };
+            const css = typeof sec.settings.custom_css === "string" && sec.settings.custom_css.trim() ? scopeCss(sec.settings.custom_css, `#s-${sec.id}`) : "";
+            const stick = sec.type === "header" && sec.settings.sticky !== false;
             const vars = {
               "--bg": sc[0], "--text": sc[1], "--btn": sc[2], "--btn-text": sc[3], "--surface": sc[4],
               "--border": `color-mix(in srgb, ${sc[1]} 18%, transparent)`, "--muted": `color-mix(in srgb, ${sc[1]} 65%, transparent)`,
@@ -1167,9 +1327,11 @@ function StoreBody({
               <Tag
                 key={sec.id}
                 id={`s-${sec.id}`}
-                className={`relative ${sec.type === "header" && sec.settings.sticky !== false ? "sticky top-0 z-30" : ""}`}
-                style={{ ...vars, ...(selected ? { outline: "2px solid #5b3df0", outlineOffset: "-2px", zIndex: 31 } : {}) }}
+                className={`relative ${stick ? "sticky top-0 z-30 transition-transform duration-300" : ""} ${sec.type === "announcement_bar" && sec.settings.large_only === true && !editor ? "@max-3xl:hidden" : ""}`}
+                data-scroll-up={stick && sec.settings.sticky_mode === "On scroll up" && !editor ? "" : undefined}
+                style={{ ...vars, ...extra, ...(selected ? { outline: "2px solid #5b3df0", outlineOffset: "-2px", zIndex: 31 } : {}) }}
               >
+                {css && <style>{css}</style>}
                 {body ?? <div className="px-4 py-6 text-center text-xs opacity-60">{SECTIONS[sec.type]?.name}: nothing to show yet</div>}
                 {editor && (
                   <button

@@ -33,6 +33,10 @@ export type Field =
   | { type: 'collection'; id: string; label: string; default?: string }
   | { type: 'product'; id: string; label: string }
   | { type: 'video'; id: string; label: string }
+  /** A group title in the settings panel; stores nothing. */
+  | { type: 'heading'; id: string; label: string }
+  /** CSS that applies to this section only. */
+  | { type: 'css'; id: string; label: string }
 
 export interface BlockDef {
   name: string
@@ -62,6 +66,12 @@ const padding = (top = 36, bottom = 36): Field[] => [
   { type: 'range', id: 'pad_top', label: 'Top padding', min: 0, max: 120, step: 4, unit: 'px', default: top },
   { type: 'range', id: 'pad_bottom', label: 'Bottom padding', min: 0, max: 120, step: 4, unit: 'px', default: bottom },
 ]
+const group = (label: string): Field => ({ type: 'heading', id: `_g_${label.toLowerCase().replace(/[^a-z]+/g, '_')}`, label })
+const utilities = (on: boolean): Field[] => [
+  { type: 'toggle', id: 'country_selector', label: 'Country / currency selector', default: on },
+  { type: 'toggle', id: 'language_selector', label: 'Language selector', default: on },
+]
+export const CUSTOM_CSS: Field = { type: 'css', id: 'custom_css', label: 'Custom CSS' }
 const align: Field = { type: 'select', id: 'align', label: 'Alignment', options: ['Left', 'Center', 'Right'], default: 'Center' }
 
 const HEADING: BlockDef = {
@@ -94,7 +104,17 @@ export const SECTIONS: Record<string, SectionDef> = {
     group: 'header',
     single: true,
     description: 'A thin bar of news at the very top',
-    fields: [scheme(3)],
+    fields: [
+      { type: 'toggle', id: 'autoplay', label: 'Auto rotate announcements', default: false },
+      { type: 'range', id: 'speed', label: 'Change every', min: 3, max: 10, step: 1, unit: 's', default: 5 },
+      group('Color'),
+      scheme(3),
+      { type: 'toggle', id: 'separator', label: 'Separator line', default: false },
+      group('Utilities'),
+      { type: 'toggle', id: 'large_only', label: 'Show only on large screens', default: false },
+      { type: 'toggle', id: 'social', label: 'Social media icons', default: false },
+      ...utilities(false),
+    ],
     blocks: {
       announcement: {
         name: 'Announcement',
@@ -117,11 +137,25 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'image', id: 'logo', label: 'Logo image' },
       { type: 'text', id: 'logo_text', label: 'Logo text (when no image)', default: '', max: 60 },
       { type: 'text', id: 'tagline', label: 'Line under the logo', default: '', max: 60 },
-      { type: 'select', id: 'logo_position', label: 'Logo position', options: ['Left', 'Center'], default: 'Left' },
+      { type: 'range', id: 'logo_height', label: 'Logo height', min: 24, max: 120, step: 4, unit: 'px', default: 56 },
+      group('Layout'),
+      { type: 'select', id: 'logo_position', label: 'Logo position', options: ['Left', 'Middle left', 'Center', 'Top left', 'Top center'], default: 'Left' },
+      { type: 'select', id: 'mobile_logo', label: 'Mobile logo position', options: ['Left', 'Center'], default: 'Left' },
       { type: 'select', id: 'menu', label: 'Menu', options: ['Main menu', 'Links in this section'], default: 'Main menu' },
-      { type: 'toggle', id: 'sticky', label: 'Stay at the top when scrolling', default: true },
+      { type: 'select', id: 'menu_type', label: 'Menu type', options: ['Inline', 'Drawer'], default: 'Inline' },
+      { type: 'toggle', id: 'sticky', label: 'Sticky header', default: true },
+      { type: 'select', id: 'sticky_mode', label: 'Sticky behaviour', options: ['Always', 'On scroll up'], default: 'Always' },
+      { type: 'toggle', id: 'separator', label: 'Separator line', default: false },
       { type: 'toggle', id: 'search', label: 'Show search', default: true },
+      group('Color'),
       scheme(0),
+      { type: 'scheme', id: 'menu_scheme', label: 'Menu color scheme (top layouts)', default: 0 },
+      group('Utilities'),
+      ...utilities(true),
+      group('Spacing'),
+      { type: 'range', id: 'margin_bottom', label: 'Bottom margin', min: 0, max: 64, step: 4, unit: 'px', default: 0 },
+      { type: 'range', id: 'pad_top', label: 'Top padding', min: 0, max: 40, step: 2, unit: 'px', default: 16 },
+      { type: 'range', id: 'pad_bottom', label: 'Bottom padding', min: 0, max: 40, step: 2, unit: 'px', default: 16 },
     ],
     blocks: {
       link: {
@@ -215,9 +249,20 @@ export const SECTIONS: Record<string, SectionDef> = {
     description: 'A photo beside a heading, text and button',
     fields: [
       { type: 'image', id: 'image', label: 'Image' },
+      { type: 'select', id: 'image_height', label: 'Image height', options: ['Adapt to image', 'Small', 'Medium', 'Large'], default: 'Adapt to image' },
+      { type: 'select', id: 'image_width', label: 'Image width', options: ['Small', 'Medium', 'Large'], default: 'Medium' },
+      { type: 'select', id: 'image_shape', label: 'Image shape', options: ['Square corners', 'Rounded', 'Arch', 'Circle'], default: 'Square corners' },
       { type: 'select', id: 'placement', label: 'Image placement', options: ['Image first', 'Image second'], default: 'Image first' },
+      group('Content'),
+      { type: 'select', id: 'layout', label: 'Layout', options: ['Card', 'Seamless', 'Overlap'], default: 'Card' },
+      { type: 'select', id: 'content_position', label: 'Content position', options: ['Top', 'Middle', 'Bottom'], default: 'Middle' },
       align,
+      { type: 'select', id: 'width', label: 'Section width', options: ['Page', 'Full width'], default: 'Page' },
+      group('Mobile'),
+      { type: 'select', id: 'mobile_image', label: 'Image on mobile', options: ['Image first', 'Image second'], default: 'Image first' },
+      group('Color'),
       scheme(0),
+      group('Padding'),
       ...padding(),
     ],
     blocks: { heading: HEADING, text: TEXT, button: BUTTON },
@@ -540,6 +585,9 @@ export const SECTIONS: Record<string, SectionDef> = {
   },
 }
 
+// Every section takes its own CSS, last in its settings (like Shopify).
+for (const def of Object.values(SECTIONS)) if (!def.fields.some((f) => f.type === 'css')) def.fields.push(CUSTOM_CSS)
+
 /** Sections a person may add to a group on a template. */
 export function addableSections(group: GroupId, template: TemplateId): string[] {
   return Object.keys(SECTIONS).filter((k) => {
@@ -554,7 +602,8 @@ export function fieldDefaults(fields: Field[]): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const f of fields) {
     if ('default' in f && f.default !== undefined) out[f.id] = f.default
-    else if (f.type === 'image' || f.type === 'link' || f.type === 'text' || f.type === 'textarea' || f.type === 'richtext') out[f.id] = ''
+    else if (f.type === 'heading') continue
+    else if (f.type === 'image' || f.type === 'link' || f.type === 'text' || f.type === 'textarea' || f.type === 'richtext' || f.type === 'css') out[f.id] = ''
   }
   return out
 }
