@@ -1,6 +1,6 @@
 "use client";
-import { StoreAbandoned } from "@/components/store/store-orders-hub";
+import { AbandonedCarts } from "@/components/store/abandoned-carts";
 
 export default function Page() {
-  return <StoreAbandoned />;
+  return <AbandonedCarts />;
 }

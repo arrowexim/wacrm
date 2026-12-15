@@ -27,7 +27,7 @@ interface Item {
 
 export const STORE_MENU: Item[] = [
   { href: "/store", label: "Home", icon: Home },
-  { href: "/store/orders", label: "Orders", icon: Inbox, children: [{ href: "/store/orders/abandoned", label: "Abandoned checkouts" }] },
+  { href: "/store/orders", label: "Orders", icon: Inbox, children: [{ href: "/store/orders/abandoned", label: "Abandoned carts" }] },
   {
     href: "/store/products",
     label: "Products",

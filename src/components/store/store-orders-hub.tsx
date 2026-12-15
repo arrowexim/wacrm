@@ -133,7 +133,7 @@ export function StoreOrderPage({ id }: { id: string }) {
   const [tracking, setTracking] = useState<string | null>(null);
 
   if (!web || !market) return <StorePage title="Order" back="/store/orders"><p className={cn("text-[13px]", muted)}>Loading…</p></StorePage>;
-  if (!o && !w) return <StorePage title="Order not found" back="/store/orders"><p className={cn("text-[13px]", muted)}>It may be an unpaid checkout. See Abandoned checkouts.</p></StorePage>;
+  if (!o && !w) return <StorePage title="Order not found" back="/store/orders"><p className={cn("text-[13px]", muted)}>It may be an unpaid checkout. See Abandoned carts.</p></StorePage>;
 
   const number = w?.number ?? o?.number ?? "";
   const ship = w?.ship_to;
