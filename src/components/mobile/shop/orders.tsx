@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { unify, useStoreData } from "@/components/store/store-data";
 import { MobileQuotes } from "@/components/mobile/quotes";
 import { Card, Chips, Empty, Pill, ago, money, SOURCE_LABEL } from "./ui";
+import { SwipeRow } from "./swipe-row";
 import { cn } from "@/lib/utils";
 
 type F = "all" | "open" | "unpaid" | "shipped";
@@ -21,8 +22,15 @@ export function ShopOrders() {
   const tab = params.get("tab") === "quotes" ? "quotes" : "orders";
   const [f, setF] = useState<F>((["open", "unpaid", "shipped"].includes(params.get("f") ?? "") ? params.get("f") : "all") as F);
   const [q, setQ] = useState("");
-  const { web, market, channels } = useStoreData({ orders: true });
+  const { web, market, channels, reload } = useStoreData({ orders: true });
   const all = useMemo(() => (web && market ? unify(web, market, channels) : null), [web, market, channels]);
+  async function next(id: string, fulfillment: string) {
+    const r = await fetch(`/api/site/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fulfillment }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast.error(d.error || "Could not save"); return; }
+    toast.success(`Marked as ${fulfillment}`);
+    void reload();
+  }
   const counts = {
     open: (all ?? []).filter((o) => o.open).length,
     unpaid: (all ?? []).filter((o) => !o.paid).length,
@@ -53,12 +61,17 @@ export function ShopOrders() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search orders, buyers, products" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
           </label>
           <Chips value={f} onChange={setF} options={[["all", "All"], ["open", "Unfulfilled", counts.open], ["unpaid", "Unpaid", counts.unpaid], ["shipped", "Shipped"]] as const} />
+          {counts.open > 0 && <p className="-mt-1 px-1 text-[11px] text-muted-foreground">Tip: swipe an order left to mark it packed or shipped, or to WhatsApp the buyer.</p>}
           {!all && <Loader2 className="mx-auto mt-10 size-6 animate-spin text-muted-foreground" />}
           {all && list.length === 0 && <Empty icon={Package} title={q ? "No matching orders" : f === "open" ? "All caught up" : "No orders yet"} sub={f === "open" ? "Every paid order has shipped." : "Orders from your online store and marketplaces show up here."} />}
           {list.length > 0 && (
             <Card className="divide-y divide-border/60 overflow-hidden">
               {list.slice(0, 200).map((o) => (
-                <Link key={o.key} href={`/app/orders/${o.key}`} className="block px-4 py-3.5 active:bg-muted/60">
+                <SwipeRow key={o.key} actions={[
+                  ...(o.webId && o.open ? [{ label: o.fulfillment === "packed" ? "Shipped" : "Packed", onClick: () => void next(o.webId!, o.fulfillment === "packed" ? "shipped" : "packed") }] : []),
+                  ...(o.phone ? [{ label: "WhatsApp", className: "bg-[#25d366]", onClick: () => window.open(`https://wa.me/${o.phone!.replace(/\D/g, "")}`, "_blank") }] : []),
+                ]}>
+                <Link href={`/app/orders/${o.key}`} className="block px-4 py-3.5 active:bg-muted/60">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[15px] font-bold">{o.number}</p>
@@ -76,6 +89,7 @@ export function ShopOrders() {
                   </div>
                   <p className="mt-1.5 line-clamp-1 text-xs text-muted-foreground">{o.items}</p>
                 </Link>
+                </SwipeRow>
               ))}
             </Card>
           )}

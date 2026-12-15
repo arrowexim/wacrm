@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Bell, ChevronLeft, Home, LayoutGrid, MessageSquare, Receipt, Search, Tag } from "lucide-react";
 import { NewButton } from "@/components/mobile/shop/new-sheet";
+import { PullToRefresh, useNewOrderAlert } from "@/components/mobile/shop/live";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useAlertPopups } from "@/hooks/use-alert-popups";
@@ -43,6 +44,7 @@ const TITLES: Record<string, string> = {
   "/app/analytics": "Analytics",
   "/app/search": "Search",
   "/app/review": "Email review",
+  "/app/store": "Store",
   "/app/leads": "Leads",
   "/app/tasks": "Tasks",
   "/app/stores": "Website stores",
@@ -56,6 +58,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const unread = useUnreadNotifications();
   useAlertPopups();
+  useNewOrderAlert();
 
   // Phone alerts: register this phone on every start. The first time,
   // ask Android for permission; after that never nag (Settings has a button).
@@ -132,7 +135,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         </div>
       </header>
-      <main className="flex-1 overflow-y-auto px-4 pb-24">{children}</main>
+      <PullToRefresh className="flex-1 overflow-y-auto overscroll-y-contain px-4 pb-24">{children}</PullToRefresh>
       {["/app", "/app/orders", "/app/products", "/app/customers"].includes(pathname) && <NewButton />}
       <nav className="grid grid-cols-5 border-t border-border/60 bg-background/85 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
         {TABS.map((t) => {

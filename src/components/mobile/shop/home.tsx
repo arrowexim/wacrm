@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, BarChart3, Boxes, Mail, Users, ClipboardList, FileText, Flame, Inbox, MessageCircle, Package, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BarChart3, Boxes, Mail, Store, Users, ClipboardList, FileText, Flame, Inbox, MessageCircle, Package, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { unify, useStoreData } from "@/components/store/store-data";
 import { Card, Pill, SectionTitle, TodoRow, ago, money, SOURCE_LABEL } from "./ui";
@@ -100,8 +100,8 @@ export function ShopHome() {
       </div>
 
       {/* Shortcuts */}
-      <div className="grid grid-cols-4 gap-2">
-        {([["Customers", "/app/customers", Users], ["Analytics", "/app/analytics", BarChart3], ["Review", "/app/review", ShieldCheck], ["Mail", "/mail", Mail]] as const).map(([l, href, Icon]) => (
+      <div className="grid grid-cols-5 gap-1">
+        {([["Store", "/app/store", Store], ["Customers", "/app/customers", Users], ["Analytics", "/app/analytics", BarChart3], ["Review", "/app/review", ShieldCheck], ["Mail", "/mail", Mail]] as const).map(([l, href, Icon]) => (
           <Link key={l} href={href} className="flex flex-col items-center gap-1.5 text-[11px] font-medium">
             <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary/15 to-fuchsia-500/10 text-primary"><Icon className="size-5" /></span>
             {l}

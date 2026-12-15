@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, FileText, LayoutList, MessageCircle, Settings, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, FileText, LayoutList, MessageCircle, Settings, Store, Users, UsersRound, Zap, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import { groupedModules } from "@/lib/navigation/modules";
@@ -26,6 +26,13 @@ export default function MobileMore() {
   const isAdmin = accountRole === "owner" || accountRole === "admin";
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-3 gap-2">
+        {([["Store", "/app/store", Store], ["Customers", "/app/customers", Users], ["Analytics", "/app/analytics", BarChart3]] as const).map(([l, href, Icon]) => (
+          <Link key={l} href={href} className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-primary/15 to-fuchsia-500/10 px-1.5 py-3 text-[12px] font-semibold">
+            <Icon className="size-5 text-primary" aria-hidden="true" />{l}
+          </Link>
+        ))}
+      </div>
       {groupedModules(prefs).map((g) => (
         <section key={g.id} className="flex flex-col gap-2">
           <div>
