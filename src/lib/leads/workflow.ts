@@ -85,21 +85,69 @@ Then write the next step (one short sentence the seller can act on today) and a 
 Reply with ONLY one JSON object:
 {"score": "hot"|"warm"|"cold", "reasons": [2-4 short reasons], "next_step": string, "reply": string}`
 
-export function parseLeadAi(raw: string): LeadAi | null {
-  const m = raw.match(/\{[\s\S]*\}/)
-  if (!m) return null
-  try {
-    const j = JSON.parse(m[0]) as Partial<LeadAi>
-    const score = j.score === 'hot' || j.score === 'warm' || j.score === 'cold' ? j.score : null
-    if (!score || typeof j.next_step !== 'string' || typeof j.reply !== 'string') return null
-    return {
-      score,
-      reasons: Array.isArray(j.reasons) ? j.reasons.filter((r): r is string => typeof r === 'string').map((r) => r.slice(0, 160)).slice(0, 4) : [],
-      next_step: j.next_step.slice(0, 300),
-      reply: j.reply.slice(0, 1500),
+/** The first balanced {...} in a model answer (code fences and chatter around it are fine). */
+function firstObject(raw: string): string | null {
+  const t = raw.replace(/```(?:json)?/gi, '')
+  const start = t.indexOf('{')
+  if (start < 0) return null
+  let depth = 0
+  let inStr = false
+  for (let i = start; i < t.length; i++) {
+    const ch = t[i]
+    if (inStr) {
+      if (ch === '\\') i++
+      else if (ch === '"') inStr = false
+    } else if (ch === '"') inStr = true
+    else if (ch === '{') depth++
+    else if (ch === '}' && --depth === 0) return t.slice(start, i + 1)
+  }
+  return t.slice(start) // cut off: try to close it below
+}
+
+/** JSON.parse that also takes raw line breaks inside strings, trailing commas and a cut-off end. */
+function looseJson(s: string): Record<string, unknown> | null {
+  const tries = [s]
+  // Raw new lines / tabs inside strings → escapes.
+  let fixed = ''
+  let inStr = false
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]
+    if (inStr && ch === '\\') { fixed += ch + (s[i + 1] ?? ''); i++; continue }
+    if (ch === '"') inStr = !inStr
+    fixed += inStr && ch === '\n' ? '\\n' : inStr && ch === '\r' ? '' : inStr && ch === '\t' ? '\\t' : ch
+  }
+  fixed = fixed.replace(/,\s*([}\]])/g, '$1')
+  tries.push(fixed)
+  if (inStr) tries.push(`${fixed}"}`)
+  else if (!fixed.trim().endsWith('}')) tries.push(`${fixed}}`)
+  for (const t of tries) {
+    try {
+      const j = JSON.parse(t)
+      if (j && typeof j === 'object' && !Array.isArray(j)) return j as Record<string, unknown>
+    } catch {
+      /* next */
     }
-  } catch {
-    return null
+  }
+  return null
+}
+
+export function parseLeadAi(raw: string): LeadAi | null {
+  const obj = firstObject(raw)
+  if (!obj) return null
+  const j = looseJson(obj)
+  if (!j) return null
+  const pick = (...keys: string[]) => keys.map((k) => j[k]).find((v) => typeof v === 'string' && v.trim()) as string | undefined
+  const sc = String(j.score ?? j.rating ?? '').toLowerCase().trim()
+  const score = sc === 'hot' || sc === 'warm' || sc === 'cold' ? sc : null
+  const next = pick('next_step', 'nextStep', 'next', 'action')
+  const reply = pick('reply', 'message', 'draft', 'reply_text')
+  if (!score || !next || !reply) return null
+  const reasons = Array.isArray(j.reasons) ? j.reasons : typeof j.reasons === 'string' ? [j.reasons] : []
+  return {
+    score,
+    reasons: reasons.filter((r): r is string => typeof r === 'string').map((r) => r.slice(0, 160)).slice(0, 4),
+    next_step: next.trim().slice(0, 300),
+    reply: reply.trim().slice(0, 1500),
   }
 }
 

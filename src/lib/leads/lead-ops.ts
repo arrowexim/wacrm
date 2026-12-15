@@ -41,13 +41,23 @@ export async function runLeadAi(db: Db, accountId: string, leadId: string, userI
     leadMessages(db, lead.contact_id as string | null),
   ])
   const facts = ai.systemPrompt ? `\n\nBusiness facts you may use (from the seller's assistant settings):\n${ai.systemPrompt.slice(0, 6000)}` : ''
-  const r = await generateReply({
-    config: ai,
-    systemPrompt: LEAD_AI_PROMPT + facts,
-    messages: [{ role: 'user', content: leadContext(lead as LeadForAi, acts ?? [], messages) }],
-  })
-  const read = parseLeadAi(r.text)
-  if (!read) throw new Error('The AI answer could not be read. Try again.')
+  const ask = (extra: string) =>
+    generateReply({
+      config: ai,
+      systemPrompt: LEAD_AI_PROMPT + facts + extra,
+      messages: [{ role: 'user', content: leadContext(lead as LeadForAi, acts ?? [], messages) }],
+      // Room for reasoning models, which spend part of the budget thinking.
+      maxTokens: 4000,
+    })
+  let r = await ask('')
+  let read = parseLeadAi(r.text)
+  if (!read) {
+    // One more try, stricter: some models wrap or cut the JSON.
+    console.warn('[lead ai] unreadable answer:', r.text.slice(0, 300))
+    r = await ask('\n\nIMPORTANT: answer with the JSON object only. No markdown, no text before or after it. Keep "reply" under 600 characters.')
+    read = parseLeadAi(r.text)
+  }
+  if (!read) throw new Error(r.text.trim() ? 'The AI answer could not be read. Try again.' : 'The AI gave an empty answer. Check the model in Settings → AI, then try again.')
   const now = new Date().toISOString()
   await db
     .from('leads')

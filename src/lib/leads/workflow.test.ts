@@ -66,3 +66,16 @@ describe('mailtoHref', () => {
     expect(mailtoHref('a@b.com', 'Hi there', 'Line 1\nLine 2')).toBe('mailto:a@b.com?subject=Hi%20there&body=Line%201%0ALine%202')
   })
 })
+
+import { parseLeadAi as parseLeadAi2 } from './workflow'
+describe('parseLeadAi, loose answers', () => {
+  it('reads fenced JSON with raw line breaks and capital score', () => {
+    const r = parseLeadAi2('Here you go:\n```json\n{"score": "Hot", "reasons": ["asked price"], "next_step": "Send prices", "reply": "Hi Ana,\nhere are the prices.\nShall I send the order?"}\n```')
+    expect(r).toMatchObject({ score: 'hot', next_step: 'Send prices' })
+    expect(r?.reply).toContain('\n')
+  })
+  it('reads a cut-off answer and other key names', () => {
+    expect(parseLeadAi2('{"score":"warm","reasons":"vague","nextStep":"Ask lengths","message":"Hi, which lengths do you need')).toMatchObject({ score: 'warm', reasons: ['vague'], reply: 'Hi, which lengths do you need' })
+    expect(parseLeadAi2('no json')).toBeNull()
+  })
+})
