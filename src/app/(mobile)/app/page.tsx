@@ -1,7 +1,7 @@
 "use client";
 
-import { BusinessHome } from "@/components/dashboard/business-home";
+import { ShopHome } from "@/components/mobile/shop/home";
 
 export default function MobileHome() {
-  return <BusinessHome surface="app" />;
+  return <ShopHome />;
 }

@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { ProductsManager } from "@/components/inventory/products-manager";
-
+// Old link: Products now lives at /app/products.
 export default function MobileStock() {
-  return <ProductsManager compact />;
+  redirect("/app/products");
 }

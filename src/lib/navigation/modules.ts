@@ -64,7 +64,7 @@ export const MODULES: Module[] = [
   { id: "apps", labelKey: "apps", label: "Apps", hint: "Connect channels, payments and tools", icon: Blocks, href: "/apps", group: "marketing" },
 
   { id: "channels", labelKey: "channels", label: "Stores", hint: "Online store, themes, orders, products, inventory and marketplaces", icon: Store, href: "/store", appHref: "/app/stores", group: "stock" },
-  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/stock", group: "stock" },
+  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/products", group: "stock" },
   { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock" },
 
   { id: "invoices", labelKey: "invoices", label: "Invoices", hint: "Invoices and payments", icon: Receipt, href: "/invoices", appHref: "/app/invoices", group: "money" },

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AskAiButton } from "@/components/ai/ask-ai";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Bell, Boxes, Home, LayoutGrid, MessageSquare, Receipt } from "lucide-react";
+import { Bell, ChevronLeft, Home, LayoutGrid, MessageSquare, Receipt, Tag } from "lucide-react";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useAlertPopups } from "@/hooks/use-alert-popups";
@@ -25,18 +25,19 @@ interface CapacitorBridge {
 
 const TABS = [
   { href: "/app", label: "Home", icon: Home },
-  { href: "/app/chats", label: "Chats", icon: MessageSquare },
   { href: "/app/orders", label: "Orders", icon: Receipt },
-  { href: "/app/stock", label: "Stock", icon: Boxes },
-  { href: "/app/more", label: "More", icon: LayoutGrid },
+  { href: "/app/products", label: "Products", icon: Tag },
+  { href: "/app/chats", label: "Chats", icon: MessageSquare },
+  { href: "/app/more", label: "Menu", icon: LayoutGrid },
 ];
 
 const TITLES: Record<string, string> = {
   "/app": "Home",
   "/app/chats": "Chats",
-  "/app/orders": "Orders & profit",
-  "/app/stock": "Products & stock",
-  "/app/more": "All features",
+  "/app/orders": "Orders",
+  "/app/products": "Products",
+  "/app/stock": "Products",
+  "/app/more": "Menu",
   "/app/leads": "Leads",
   "/app/tasks": "Tasks",
   "/app/stores": "Website stores",
@@ -94,11 +95,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="sellora flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex items-center justify-between px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="flex flex-col">
-          <span className="truncate text-xs uppercase tracking-wide text-muted-foreground">{account?.name ?? ""}</span>
-          <h1 className="text-2xl font-bold">{TITLES[pathname] ?? ""}</h1>
-        </div>
+      <header className="flex items-center justify-between gap-2 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        {/^\/app\/(orders|products)\/[^/]+$/.test(pathname) ? (
+          <button type="button" onClick={() => router.back()} className="-ml-2 flex h-11 items-center gap-1 rounded-2xl pr-3 text-[15px] font-semibold text-primary">
+            <ChevronLeft className="size-6" /> {pathname.startsWith("/app/orders") ? "Orders" : "Products"}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{account?.name ?? ""}</span>
+            <h1 className="text-[28px] font-bold leading-tight tracking-tight">{TITLES[pathname] ?? ""}</h1>
+          </div>
+        )}
         <div className="flex items-center gap-2">
         <AskAiButton variant="mobile" />
         <Link
@@ -116,7 +123,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>
-      <nav className="grid grid-cols-5 border-t bg-background px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur">
+      <nav className="grid grid-cols-5 border-t border-border/60 bg-background/85 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
         {TABS.map((t) => {
           const active = t.href === "/app" ? pathname === "/app" : pathname.startsWith(t.href);
           return (
@@ -124,11 +131,13 @@ function Shell({ children }: { children: React.ReactNode }) {
               key={t.href}
               href={t.href}
               className={cn(
-                "flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs font-semibold",
-                active ? "text-primary" : "text-muted-foreground",
+                "flex min-h-[52px] flex-col items-center justify-center gap-1 text-[11px] font-semibold",
+                active ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              <t.icon className="size-5" />
+              <span className={cn("grid h-7 w-12 place-items-center rounded-full transition", active && "bg-primary/15 text-primary")}>
+                <t.icon className="size-[20px]" strokeWidth={active ? 2.4 : 2} />
+              </span>
               {t.label}
             </Link>
           );
