@@ -103,7 +103,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="sellora flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex items-center justify-between gap-2 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="z-10 flex items-center justify-between gap-2 bg-background/85 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl">
         {/^\/app\/(orders|products|customers)\/[^/]+$/.test(pathname) ? (
           <button type="button" onClick={() => router.back()} className="-ml-2 flex h-11 items-center gap-1 rounded-2xl pr-3 text-[15px] font-semibold text-primary">
             <ChevronLeft className="size-6" /> {pathname.startsWith("/app/orders") ? "Orders" : pathname.startsWith("/app/customers") ? "Customers" : "Products"}
@@ -116,7 +116,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         )}
         <div className="flex items-center gap-2">
         {pathname !== "/app/search" && (
-          <Link href="/app/search" aria-label="Search everything" className="flex size-11 items-center justify-center rounded-2xl border bg-card">
+          <Link href="/app/search" aria-label="Search everything" className="flex size-11 items-center justify-center rounded-full bg-card shadow-[var(--shadow-card)]">
             <Search className="size-5" />
           </Link>
         )}
@@ -124,7 +124,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <Link
           href="/app/alerts"
           aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}
-          className="relative flex size-11 items-center justify-center rounded-2xl border bg-card"
+          className="relative flex size-11 items-center justify-center rounded-full bg-card shadow-[var(--shadow-card)]"
         >
           <Bell className="size-5" />
           {unread > 0 && (
@@ -137,7 +137,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <PullToRefresh className="flex-1 overflow-y-auto overscroll-y-contain px-4 pb-24">{children}</PullToRefresh>
       {["/app", "/app/orders", "/app/products", "/app/customers"].includes(pathname) && <NewButton />}
-      <nav className="grid grid-cols-5 border-t border-border/60 bg-background/85 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
+      <nav className="grid grid-cols-5 border-t border-border/70 bg-white/90 px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-10px_30px_-20px_rgba(60,40,120,.35)] backdrop-blur-xl">
         {TABS.map((t) => {
           const active = t.href === "/app" ? pathname === "/app" : pathname.startsWith(t.href);
           return (

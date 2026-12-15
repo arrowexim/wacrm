@@ -7,7 +7,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-3xl border border-border/70 bg-card shadow-[0_8px_24px_-18px_rgba(0,0,0,.45)]", className)}>{children}</div>;
+  return <div className={cn("rounded-3xl border border-border/60 bg-card shadow-[var(--shadow-card)]", className)}>{children}</div>;
 }
 
 export function SectionTitle({ title, href, cta = "See all" }: { title: string; href?: string; cta?: string }) {
@@ -30,7 +30,7 @@ export function Chips<T extends string>({ value, options, onChange }: { value: T
           onClick={() => onChange(k)}
           className={cn(
             "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition",
-            value === k ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground",
+            value === k ? "border-primary bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--primary)]" : "border-border/70 bg-card text-foreground",
           )}
         >
           {l}

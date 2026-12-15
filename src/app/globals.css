@@ -280,18 +280,33 @@ html[data-theme="rose"] {
 }
 /* ---- OrchidBird phone app (/app): dark black, green, red for alerts ---- */
 .sellora {
-  --background: oklch(0 0 0);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.16 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.22 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --border: oklch(0.27 0 0);
-  --primary: oklch(0.72 0.19 150);
-  --primary-foreground: oklch(0.14 0.02 150);
-  --ring: oklch(0.72 0.19 150);
-  --destructive: oklch(0.64 0.22 25);
+  /* The phone app: always light, airy and premium (orchid on soft lilac-white). */
+  color-scheme: light;
+  --background: #f6f4fa;
+  --foreground: #17121f;
+  --card: #ffffff;
+  --card-2: #faf8fd;
+  --card-foreground: #17121f;
+  --popover: #ffffff;
+  --popover-foreground: #17121f;
+  --secondary: #f1edf8;
+  --secondary-foreground: #2a2238;
+  --muted: #f1edf8;
+  --muted-foreground: #6e6681;
+  --accent: #efe9fb;
+  --accent-foreground: #2a2238;
+  --border: #ebe6f3;
+  --input: #e4ddef;
+  --primary: #6d4cff;
+  --primary-2: #e05dd0;
+  --primary-foreground: #ffffff;
+  --ring: #6d4cff;
+  --destructive: #e5484d;
+  --shadow-card: 0 1px 2px rgb(23 18 31 / 0.04), 0 12px 32px -22px rgb(60 40 120 / 0.35);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
+.sellora a, .sellora button { touch-action: manipulation; }
 
 /* Premium accents */
 .bg-brand-gradient {

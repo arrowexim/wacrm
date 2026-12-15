@@ -157,48 +157,61 @@ export function money(n: number | null, currency = "USD"): string {
 
 export const isLow = (v: Variant) => Number(v.qty) <= 0 || Number(v.qty) <= Number(v.low_stock_at);
 
+// Kept between screens so switching tabs shows data at once, then refreshes
+// quietly in the background (stale-while-revalidate). Fresh for 45 seconds.
+const cache: { web?: WebOrder[]; market?: MarketOrder[]; channels?: Channel[]; products?: Product[]; ordersAt?: number; productsAt?: number } = {};
+const inflight: { orders?: Promise<void>; products?: Promise<void> } = {};
+const FRESH = 45_000;
+
+function fetchOrders(): Promise<void> {
+  inflight.orders ??= Promise.all([
+    fetch("/api/site/orders").then((r) => r.json()).then((d) => { cache.web = d.orders ?? []; }).catch(() => { cache.web ??= []; }),
+    fetch("/api/channels").then((r) => r.json()).then((d) => { cache.market = d.orders ?? []; cache.channels = d.channels ?? []; }).catch(() => { cache.market ??= []; }),
+  ]).then(() => { cache.ordersAt = Date.now(); }).finally(() => { inflight.orders = undefined; });
+  return inflight.orders;
+}
+function fetchProducts(): Promise<void> {
+  inflight.products ??= fetch("/api/products")
+    .then(async (r) => {
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Could not load products");
+      cache.products = d.products ?? [];
+      cache.productsAt = Date.now();
+    })
+    .finally(() => { inflight.products = undefined; });
+  return inflight.products;
+}
+
 export function useStoreData(want: { orders?: boolean; products?: boolean }) {
-  const [web, setWeb] = useState<WebOrder[] | null>(null);
-  const [market, setMarket] = useState<MarketOrder[] | null>(null);
-  const [channels, setChannels] = useState<Channel[]>([]);
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [web, setWeb] = useState<WebOrder[] | null>(want.orders ? cache.web ?? null : null);
+  const [market, setMarket] = useState<MarketOrder[] | null>(want.orders ? cache.market ?? null : null);
+  const [channels, setChannels] = useState<Channel[]>(cache.channels ?? []);
+  const [products, setProducts] = useState<Product[] | null>(want.products ? cache.products ?? null : null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = true) => {
     try {
       const jobs: Promise<void>[] = [];
-      if (want.orders) {
-        jobs.push(fetch("/api/site/orders").then((r) => r.json()).then((d) => setWeb(d.orders ?? [])).catch(() => setWeb([])));
-        jobs.push(
-          fetch("/api/channels")
-            .then((r) => r.json())
-            .then((d) => {
-              setMarket(d.orders ?? []);
-              setChannels(d.channels ?? []);
-            })
-            .catch(() => setMarket([])),
-        );
-      }
-      if (want.products) {
-        jobs.push(
-          fetch("/api/products")
-            .then(async (r) => {
-              const d = await r.json();
-              if (!r.ok) throw new Error(d.error || "Could not load products");
-              setProducts(d.products ?? []);
-            }),
-        );
-      }
+      const now = Date.now();
+      if (want.orders && (force || !cache.ordersAt || now - cache.ordersAt > FRESH)) jobs.push(fetchOrders());
+      if (want.products && (force || !cache.productsAt || now - cache.productsAt > FRESH)) jobs.push(fetchProducts());
       await Promise.all(jobs);
+      if (want.orders) {
+        setWeb(cache.web ?? []);
+        setMarket(cache.market ?? []);
+        setChannels(cache.channels ?? []);
+      }
+      if (want.products) setProducts(cache.products ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [want.orders, want.products]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load once
-    void load();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached data, refresh if stale
+    void load(false);
   }, [load]);
 
-  return { web, market, channels, products, error, reload: load };
+  const reload = useCallback(() => load(true), [load]);
+  return { web, market, channels, products, error, reload };
 }

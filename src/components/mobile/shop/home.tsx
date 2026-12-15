@@ -12,16 +12,19 @@ import { Card, Pill, SectionTitle, TodoRow, ago, money, SOURCE_LABEL } from "./u
 
 interface Summary { open_chats: number; needs_you: number; unpaid_quotes: number; out_of_stock: number; tasks_due: number; hot_leads: number; paid_usd_month: number; profit_inr_month: number }
 
+// Last numbers, shown at once when you come back to Home.
+let summaryCache: Summary | null = null;
+
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 export function ShopHome() {
   const { profile } = useAuth();
   const { web, market, channels } = useStoreData({ orders: true });
-  const [sum, setSum] = useState<Summary | null>(null);
+  const [sum, setSum] = useState<Summary | null>(summaryCache);
   const [review, setReview] = useState(0);
   const [now] = useState(() => Date.now());
   useEffect(() => {
-    fetch("/api/mobile/summary").then((r) => r.json()).then(setSum).catch(() => {});
+    fetch("/api/mobile/summary").then((r) => r.json()).then((d) => { summaryCache = d; setSum(d); }).catch(() => {});
     fetch("/api/mail/drafts?status=pending").then((r) => r.json()).then((d) => setReview(d.pending ?? 0)).catch(() => {});
   }, []);
 
