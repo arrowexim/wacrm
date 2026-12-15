@@ -23,6 +23,9 @@ export interface WebOrder {
   shipping?: number;
   shipping_method?: string | null;
   fee?: number;
+  tax?: number;
+  tax_included?: boolean;
+  duties?: number;
   ship_to?: { line1?: string; line2?: string; city?: string; state?: string; postcode?: string; country?: string };
   note?: string | null;
   paid_at?: string | null;

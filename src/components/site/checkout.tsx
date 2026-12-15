@@ -20,6 +20,24 @@ interface Quote {
   total: number;
   code?: string;
   codeDiscount?: number;
+  rates?: { id: string; name: string; price: number; days: string; pickup?: boolean }[];
+  shippingRateId?: string | null;
+  shippingName?: string;
+  shipError?: string | null;
+  tax?: number;
+  taxIncluded?: boolean;
+  taxName?: string;
+  taxRate?: number;
+  duties?: number;
+  dutiesMode?: "ddu" | "ddp";
+  dutiesNote?: string;
+  processing?: string;
+}
+interface AccountInfo {
+  mode: "optional" | "required";
+  signedIn: boolean;
+  welcome: string;
+  customer: { email: string; name: string | null; phone: string | null; address: Record<string, string> } | null;
 }
 interface BuyerForm {
   name: string;
@@ -48,7 +66,9 @@ function loadSaved(): BuyerForm | null {
 
 export function CheckoutPanel({ token, lines, onClose }: { token: string; lines: { key: string; qty: number; label: string }[]; onClose: () => void }) {
   const { t, money } = useStoreI18n();
-  const [shipping, setShipping] = useState<"express" | "standard">("express");
+  const shipping = "express";
+  const [rate, setRate] = useState<string | null>(null);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const [buyer, setBuyer] = useState<BuyerForm>(EMPTY);
   const [saved, setSaved] = useState(false);
   const [editing, setEditing] = useState(true);
@@ -76,7 +96,9 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
 
   useEffect(() => {
     let live = true;
-    fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "quote", lines: body, shipping, code }) })
+    // A short pause so typing the state or region does not ask for a price on every key.
+    const timer = setTimeout(() => {
+    fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "quote", lines: body, shipping, code, rate, country: buyer.country, state: buyer.state }) })
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!live) return;
@@ -86,14 +108,40 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
         } else {
           setQuote(d.quote);
           setCodeError(d.codeError ?? null);
+          setAccount(d.account ?? null);
           setError(null);
         }
       })
       .catch(() => live && setError(t("No connection. Please try again.")));
+    }, 350);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [api, body, shipping, code, t]);
+  }, [api, body, shipping, code, t, rate, buyer.country, buyer.state]);
+
+  // Signed-in buyers: fill the form from their account once.
+  const filled = useRef(false);
+  useEffect(() => {
+    const c = account?.customer;
+    if (!c || filled.current) return;
+    filled.current = true;
+    const a = c.address ?? {};
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- prefill once from the account
+    setBuyer((b) => ({
+      ...b,
+      name: b.name || c.name || a.name || "",
+      email: c.email,
+      phone: b.phone || c.phone || "",
+      line1: b.line1 || a.line1 || "",
+      line2: b.line2 || a.line2 || "",
+      city: b.city || a.city || "",
+      state: b.state || a.state || "",
+      postcode: b.postcode || a.postcode || "",
+      country: b.country || a.country || "",
+    }));
+  }, [account]);
+  const accountHref = typeof window !== "undefined" && window.location.pathname.startsWith(`/c/${token}`) ? `/c/${token}/account` : "/account";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -115,10 +163,11 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, buyer, code: codeError ? "" : code }) });
+      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, rate: quote?.shippingRateId ?? rate, buyer, code: codeError ? "" : code }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.url) {
         setError(d.error || t("Something went wrong. Please try again."));
+        if (d.signIn) window.location.href = `${accountHref}?next=checkout`;
         setEditing(true);
         return;
       }
@@ -150,7 +199,8 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
       />
     </label>
   );
-  const ready = buyer.name.trim() && buyer.email.trim() && buyer.line1.trim() && buyer.city.trim() && buyer.country && quote;
+  const ready = buyer.name.trim() && buyer.email.trim() && buyer.line1.trim() && buyer.city.trim() && buyer.country && quote && !quote.shipError && quote.shippingRateId;
+  const mustSignIn = account?.mode === "required" && !account.signedIn;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
@@ -178,15 +228,44 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
           ))}
         </ul>
 
+        {account && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-[#f0ebe3] px-3 py-2.5 text-sm">
+            {account.signedIn && account.customer ? (
+              <span>{t("Signed in as")} <b>{account.customer.email}</b></span>
+            ) : (
+              <span>{t(account.welcome)}</span>
+            )}
+            <a href={`${accountHref}${account.signedIn ? "" : "?next=checkout"}`} className="shrink-0 font-semibold underline">
+              {account.signedIn ? t("My account") : t("Sign in")}
+            </a>
+          </div>
+        )}
+
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 text-sm font-semibold">{t("Shipping")}</legend>
-          {(["express", "standard"] as const).map((m) => (
-            <label key={m} className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border px-3 text-sm ${shipping === m ? "border-[#1b1722] bg-white" : "border-[#ddd5c8]"}`}>
-              <input type="radio" name="ship" checked={shipping === m} onChange={() => setShipping(m)} />
-              <span className="flex-1">{m === "express" ? t("Express DHL / FedEx, 3–5 days") : t("Standard, 10–12 days")}</span>
-            </label>
-          ))}
-          <p className="m-0 text-xs text-[#5a5270]">{t("Transit times don't include customs clearance.")}</p>
+          <legend className="mb-2 text-sm font-semibold">{t("Delivery")}</legend>
+          {quote?.rates?.length ? (
+            quote.rates.map((r) => {
+              const on = (quote.shippingRateId ?? rate) === r.id;
+              return (
+                <label key={r.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 text-sm ${on ? "border-[#1b1722] bg-white" : "border-[#ddd5c8]"}`}>
+                  <input type="radio" name="ship" checked={on} onChange={() => setRate(r.id)} />
+                  <span className="flex-1">
+                    <span className="block font-medium">{t(r.name)}</span>
+                    {r.days && <span className="block text-xs text-[#5a5270]">{r.pickup ? r.days : `${t(r.days)}`}</span>}
+                  </span>
+                  <span className="tabular-nums font-semibold">{r.price > 0 ? money(r.price) : t("Free")}</span>
+                </label>
+              );
+            })
+          ) : quote?.shipError ? (
+            <p role="alert" className="m-0 rounded-xl bg-[#fde8e8] p-3 text-sm text-[#8a1c1c]">{t(quote.shipError)}</p>
+          ) : (
+            <p className="m-0 text-xs text-[#5a5270]">{t("Enter your country to see delivery options.")}</p>
+          )}
+          <p className="m-0 text-xs text-[#5a5270]">
+            {quote?.processing ? `${t("Ready to ship in")} ${t(quote.processing)}. ` : ""}
+            {t("Transit times don't include customs clearance.")}
+          </p>
         </fieldset>
 
         {saved && !editing ? (
@@ -256,17 +335,40 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
                 <dd className="m-0 text-right tabular-nums">−{money(quote.codeDiscount)}</dd>
               </>
             ) : null}
-            <dt>{t("Shipping")} ({quote.weightKg} kg)</dt>
-            <dd className="m-0 text-right tabular-nums">{money(quote.shipping)}</dd>
-            <dt>{t("Payment fee")} {quote.feePct}%</dt>
-            <dd className="m-0 text-right tabular-nums">{money(quote.fee)}</dd>
+            <dt>{t("Shipping")}{quote.shippingName ? ` · ${t(quote.shippingName)}` : ""}</dt>
+            <dd className="m-0 text-right tabular-nums">{quote.shipping > 0 ? money(quote.shipping) : t("Free")}</dd>
+            {quote.tax && !quote.taxIncluded ? (
+              <>
+                <dt>{quote.taxName || t("Tax")} {quote.taxRate}%</dt>
+                <dd className="m-0 text-right tabular-nums">{money(quote.tax)}</dd>
+              </>
+            ) : null}
+            {quote.duties ? (
+              <>
+                <dt>{t("Import duties (paid now)")}</dt>
+                <dd className="m-0 text-right tabular-nums">{money(quote.duties)}</dd>
+              </>
+            ) : null}
+            {quote.fee > 0 && (
+              <>
+                <dt>{t("Payment fee")} {quote.feePct}%</dt>
+                <dd className="m-0 text-right tabular-nums">{money(quote.fee)}</dd>
+              </>
+            )}
             <dt className="text-base font-semibold">{t("Total")}</dt>
             <dd className="m-0 text-right text-base font-semibold tabular-nums">{money(quote.total)}</dd>
           </dl>
         )}
         {quote && <p className="m-0 text-xs text-[#5a5270]">{t("You pay in US dollars")}: ${quote.total.toFixed(2)}</p>}
+        {quote?.tax && quote.taxIncluded ? <p className="m-0 text-xs text-[#5a5270]">{t("Includes")} {quote.taxName || t("tax")} {quote.taxRate}%: {money(quote.tax)}</p> : null}
+        {quote?.dutiesNote ? <p className="m-0 text-xs text-[#5a5270]">{t(quote.dutiesNote)}</p> : null}
         {error && <p role="alert" className="m-0 rounded-xl bg-[#fde8e8] p-3 text-sm text-[#8a1c1c]">{error}</p>}
 
+        {mustSignIn ? (
+          <a href={`${accountHref}?next=checkout`} className="flex min-h-[52px] items-center justify-center rounded-2xl bg-[#1b1722] text-base font-bold text-white">
+            {t("Sign in to check out")}
+          </a>
+        ) : (
         <button
           type="button"
           disabled={!ready || busy}
@@ -275,6 +377,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
         >
           {busy ? t("Opening PayPal…") : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
         </button>
+        )}
       </div>
     </div>
   );

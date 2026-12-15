@@ -207,6 +207,8 @@ export function StoreOrderPage({ id }: { id: string }) {
                   <dt>Subtotal</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.subtotal ?? 0))}</dd>
                   {Number(w.discount ?? 0) > 0 && (<><dt>Discount</dt><dd className="m-0 text-right tabular-nums">−{money(Number(w.discount))}</dd></>)}
                   <dt>Shipping{w.shipping_method ? ` (${w.shipping_method})` : ""}</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.shipping ?? 0))}</dd>
+                  {Number(w.tax ?? 0) > 0 && <><dt>Tax{w.tax_included ? " (included)" : ""}</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.tax))}</dd></>}
+                  {Number(w.duties ?? 0) > 0 && <><dt>Import duties</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.duties))}</dd></>}
                   <dt>Payment fee</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.fee ?? 0))}</dd>
                   <dt className="font-semibold">Total</dt><dd className="m-0 text-right font-semibold tabular-nums">{money(Number(w.total))}</dd>
                   <dt className={muted}>Paid by PayPal</dt><dd className={cn("m-0 text-right tabular-nums", muted)}>{w.status === "paid" ? money(Number(w.total)) : "—"}</dd>

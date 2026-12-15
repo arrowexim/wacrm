@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, ChevronRight, CreditCard, FileText, Globe, Image as ImageIcon, Languages, ListTree, Percent, Plug, Search, Settings2, Store, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, CreditCard, FileText, Globe, Image as ImageIcon, Languages, ListTree, Percent, Plug, Receipt, Search, Settings2, Store, Truck, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { money, unify, useStoreData } from "./store-data";
 import { sourceLabel } from "./store-home";
@@ -188,6 +188,9 @@ export function StoreSettings() {
         items={[
           { href: "/store/preferences", title: "General", text: "Store name, search listing, password, tracking", icon: Settings2 },
           { href: "/store/payments", title: "Payments", text: "PayPal checkout on your store", icon: Wallet },
+          { href: "/store/shipping", title: "Shipping and delivery", text: "Zones, rates, free shipping, local pickup", icon: Truck },
+          { href: "/store/taxes", title: "Taxes and duties", text: "VAT / GST / sales tax and import duties", icon: Receipt },
+          { href: "/store/customer-accounts", title: "Customer accounts", text: "Buyers sign in to see orders and check out faster", icon: UserRound },
           { href: "/store/discounts", title: "Discounts", text: "Codes buyers use at checkout", icon: Percent },
           { href: "/store/domains", title: "Domains", text: "Your store on your own address", icon: Globe },
           { href: "/store/seo", title: "SEO & GEO", text: "Google, Bing and AI search: sitemap, schema, llms.txt, location", icon: Search },

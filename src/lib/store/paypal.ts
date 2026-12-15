@@ -62,7 +62,7 @@ export interface ShipTo {
  * discount, shipping and payment fee go in the breakdown, so PayPal's
  * total equals the quote to the cent (checked here).
  */
-export function buildPaypalOrder(q: Quote, o: { reference: string; brand: string; returnUrl: string; cancelUrl: string; shipTo?: ShipTo | null }) {
+export function buildPaypalOrder(q: Quote & { tax?: number; taxIncluded?: boolean; duties?: number }, o: { reference: string; brand: string; returnUrl: string; cancelUrl: string; shipTo?: ShipTo | null }) {
   const items = q.lines.map((l) => ({
     name: l.description.slice(0, 127),
     quantity: String(l.qty),
@@ -70,7 +70,9 @@ export function buildPaypalOrder(q: Quote, o: { reference: string; brand: string
     category: 'PHYSICAL_GOODS',
   }))
   const itemTotal = q.lines.reduce((s, l) => s + cents(l.unitPrice) * l.qty, 0)
-  const total = itemTotal - cents(q.discount) + cents(q.shipping) + cents(q.fee)
+  // Tax added at checkout plus duties collected now (DDP) go in PayPal's tax line.
+  const taxTotal = (q.taxIncluded ? 0 : cents(q.tax ?? 0)) + cents(q.duties ?? 0)
+  const total = itemTotal - cents(q.discount) + cents(q.shipping) + cents(q.fee) + taxTotal
   if (total !== cents(q.total)) throw new Error('Order total does not add up')
   return {
     intent: 'CAPTURE',
@@ -88,6 +90,7 @@ export function buildPaypalOrder(q: Quote, o: { reference: string; brand: string
             shipping: { currency_code: 'USD', value: money(q.shipping) },
             handling: { currency_code: 'USD', value: money(q.fee) },
             ...(q.discount > 0 ? { discount: { currency_code: 'USD', value: money(q.discount) } } : {}),
+            ...(taxTotal > 0 ? { tax_total: { currency_code: 'USD', value: money(taxTotal / 100) } } : {}),
           },
         },
         ...(o.shipTo

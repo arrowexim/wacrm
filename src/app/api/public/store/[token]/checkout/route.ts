@@ -6,7 +6,10 @@ import { quoteOrder, QuoteError } from '@/lib/sales/pricing'
 import { resolveCatalogItems } from '@/lib/sales/catalog'
 import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/store/checkout'
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
-import { loadPayments, publicOrigin } from '@/lib/store/orders'
+import { loadPayments, loadStoreSettings, publicOrigin } from '@/lib/store/orders'
+import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
+import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
+import { cookies } from 'next/headers'
 import { applyCode, cleanCode, codeProblem, findCode, type CodedQuote } from '@/lib/store/discounts'
 
 // Public: the storefront basket's checkout.
@@ -40,6 +43,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const payments = await loadPayments(db, link.accountId)
   if (!payments.enabled || !payments.creds) return NextResponse.json({ error: 'Online payment is not open on this store yet. Send your order on WhatsApp instead.' }, { status: 409 })
 
+  const settings = await loadStoreSettings(db, link.accountId)
+  const jar = await cookies()
+  const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
   try {
     const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping)).catch((e) => {
@@ -58,8 +64,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     codeError = codeProblem(d, quote.subtotal - quote.discount)
     if (!codeError && d) quote = applyCode(quote, d)
   }
-  if (action === 'quote') return NextResponse.json({ quote, codeError })
+  const rateId = typeof body?.rate === 'string' ? body.rate.slice(0, 40) : null
+  const where = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null)
+  if (action === 'quote') {
+    const final = finalizeQuote(quote, settings, { country: where(body?.country, 2), state: where(body?.state, 60), rateId })
+    return NextResponse.json({
+      quote: final,
+      codeError,
+      account: settings.customers.mode === 'off' ? null : { mode: settings.customers.mode, signedIn: Boolean(customer), welcome: settings.customers.welcome, customer: customer ? { email: customer.email, name: customer.name, phone: customer.phone, address: customer.address } : null },
+    })
+  }
   if (code && codeError) return NextResponse.json({ error: codeError }, { status: 400 })
+  if (settings.customers.mode === 'required' && !customer) return NextResponse.json({ error: 'Please sign in to your account to place an order.', signIn: true }, { status: 401 })
 
   let buyer
   try {
@@ -68,23 +84,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     if (e instanceof CheckoutError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
   }
+  const final: FinalQuote = finalizeQuote(quote, settings, { country: buyer.shipTo.country, state: buyer.shipTo.state, rateId })
+  if (final.shipError || !final.shippingRateId) return NextResponse.json({ error: final.shipError ?? 'Pick a delivery option.' }, { status: 400 })
 
   const number = orderNumber()
-  const { data: row, error } = await db
-    .from('store_orders')
-    .insert({
+  const record: Record<string, unknown> = {
       account_id: link.accountId,
       number,
       status: 'pending',
       currency: 'USD',
-      lines: quote.lines,
-      pieces: quote.pieces,
-      subtotal: quote.subtotal,
-      discount: quote.discount,
-      shipping: quote.shipping,
-      shipping_method: quote.shippingMethod,
-      fee: quote.fee,
-      total: quote.total,
+      lines: final.lines,
+      pieces: final.pieces,
+      subtotal: final.subtotal,
+      discount: final.discount,
+      shipping: final.shipping,
+      shipping_method: final.shippingName.slice(0, 80) || final.shippingMethod,
+      fee: final.fee,
+      total: final.total,
       buyer_name: buyer.name,
       buyer_email: buyer.email,
       buyer_phone: buyer.phone,
@@ -92,20 +108,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       ship_to: buyer.shipTo,
       note: buyer.note,
       store_token: token,
-      ...(quote.code ? { discount_code: quote.code } : {}),
-    })
-    .select('id')
-    .single()
+      ...(final.code ? { discount_code: final.code } : {}),
+  }
+  const extra = { tax: final.tax, tax_included: final.taxIncluded, duties: final.duties, ...(customer ? { customer_id: customer.id } : {}) }
+  let { data: row, error } = await db.from('store_orders').insert({ ...record, ...extra }).select('id').single()
+  if (error && /column/i.test(error.message) && !final.duties && (final.taxIncluded || !final.tax)) {
+    // Before migration 114: save without the new columns (nothing extra was charged).
+    ;({ data: row, error } = await db.from('store_orders').insert(record).select('id').single())
+  }
   if (error || !row) {
     console.error('[checkout] save failed', error)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
 
+  if (customer) {
+    // Keep the signed-in buyer's details for next time.
+    await db.from('store_customers').update({ name: buyer.name, phone: buyer.phone, address: buyer.shipTo }).eq('id', customer.id)
+  }
   const base = `${publicOrigin(request)}/c/${token}/checkout`
   try {
     const paypal = await createPaypalOrder(
       payments.creds,
-      buildPaypalOrder(quote, {
+      buildPaypalOrder(final, {
         reference: number,
         brand: link.title,
         shipTo: buyer.shipTo,

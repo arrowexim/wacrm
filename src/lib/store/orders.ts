@@ -30,6 +30,14 @@ export async function loadPayments(db: SupabaseClient, accountId: string): Promi
   return { enabled: Boolean(data.checkout_enabled && creds), creds }
 }
 
+/** Shipping, taxes and customer-account settings (defaults before migration 114 or when unset). */
+export async function loadStoreSettings(db: SupabaseClient, accountId: string) {
+  const { cleanCustomers, cleanShipping, cleanTax } = await import('./settings')
+  const { data, error } = await db.from('store_payments').select('shipping_settings, tax_settings, customer_settings').eq('account_id', accountId).maybeSingle()
+  const row = error ? null : (data as { shipping_settings?: unknown; tax_settings?: unknown; customer_settings?: unknown } | null)
+  return { shipping: cleanShipping(row?.shipping_settings), tax: cleanTax(row?.tax_settings), customers: cleanCustomers(row?.customer_settings), ready: !error }
+}
+
 /** The address buyers see, so PayPal sends them back to the same site (and later, a custom domain). */
 export function publicOrigin(request: Request): string {
   const h = request.headers

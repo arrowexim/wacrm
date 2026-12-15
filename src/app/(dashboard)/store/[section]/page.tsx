@@ -7,6 +7,7 @@ import { StorePage } from "@/components/store/store-shell";
 import { StoreCollections, StoreInventory } from "@/components/store/store-products";
 import { StoreAnalytics, StoreContentHub, StoreDiscounts, StoreSettings } from "@/components/store/store-more";
 import { StoreCustomers } from "@/components/store/store-customers";
+import { StoreCustomerAccounts, StoreShipping, StoreTaxes } from "@/components/store/store-settings-pages";
 import { ThemesPage } from "@/components/site/themes-page";
 import { StoreContentPanel, type ContentTab } from "@/components/site/store-content";
 import { StoreDomains } from "@/components/site/store-domains";
@@ -32,6 +33,9 @@ function Section({ section }: { section: string }) {
   if (section === "analytics") return <StoreAnalytics />;
   if (section === "settings") return <StoreSettings />;
   if (section === "customers") return <StoreCustomers />;
+  if (section === "shipping") return <StoreShipping />;
+  if (section === "taxes") return <StoreTaxes />;
+  if (section === "customer-accounts") return <StoreCustomerAccounts />;
   if (section === "themes") return <StorePage title="Themes" wide><ThemesPage /></StorePage>;
   if (CONTENT[section]) {
     const c = CONTENT[section];
