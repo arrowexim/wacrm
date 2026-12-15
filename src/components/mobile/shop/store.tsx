@@ -61,19 +61,19 @@ export function ShopStore() {
   return (
     <div className="flex flex-col gap-4 pb-4">
       {/* Store card */}
-      <div className="relative overflow-hidden rounded-[28px] bg-[#140f22] p-5 text-white">
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7b5cff] via-[#8f5cf6] to-[#e05dd0] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
         <div className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-[#6d4cff]/45 blur-3xl" />
         <div className="relative flex items-start gap-3">
           <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#8b6cff] to-[#e05dd0]"><ShoppingBag className="size-6" /></span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold">{info?.name ?? "…"}</p>
-            <p className="truncate text-xs text-white/60">{info?.domain ?? (info?.url ? "Free OrchidBird link" : "No store link yet")}</p>
+            <p className="truncate text-xs text-white/75">{info?.domain ?? (info?.url ? "Free OrchidBird link" : "No store link yet")}</p>
           </div>
           {info && (info.live ? <span className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300"><span className="size-1.5 rounded-full bg-emerald-400" />Live</span> : <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px]">Off</span>)}
         </div>
         {info?.url && (
           <div className="relative mt-4 grid grid-cols-3 gap-2 text-[12px] font-semibold">
-            <a href={info.url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white text-[#140f22]"><ExternalLink className="size-4" />View</a>
+            <a href={info.url} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white text-[#5b3df0]"><ExternalLink className="size-4" />View</a>
             <button type="button" onClick={() => void share()} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white/10"><Share2 className="size-4" />Share</button>
             <button type="button" onClick={() => { void navigator.clipboard?.writeText(info.url!); toast.success("Copied"); }} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white/10"><Copy className="size-4" />Copy</button>
           </div>

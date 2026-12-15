@@ -58,31 +58,31 @@ export function ShopHome() {
       <p className="-mt-1 px-1 text-sm text-muted-foreground">{hello}{first ? `, ${first}` : ""} · {new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</p>
 
       {/* Sales hero */}
-      <div className="relative overflow-hidden rounded-[28px] bg-[#140f22] p-5 text-white shadow-[0_24px_60px_-28px_rgba(109,76,255,.7)]">
-        <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-[#6d4cff]/45 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 left-0 size-44 rounded-full bg-[#e05dd0]/25 blur-3xl" />
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7b5cff] via-[#8f5cf6] to-[#e05dd0] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
+        <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-white/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 left-0 size-44 rounded-full bg-[#ffb4ec]/30 blur-3xl" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-white/60">Sales today</p>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-white/75">Sales today</p>
             <p className="mt-1 text-[34px] font-bold leading-none tracking-tight">{orders ? money(stats.today.total) : "…"}</p>
             <p className="mt-1.5 flex items-center gap-1.5 text-xs text-white/70">
               {stats.today.count} order{stats.today.count === 1 ? "" : "s"}
-              {stats.change !== null && <span className={stats.change >= 0 ? "text-emerald-300" : "text-red-300"}>{stats.change >= 0 ? "▲" : "▼"} {Math.abs(stats.change)}% vs yesterday</span>}
+              {stats.change !== null && <span className={stats.change >= 0 ? "font-semibold text-[#d9ffe9]" : "font-semibold text-[#ffe0e0]"}>{stats.change >= 0 ? "▲" : "▼"} {Math.abs(stats.change)}% vs yesterday</span>}
             </p>
           </div>
-          <Link href="/app/analytics" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">Analytics <ArrowUpRight className="size-3.5" /></Link>
+          <Link href="/app/analytics" className="flex items-center gap-1 rounded-full bg-white/20 px-3 backdrop-blur py-1.5 text-xs font-semibold">Analytics <ArrowUpRight className="size-3.5" /></Link>
         </div>
         <div className="relative mt-5 flex h-20 items-end gap-2">
           {stats.days.map((d) => (
             <div key={d.key} className="flex flex-1 flex-col items-center gap-1.5">
-              <div className={`w-full rounded-lg ${d.key === today ? "bg-gradient-to-t from-[#8b6cff] to-[#e05dd0]" : "bg-white/15"}`} style={{ height: `${Math.max(6, (d.total / stats.max) * 64)}px` }} title={`${d.key}: ${money(d.total)}`} />
-              <span className={`text-[10px] ${d.key === today ? "font-bold text-white" : "text-white/50"}`}>{d.label}</span>
+              <div className={`w-full rounded-lg ${d.key === today ? "bg-white shadow-[0_6px_16px_-6px_rgba(0,0,0,.35)]" : "bg-white/25"}`} style={{ height: `${Math.max(6, (d.total / stats.max) * 64)}px` }} title={`${d.key}: ${money(d.total)}`} />
+              <span className={`text-[10px] ${d.key === today ? "font-bold text-white" : "text-white/65"}`}>{d.label}</span>
             </div>
           ))}
         </div>
         <div className="relative mt-4 grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-2xl bg-white/[0.07] p-3"><p className="text-white/60">Last 7 days</p><p className="mt-0.5 text-base font-bold">{money(stats.week)}</p></div>
-          <div className="rounded-2xl bg-white/[0.07] p-3"><p className="text-white/60">Quotes paid this month</p><p className="mt-0.5 text-base font-bold">{sum ? money(sum.paid_usd_month) : "…"}</p></div>
+          <div className="rounded-2xl bg-white/15 p-3"><p className="text-white/75">Last 7 days</p><p className="mt-0.5 text-base font-bold">{money(stats.week)}</p></div>
+          <div className="rounded-2xl bg-white/15 p-3"><p className="text-white/75">Quotes paid this month</p><p className="mt-0.5 text-base font-bold">{sum ? money(sum.paid_usd_month) : "…"}</p></div>
         </div>
       </div>
 
