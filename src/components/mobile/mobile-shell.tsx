@@ -4,7 +4,8 @@ import Link from "next/link";
 import { AskAiButton } from "@/components/ai/ask-ai";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Bell, ChevronLeft, Home, LayoutGrid, MessageSquare, Receipt, Tag } from "lucide-react";
+import { Bell, ChevronLeft, Home, LayoutGrid, MessageSquare, Receipt, Search, Tag } from "lucide-react";
+import { NewButton } from "@/components/mobile/shop/new-sheet";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useAlertPopups } from "@/hooks/use-alert-popups";
@@ -38,6 +39,10 @@ const TITLES: Record<string, string> = {
   "/app/products": "Products",
   "/app/stock": "Products",
   "/app/more": "Menu",
+  "/app/customers": "Customers",
+  "/app/analytics": "Analytics",
+  "/app/search": "Search",
+  "/app/review": "Email review",
   "/app/leads": "Leads",
   "/app/tasks": "Tasks",
   "/app/stores": "Website stores",
@@ -96,9 +101,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="sellora flex h-dvh flex-col bg-background text-foreground">
       <header className="flex items-center justify-between gap-2 px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-        {/^\/app\/(orders|products)\/[^/]+$/.test(pathname) ? (
+        {/^\/app\/(orders|products|customers)\/[^/]+$/.test(pathname) ? (
           <button type="button" onClick={() => router.back()} className="-ml-2 flex h-11 items-center gap-1 rounded-2xl pr-3 text-[15px] font-semibold text-primary">
-            <ChevronLeft className="size-6" /> {pathname.startsWith("/app/orders") ? "Orders" : "Products"}
+            <ChevronLeft className="size-6" /> {pathname.startsWith("/app/orders") ? "Orders" : pathname.startsWith("/app/customers") ? "Customers" : "Products"}
           </button>
         ) : (
           <div className="flex min-w-0 flex-col">
@@ -107,6 +112,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <div className="flex items-center gap-2">
+        {pathname !== "/app/search" && (
+          <Link href="/app/search" aria-label="Search everything" className="flex size-11 items-center justify-center rounded-2xl border bg-card">
+            <Search className="size-5" />
+          </Link>
+        )}
         <AskAiButton variant="mobile" />
         <Link
           href="/app/alerts"
@@ -122,7 +132,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         </div>
       </header>
-      <main className="flex-1 overflow-y-auto px-4 pb-4">{children}</main>
+      <main className="flex-1 overflow-y-auto px-4 pb-24">{children}</main>
+      {["/app", "/app/orders", "/app/products", "/app/customers"].includes(pathname) && <NewButton />}
       <nav className="grid grid-cols-5 border-t border-border/60 bg-background/85 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
         {TABS.map((t) => {
           const active = t.href === "/app" ? pathname === "/app" : pathname.startsWith(t.href);

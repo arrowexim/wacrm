@@ -240,6 +240,10 @@ export function MailApp() {
   const [images, setImages] = useState(false);
   const [connect, setConnect] = useState(false);
   const [compose, setCompose] = useState<null | { account?: string; to?: string; subject?: string; text?: string; replyTo?: string }>(null);
+  // /mail?compose=1 (the phone's + button) opens a new email straight away.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("compose") === "1") setCompose({});
+  }, []);
   const [settings, setSettings] = useState<Box | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [review, setReview] = useState(0);

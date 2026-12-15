@@ -5,9 +5,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, Boxes, ClipboardList, FileText, Flame, Inbox, MessageCircle, Package, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BarChart3, Boxes, Mail, Users, ClipboardList, FileText, Flame, Inbox, MessageCircle, Package, ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { isLow, unify, useStoreData } from "@/components/store/store-data";
+import { unify, useStoreData } from "@/components/store/store-data";
 import { Card, Pill, SectionTitle, TodoRow, ago, money, SOURCE_LABEL } from "./ui";
 
 interface Summary { open_chats: number; needs_you: number; unpaid_quotes: number; out_of_stock: number; tasks_due: number; hot_leads: number; paid_usd_month: number; profit_inr_month: number }
@@ -16,7 +16,7 @@ const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 export function ShopHome() {
   const { profile } = useAuth();
-  const { web, market, channels, products } = useStoreData({ orders: true, products: true });
+  const { web, market, channels } = useStoreData({ orders: true });
   const [sum, setSum] = useState<Summary | null>(null);
   const [review, setReview] = useState(0);
   const [now] = useState(() => Date.now());
@@ -44,7 +44,8 @@ export function ShopHome() {
     return { days, today: t, week, change: prev > 0 ? Math.round(((t.total - prev) / prev) * 100) : null, max: Math.max(1, ...days.map((d) => d.total)) };
   }, [orders, now]);
   const open = (orders ?? []).filter((o) => o.open);
-  const low = (products ?? []).filter((p) => p.active && p.variants.some(isLow)).length;
+  // Stocked products that ran low (made-to-order options are not counted).
+  const low = sum?.out_of_stock ?? 0;
   const hour = new Date(now).getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const first = (profile?.full_name ?? "").split(" ")[0];
@@ -66,7 +67,7 @@ export function ShopHome() {
               {stats.change !== null && <span className={stats.change >= 0 ? "text-emerald-300" : "text-red-300"}>{stats.change >= 0 ? "▲" : "▼"} {Math.abs(stats.change)}% vs yesterday</span>}
             </p>
           </div>
-          <Link href="/analytics" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">Analytics <ArrowUpRight className="size-3.5" /></Link>
+          <Link href="/app/analytics" className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold">Analytics <ArrowUpRight className="size-3.5" /></Link>
         </div>
         <div className="relative mt-5 flex h-20 items-end gap-2">
           {stats.days.map((d) => (
@@ -98,6 +99,16 @@ export function ShopHome() {
         ))}
       </div>
 
+      {/* Shortcuts */}
+      <div className="grid grid-cols-4 gap-2">
+        {([["Customers", "/app/customers", Users], ["Analytics", "/app/analytics", BarChart3], ["Review", "/app/review", ShieldCheck], ["Mail", "/mail", Mail]] as const).map(([l, href, Icon]) => (
+          <Link key={l} href={href} className="flex flex-col items-center gap-1.5 text-[11px] font-medium">
+            <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-primary/15 to-fuchsia-500/10 text-primary"><Icon className="size-5" /></span>
+            {l}
+          </Link>
+        ))}
+      </div>
+
       {/* To do */}
       {(open.length > 0 || (sum?.needs_you ?? 0) > 0 || review > 0 || low > 0 || (sum?.unpaid_quotes ?? 0) > 0 || (sum?.tasks_due ?? 0) > 0) && (
         <div>
@@ -105,8 +116,8 @@ export function ShopHome() {
           <Card className="divide-y divide-border/60 overflow-hidden">
             {open.length > 0 && <TodoRow icon={Package} tone="amber" label={`${open.length} order${open.length === 1 ? "" : "s"} to fulfil`} sub="Paid and waiting to ship" href="/app/orders?f=open" />}
             {(sum?.needs_you ?? 0) > 0 && <TodoRow icon={Inbox} tone="red" label={`${sum!.needs_you} chat${sum!.needs_you === 1 ? "" : "s"} need you`} sub="The AI handed these to a person" href="/app/chats?filter=needs" />}
-            {review > 0 && <TodoRow icon={ShieldCheck} tone="violet" label={`${review} email repl${review === 1 ? "y" : "ies"} to review`} sub="Written by your mail agents" href="/mail" />}
-            {low > 0 && <TodoRow icon={AlertTriangle} tone="amber" label={`${low} product${low === 1 ? "" : "s"} low on stock`} href="/app/products?f=low" />}
+            {review > 0 && <TodoRow icon={ShieldCheck} tone="violet" label={`${review} email repl${review === 1 ? "y" : "ies"} to review`} sub="Written by your mail agents" href="/app/review" />}
+            {low > 0 && <TodoRow icon={AlertTriangle} tone="amber" label={`${low} item${low === 1 ? "" : "s"} low or out of stock`} href="/app/products?f=low" />}
             {(sum?.unpaid_quotes ?? 0) > 0 && <TodoRow icon={FileText} tone="gray" label={`${sum!.unpaid_quotes} quote${sum!.unpaid_quotes === 1 ? "" : "s"} waiting for payment`} href="/app/orders?tab=quotes" />}
             {(sum?.tasks_due ?? 0) > 0 && <TodoRow icon={ClipboardList} tone="gray" label={`${sum!.tasks_due} task${sum!.tasks_due === 1 ? "" : "s"} due today`} href="/app/tasks" />}
           </Card>
