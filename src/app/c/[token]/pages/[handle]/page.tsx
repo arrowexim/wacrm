@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Storefront } from '@/components/site/storefront'
 import { PasswordPage } from '@/components/site/password-page'
-import { storeFor, storeMeta } from '@/lib/site/public'
+import { storeFor, storeMeta, storeOrigin } from '@/lib/site/public'
+import { breadcrumbJsonLd, ldScript, storeUrl } from '@/lib/site/seo'
 import { richToText } from '@/lib/site/richtext'
 
 export const dynamic = 'force-dynamic'
@@ -28,5 +29,19 @@ export default async function StorePage({ params, searchParams }: P) {
   if (handle in BUILT_IN) return <Storefront data={data} template={handle as 'about' | 'contact'} base={data.base ?? `/c/${token}`} />
   const page = data.content.pages.find((p) => p.handle === handle)
   if (!page) notFound()
-  return <Storefront data={data} template="page" base={data.base ?? `/c/${token}`} page={page} />
+  const { origin, base } = await storeOrigin(token)
+
+  const ld = breadcrumbJsonLd(data, [[page.title, `/pages/${encodeURIComponent(page.handle)}`]], (x) => storeUrl(origin, base, x))
+
+  return (
+
+    <>
+
+      {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />}
+
+      <Storefront data={data} template="page" base={data.base ?? `/c/${token}`} page={page} />
+
+    </>
+
+  )
 }

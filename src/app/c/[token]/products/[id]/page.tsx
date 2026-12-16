@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { Storefront } from '@/components/site/storefront'
 import { PasswordPage } from '@/components/site/password-page'
 import { storeFor, storeMeta, storeOrigin } from '@/lib/site/public'
-import { ldScript, productJsonLd, storeUrl } from '@/lib/site/seo'
+import { breadcrumbJsonLd, ldScript, productJsonLd, productTrail, storeUrl } from '@/lib/site/seo'
 
 export const dynamic = 'force-dynamic'
 type P = { params: Promise<{ token: string; id: string }>; searchParams: Promise<{ theme?: string | string[]; lang?: string | string[] }> }
@@ -25,7 +25,8 @@ export default async function StoreProduct({ params, searchParams }: P) {
   if (!data || !product) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
   const { origin, base } = await storeOrigin(token)
-  const ld = productJsonLd(data, product.id, (p) => storeUrl(origin, base, p), 'USD')
+  const abs = (p: string) => storeUrl(origin, base, p)
+  const ld = [...productJsonLd(data, product.id, abs, 'USD'), ...breadcrumbJsonLd(data, productTrail(data, product.id), abs)]
   return (
     <>
       {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />}

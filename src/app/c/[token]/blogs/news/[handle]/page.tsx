@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Storefront } from '@/components/site/storefront'
 import { PasswordPage } from '@/components/site/password-page'
-import { storeFor, storeMeta } from '@/lib/site/public'
+import { storeFor, storeMeta, storeOrigin } from '@/lib/site/public'
+import { breadcrumbJsonLd, ldScript, storeUrl } from '@/lib/site/seo'
 import { richToText } from '@/lib/site/richtext'
 
 export const dynamic = 'force-dynamic'
@@ -25,5 +26,19 @@ export default async function StoreArticle({ params, searchParams }: P) {
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
   const post = data.content.posts.find((p) => p.handle === handle)
   if (!post) notFound()
-  return <Storefront data={data} template="article" base={data.base ?? `/c/${token}`} post={post} />
+  const { origin, base } = await storeOrigin(token)
+
+  const ld = breadcrumbJsonLd(data, [['Blog', '/blogs/news'], [post.title, `/blogs/news/${encodeURIComponent(post.handle)}`]], (x) => storeUrl(origin, base, x))
+
+  return (
+
+    <>
+
+      {ld.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(ld) }} />}
+
+      <Storefront data={data} template="article" base={data.base ?? `/c/${token}`} post={post} />
+
+    </>
+
+  )
 }

@@ -61,3 +61,17 @@ describe('SEO & GEO', () => {
     expect(seoScore(checks)).toBeLessThan(50)
   })
 })
+
+import { breadcrumbJsonLd, productTrail } from './seo'
+describe('breadcrumbs', () => {
+  it('builds Home › collection › product', () => {
+    const d = store()
+    const trail = productTrail(d, 'p1')
+    const ld = breadcrumbJsonLd(d, trail, abs)
+    expect(ld[0]['@type']).toBe('BreadcrumbList')
+    const items = ld[0].itemListElement as { position: number; name: string; item: string }[]
+    expect(items[0]).toMatchObject({ position: 1, name: 'Home' })
+    expect(items[items.length - 1].item).toContain('/products/p1')
+    expect(breadcrumbJsonLd({ ...d, content: { ...d.content, seo: { ...d.content.seo, structured: false } } }, trail, abs)).toEqual([])
+  })
+})

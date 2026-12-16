@@ -274,6 +274,32 @@ export function productJsonLd(data: StoreData, id: string, abs: (path: string) =
   }]
 }
 
+/**
+ * Breadcrumbs (Home › … › this page) so Google shows the path instead of the
+ * raw URL in results. `trail` is [name, path] pairs after Home; the last one is
+ * the current page.
+ */
+export function breadcrumbJsonLd(data: StoreData, trail: [string, string][], abs: (path: string) => string): Json[] {
+  if (!data.content.seo.structured || !trail.length) return []
+  const items: [string, string][] = [['Home', '/'], ...trail.filter(([n]) => n && n.trim())]
+  return [{
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name: name.slice(0, 120), item: abs(path) })),
+  }]
+}
+
+/** The breadcrumb trail for a product: its collection, then the product. */
+export function productTrail(data: StoreData, id: string): [string, string][] {
+  const pr = data.products.find((x) => x.id === id)
+  if (!pr) return []
+  const col = pr.handle ? data.collections.find((c) => c.handle === pr.handle) : undefined
+  return [
+    ...(col ? [[col.name, `/collections/${encodeURIComponent(col.handle)}`] as [string, string]] : [['All products', '/collections/all'] as [string, string]]),
+    [pr.name, `/products/${encodeURIComponent(pr.id)}`],
+  ]
+}
+
 /** JSON for a <script type="application/ld+json">: never closes the tag early. */
 export function ldScript(items: Json[]): string {
   return JSON.stringify(items.length === 1 ? items[0] : items).replace(/</g, '\\u003c')
