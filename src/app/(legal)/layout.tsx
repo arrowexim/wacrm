@@ -7,7 +7,7 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
       {children}
       <hr className="my-10" />
       <p className="text-sm text-muted-foreground">
-        OrchidBird is operated by ARROW EXIM, #356/10, Boopathy Nagar, Industrial Estate, Keelkattalai, Chennai 600117, India · hello@orchidbird.com ·{' '}
+        OrchidBird · Chennai, India · hello@orchidbird.com ·{' '}
         <a href="/privacy" className="underline">Privacy</a> · <a href="/terms" className="underline">Terms</a>
       </p>
     </main>

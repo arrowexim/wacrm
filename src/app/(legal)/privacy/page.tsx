@@ -6,7 +6,7 @@ export default function PrivacyPage() {
       <h1>Privacy Policy</h1>
       <p className="text-sm text-muted-foreground">Last updated: 19 December 2026</p>
       <p>
-        OrchidBird (orchidbird.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
+        OrchidBird (orchidbird.com) is a customer-relationship and marketing app for businesses, based in Chennai, India
         (“we”). This policy explains what we collect, why, and the choices you have.
       </p>
 
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
       <p>We will post any changes on this page and update the date above.</p>
 
       <h2>Contact</h2>
-      <p>ARROW EXIM, #356/10, Boopathy Nagar, Industrial Estate, Keelkattalai, Chennai 600117, India · hello@orchidbird.com · +91 98841 11108</p>
+      <p>OrchidBird · Chennai, India · hello@orchidbird.com</p>
     </>
   )
 }
