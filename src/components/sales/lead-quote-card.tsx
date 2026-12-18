@@ -143,7 +143,8 @@ export function LeadQuoteCard({
         j = await res.json();
       }
       if (!j.link?.token) throw new Error(j.error ?? "Could not make the page");
-      setPortal(`${window.location.origin}/p/${j.link.token}`);
+      const o = await fetch("/api/site/buyer-origin").then((r) => r.json()).catch(() => null);
+      setPortal(`${o?.origin ?? window.location.origin}/p/${j.link.token}`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

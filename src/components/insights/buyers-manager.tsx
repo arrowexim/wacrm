@@ -299,8 +299,10 @@ export function BuyerProfile({ id, chatHref = (c: string) => `/inbox?c=${c}`, in
 function PortalLink({ contactId }: { contactId: string }) {
   const [link, setLink] = useState<{ token: string; enabled: boolean } | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [origin, setOrigin] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
+      fetch("/api/site/buyer-origin").then((r) => r.json()).then((o) => setOrigin(o?.origin ?? null)).catch(() => {});
       setLink((await api<{ link: { token: string; enabled: boolean } | null }>(`/api/buyers/${contactId}/portal`)).link);
     } catch {
       setLink(null);
@@ -324,7 +326,7 @@ function PortalLink({ contactId }: { contactId: string }) {
     }
   };
   if (link === undefined) return null;
-  const url = link && typeof window !== "undefined" ? `${window.location.origin}/p/${link.token}` : "";
+  const url = link && typeof window !== "undefined" ? `${origin ?? window.location.origin}/p/${link.token}` : "";
   return (
     <div className="rounded-2xl border bg-card p-3 text-sm">
       <div className="mb-1 text-xs font-semibold">Buyer page</div>

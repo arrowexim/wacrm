@@ -37,3 +37,32 @@ export function cleanDomain(raw: unknown): string | null {
 
 /** The DNS name that holds the ownership TXT record. */
 export const verifyName = (domain: string) => `_orchidra.${domain}`
+
+/** Buyer-facing pages served on any of the business's own domains, as they are (no store rewrite). */
+export const BUYER_PATH = /^\/(q|f|b|r|p)\/[^/]/
+
+/**
+ * The address to put in links sent to buyers (order form, booking, referral,
+ * buyer portal, cart): the business's own verified domain when it has one,
+ * so buyers never see the app's address.
+ */
+export async function buyerOrigin(
+  db: { from: (t: string) => unknown },
+  accountId: string,
+): Promise<string> {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
+  try {
+    const q = (db.from('store_domains') as {
+      select: (c: string) => { eq: (k: string, v: string) => { not: (k: string, op: string, v: null) => Promise<{ data: { domain: string; is_primary: boolean }[] | null }> } }
+    })
+      .select('domain, is_primary')
+      .eq('account_id', accountId)
+      .not('verified_at', 'is', null)
+    const { data } = await q
+    const rows = data ?? []
+    const pick = rows.find((r) => r.is_primary) ?? rows[0]
+    return pick ? `https://${pick.domain}` : site
+  } catch {
+    return site
+  }
+}

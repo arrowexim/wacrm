@@ -3,7 +3,6 @@ import { randomBytes } from 'node:crypto'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 
-const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
 const newCode = () => Array.from(randomBytes(8), (b) => ALPHA[b % ALPHA.length]).join('')
 
@@ -29,5 +28,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     if (ins.error) return NextResponse.json({ error: ins.error.message }, { status: 500 })
     row = ins.data
   }
-  return NextResponse.json({ url: `${SITE()}/r/${row.code}`, reward: cap.referral_reward ?? null })
+  const { buyerOrigin } = await import('@/lib/store/domains')
+  return NextResponse.json({ url: `${await buyerOrigin(db, ctx.accountId)}/r/${row.code}`, reward: cap.referral_reward ?? null })
 }

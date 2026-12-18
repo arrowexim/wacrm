@@ -267,7 +267,8 @@ async function collectCarts(db: Db, cs: CartSettings, advanced: boolean): Promis
       .order('created_at', { ascending: true })
       .limit(400)
     const { data: acc } = await db.from('accounts').select('name').eq('id', cs.account_id).maybeSingle()
-    const { siteUrl } = await import('@/lib/social/threads')
+    const { buyerOrigin } = await import('@/lib/store/domains')
+    const origin = await buyerOrigin(db, cs.account_id)
     const rows = (orders ?? []) as { id: string; status: string; created_at: string; buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null; currency: string | null; total: number; lines: unknown; store_token: string | null }[]
     // A later paid order by the same buyer recovers an earlier unpaid one.
     const paidBy = new Map<string, { at: string; total: number }>()
@@ -275,7 +276,7 @@ async function collectCarts(db: Db, cs: CartSettings, advanced: boolean): Promis
     for (const o of rows) {
       if (!['pending', 'cancelled', 'failed', 'paid'].includes(o.status)) continue
       if (!o.buyer_email && !o.buyer_phone) continue
-      const cart = storeOrderCart(o, o.store_token ? `${siteUrl()}/c/${o.store_token}` : null)
+      const cart = storeOrderCart(o, o.store_token ? `${origin}/c/${o.store_token}` : null)
       if (!cart.recovered) {
         const later = [cleanEmail(o.buyer_email), cleanPhone(o.buyer_phone ?? '')].map((k) => (k ? paidBy.get(k) : undefined)).find((p) => p && p.at > o.created_at)
         if (later) {

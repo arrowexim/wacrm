@@ -80,8 +80,8 @@ export async function quoteCatalogue(db: SupabaseClient, accountId: string): Pro
 export async function orderFormLink(db: SupabaseClient, accountId: string, conversationId: string): Promise<string | null> {
   const { data } = await db.from('lead_capture').select('token, enabled, quote_enabled').eq('account_id', accountId).maybeSingle()
   if (!data?.enabled || !data.quote_enabled) return null
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
-  return `${site}/q/${data.token}?c=${conversationId}`
+  const { buyerOrigin } = await import('@/lib/store/domains')
+  return `${await buyerOrigin(db, accountId)}/q/${data.token}?c=${conversationId}`
 }
 
 /** Name and WhatsApp number to prefill when the page was opened from a chat. */

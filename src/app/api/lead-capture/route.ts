@@ -3,7 +3,6 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { newShareToken } from '@/lib/share'
 
-const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
 const COLS =
   'token, enabled, title, intro, thank_you, ask_company, ask_country, quote_enabled, quote_currency, reply_enabled, reply_template, reply_language, booking_enabled, booking_kinds, booking_minutes, booking_days, booking_start, booking_end, booking_timezone, booking_ahead_days, booking_notice_hours, referral_reward, cart_enabled, cart_template, cart_language, cart_delay_hours, cart_default_dial'
 
@@ -17,7 +16,9 @@ export async function GET() {
       db.from('message_templates').select('name, language, body_text').eq('account_id', accountId).eq('status', 'Approved').order('name'),
       db.from('accounts').select('name').eq('id', accountId).maybeSingle(),
     ])
-    const links = cap ? { form: `${SITE()}/f/${cap.token}`, quote: `${SITE()}/q/${cap.token}`, booking: `${SITE()}/b/${cap.token}` } : null
+    const { buyerOrigin } = await import('@/lib/store/domains')
+    const origin = await buyerOrigin(db, accountId)
+    const links = cap ? { form: `${origin}/f/${cap.token}`, quote: `${origin}/q/${cap.token}`, booking: `${origin}/b/${cap.token}` } : null
     return NextResponse.json({
       capture: cap ? { ...cap, token: undefined } : null,
       links,

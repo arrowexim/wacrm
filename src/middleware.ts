@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/auth/safe-next'
-import { isAppHost } from '@/lib/store/domains'
+import { BUYER_PATH, isAppHost } from '@/lib/store/domains'
 
 // Custom store domains: shop.example.com → the store at /c/<token>.
 // Looked up with the service key (only the token is read) and cached.
@@ -34,8 +34,10 @@ export async function middleware(request: NextRequest) {
   const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '')
   if (host && !isAppHost(host)) {
     const path = request.nextUrl.pathname
-    // An unknown host falls through to the app as before.
-    const token = path.startsWith('/api/') || path.startsWith('/_next/') ? null : await storeTokenFor(host)
+    // Order forms, booking, referral and buyer-portal pages are served on
+    // the business's own domain as they are. An unknown host falls through
+    // to the app as before.
+    const token = path.startsWith('/api/') || path.startsWith('/_next/') || BUYER_PATH.test(path) ? null : await storeTokenFor(host)
     if (token) {
       const url = request.nextUrl.clone()
       if (!path.startsWith(`/c/${token}`)) url.pathname = `/c/${token}${path === '/' ? '' : path}`
