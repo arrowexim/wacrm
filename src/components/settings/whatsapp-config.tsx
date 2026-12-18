@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { WhatsAppConnectButton } from './whatsapp-connect-button';
 import { toast } from 'sonner';
 import {
   Eye,
@@ -104,6 +105,7 @@ export function WhatsAppConfig() {
   const [verifyToken, setVerifyToken] = useState('');
   const [pin, setPin] = useState('');
   const [tokenEdited, setTokenEdited] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const [verifyEdited, setVerifyEdited] = useState(false);
 
   // Inbound-media mirror (issue #466). Unlike everything else on this
@@ -599,6 +601,12 @@ export function WhatsAppConfig() {
           </Alert>
         )}
 
+        {/* One-click connect (Meta Embedded Signup) */}
+        <WhatsAppConnectButton
+          connected={connectionStatus === 'connected'}
+          onConnected={() => { if (accountId) void fetchConfig(accountId); }}
+        />
+
         {/* Connection Status */}
         <Alert className="bg-card border-border">
           <div className="flex items-center gap-2">
@@ -739,6 +747,17 @@ export function WhatsAppConfig() {
           </Alert>
         )}
 
+        {/* Manual setup: for developers and own Meta apps */}
+        {!config && !showManual && (
+          <button
+            type="button"
+            onClick={() => setShowManual(true)}
+            className="w-full rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground hover:text-foreground"
+          >
+            Advanced: connect with your own Meta app and API token
+          </button>
+        )}
+        {(config || showManual) && (<>
         {/* API Credentials */}
         <Card>
           <CardHeader>
@@ -971,6 +990,7 @@ export function WhatsAppConfig() {
             </Button>
           )}
         </div>
+        </>)}
       </div>
 
       {/* Setup Instructions Sidebar */}
