@@ -30,8 +30,30 @@ async function storeTokenFor(host: string): Promise<string | null> {
   return token
 }
 
+// Old app addresses (REDIRECT_FROM_HOSTS) send page visits to the main
+// address (NEXT_PUBLIC_SITE_URL). APIs, webhooks, sign-in, the phone app
+// and the Claude connector keep working on the old address untouched.
+const KEEP_ON_OLD_HOST = /^\/(api|_next|app|auth|login|signup|forgot-password|reset-password|\.well-known)(\/|$)/
+function mainHostRedirect(request: NextRequest, host: string): NextResponse | null {
+  const from = (process.env.REDIRECT_FROM_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+  if (!from.includes(host)) return null
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  if (KEEP_ON_OLD_HOST.test(request.nextUrl.pathname)) return null
+  let main: URL
+  try {
+    main = new URL(process.env.NEXT_PUBLIC_SITE_URL || '')
+  } catch {
+    return null
+  }
+  if (main.host.toLowerCase() === host) return null
+  const to = new URL(request.nextUrl.pathname + request.nextUrl.search, main.origin)
+  return NextResponse.redirect(to, 308)
+}
+
 export async function middleware(request: NextRequest) {
   const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '')
+  const moved = mainHostRedirect(request, host)
+  if (moved) return moved
   if (host && !isAppHost(host)) {
     const path = request.nextUrl.pathname
     // Order forms, booking, referral and buyer-portal pages are served on

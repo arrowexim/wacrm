@@ -142,7 +142,8 @@ export function accountAllowed(accountId: string, firstAccountId: string | null)
 
 /** Public origin of this deploy, for metadata documents. */
 export function publicOrigin(request: Request): string {
-  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
+  // MCP_BASE_URL keeps the Claude connector on the address it was added with.
+  const env = process.env.MCP_BASE_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (env) return env.replace(/\/+$/, '');
   const h = request.headers;
   const host = h.get('x-forwarded-host') ?? h.get('host');
