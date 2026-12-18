@@ -191,6 +191,12 @@ export async function GET(request: Request) {
       )
     }
 
+    // The OrchidBird app's own webhook (one for every customer number).
+    const appToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim()
+    if (appToken && verifyTokenMatches(appToken, verifyToken)) {
+      return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain' } })
+    }
+
     // Fetch all whatsapp configs to check verify tokens
     const { data: configs, error: configError } = await supabaseAdmin()
       .from('whatsapp_config')

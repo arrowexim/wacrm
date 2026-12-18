@@ -18,8 +18,9 @@ import { POST as saveConfig } from '../config/route'
 const GRAPH = 'https://graph.facebook.com/v21.0'
 
 function app() {
-  const appId = process.env.META_APP_ID?.trim() || ''
-  const secret = (process.env.META_APP_SECRET ?? '').split(',')[0]?.trim() || ''
+  // The customer-facing app (OrchidBird); falls back to the main Meta app.
+  const appId = process.env.META_ES_APP_ID?.trim() || process.env.META_APP_ID?.trim() || ''
+  const secret = process.env.META_ES_APP_SECRET?.trim() || (process.env.META_APP_SECRET ?? '').split(',')[0]?.trim() || ''
   const configId = process.env.META_ES_CONFIG_ID?.trim() || ''
   return { appId, secret, configId, ready: Boolean(appId && secret && configId) }
 }
