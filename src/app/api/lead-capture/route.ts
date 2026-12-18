@@ -18,10 +18,13 @@ export async function GET() {
     ])
     const { buyerOrigin } = await import('@/lib/store/domains')
     const origin = await buyerOrigin(db, accountId)
+    const shop = await db.from('lead_capture').select('shop_url').eq('account_id', accountId).maybeSingle()
     const links = cap ? { form: `${origin}/f/${cap.token}`, quote: `${origin}/q/${cap.token}`, booking: `${origin}/b/${cap.token}` } : null
     return NextResponse.json({
       capture: cap ? { ...cap, token: undefined } : null,
       links,
+      shop_url: shop.error ? null : ((shop.data?.shop_url as string | null) ?? null),
+      shop_ready: !shop.error,
       business: acc?.name ?? null,
       templates: (templates ?? []).map((t) => ({ name: t.name, language: t.language, body: String(t.body_text ?? '').slice(0, 300) })),
     })
@@ -102,8 +105,23 @@ export async function PATCH(request: Request) {
         if (!patch.reply_language) patch.reply_language = t.language ?? 'en'
       }
     }
+    if (typeof b?.shop_url === 'string') {
+      const u = b.shop_url.trim()
+      if (!u) patch.shop_url = null
+      else {
+        let ok = false
+        try {
+          const url = new URL(u.startsWith('http') ? u : `https://${u}`)
+          ok = url.protocol === 'https:' && !!url.hostname.includes('.') && url.href.length <= 300
+          if (ok) patch.shop_url = url.href.replace(/\/$/, '')
+        } catch {
+          ok = false
+        }
+        if (!ok) return NextResponse.json({ error: 'Enter a full https:// shop address, e.g. https://yourshop.com' }, { status: 400 })
+      }
+    }
     const { data, error } = await supabaseAdmin().from('lead_capture').update(patch).eq('account_id', ctx.accountId).select('account_id').maybeSingle()
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return NextResponse.json({ error: /shop_url/.test(error.message) ? 'Run migration 115 first.' : error.message }, { status: 500 })
     if (!data) return NextResponse.json({ error: 'Make your links first.' }, { status: 404 })
     return NextResponse.json({ ok: true })
   } catch (err) {

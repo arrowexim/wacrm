@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { orderFormLink } from '@/lib/leads/capture-data'
+import { botShopLink, orderFormLink } from '@/lib/leads/capture-data'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
@@ -179,7 +179,10 @@ export async function dispatchInboundToAiReply(
       return null
     })
 
-    const orderFormUrl = await orderFormLink(db, accountId, conversationId).catch(() => null)
+    // The business's own shop link wins over the get-a-quote form, so buyers
+    // see the business's website, not the app's address.
+    const shopUrl = await botShopLink(db, accountId).catch(() => null)
+    const orderFormUrl = shopUrl ? null : await orderFormLink(db, accountId, conversationId).catch(() => null)
 
     // Catalog products the buyer is talking about (wigs, closures, double
     // drawn…), with real prices, from the last few buyer messages.
@@ -195,6 +198,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
       stockSummary,
       orderFormUrl,
+      shopUrl,
       catalog,
     })
 

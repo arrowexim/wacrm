@@ -38,6 +38,8 @@ interface Cap {
 interface Data {
   capture: Cap | null;
   links: { form: string; quote: string; booking: string } | null;
+  shop_url?: string | null;
+  shop_ready?: boolean;
   business: string | null;
   templates: { name: string; language: string; body: string }[];
 }
@@ -116,6 +118,15 @@ export function CaptureSettings() {
           Get-a-quote page (buyers pick products and see prices)
         </label>
         {c.quote_enabled && <LinkRow label="Get-a-quote page" url={d.links.quote} />}
+        <TextSetting
+          label="Shop link the WhatsApp bot sends buyers"
+          placeholder="https://yourshop.com"
+          value={d.shop_url ?? null}
+          onSave={(v) => void patch({ shop_url: v ?? "" } as Partial<Cap>, v ? "The bot will send this shop link" : "The bot will send the get-a-quote page")}
+        />
+        <p className="-mt-2 text-xs text-muted-foreground">
+          When set, the bot sends your own website instead of the get-a-quote page, so buyers never see the app&apos;s address.
+        </p>
         <p className="text-xs text-muted-foreground">
           Share these links anywhere: Instagram bio, WhatsApp status, email signature, ads. Leads arrive here with the source &quot;Website form&quot; or
           &quot;Get-a-quote page&quot;.

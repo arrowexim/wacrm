@@ -84,6 +84,14 @@ export async function orderFormLink(db: SupabaseClient, accountId: string, conve
   return `${await buyerOrigin(db, accountId)}/q/${data.token}?c=${conversationId}`
 }
 
+/** The shop link the WhatsApp bot sends buyers, when the business set one (migration 115). */
+export async function botShopLink(db: SupabaseClient, accountId: string): Promise<string | null> {
+  const { data, error } = await db.from('lead_capture').select('shop_url').eq('account_id', accountId).maybeSingle()
+  if (error) return null
+  const u = (data?.shop_url as string | null | undefined) ?? null
+  return u && /^https:\/\//.test(u) ? u : null
+}
+
 /** Name and WhatsApp number to prefill when the page was opened from a chat. */
 export async function chatPrefill(db: SupabaseClient, accountId: string, conversationId: string | null): Promise<{ name: string; phone: string } | null> {
   if (!conversationId || !/^[0-9a-f-]{36}$/i.test(conversationId)) return null
