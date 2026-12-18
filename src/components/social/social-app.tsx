@@ -1622,7 +1622,7 @@ function SettingsTab() {
           <label className="text-sm">
             Call to action added to every caption
             <input defaultValue={s.cta ?? ""} onBlur={(e) => e.target.value !== (s.cta ?? "") && void save({ cta: e.target.value })}
-              placeholder="e.g. DM us or WhatsApp +91 98841 11108 for the wholesale price list" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+              placeholder="e.g. DM us or WhatsApp us for our price list" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
           </label>
         </section>
 
