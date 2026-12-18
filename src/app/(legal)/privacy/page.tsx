@@ -6,7 +6,7 @@ export default function PrivacyPage() {
       <h1>Privacy Policy</h1>
       <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
       <p>
-        OrchidBird (crm.arrowexim.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
+        OrchidBird (orchidbird.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
         (“we”). This policy explains what we collect, why, and the choices you have.
       </p>
 
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <li><b>What we store:</b> an encrypted Google refresh token, your Google email, your channel ID and name, and the IDs/links of videos uploaded through OrchidBird. We do not download, store or display other people’s YouTube content.</li>
         <li><b>Sharing:</b> we do not share YouTube data with anyone. It is only used to show you which channel is connected and the results of your uploads.</li>
         <li><b>Deleting:</b> click Disconnect in Social → Settings → YouTube to delete the stored token and channel details at once. You can also revoke OrchidBird’s access at any time at{' '}
-          <a className="underline" href="https://security.google.com/settings/security/permissions">Google security settings</a>; after you revoke access or ask us (sales@arrowexim.com), we delete the remaining YouTube data within 7 days.</li>
+          <a className="underline" href="https://security.google.com/settings/security/permissions">Google security settings</a>; after you revoke access or ask us (hello@orchidbird.com), we delete the remaining YouTube data within 7 days.</li>
         <li><b>Cookies:</b> OrchidBird uses only the cookies needed to keep you signed in; it places no advertising cookies on your device.</li>
       </ul>
 
@@ -65,15 +65,15 @@ export default function PrivacyPage() {
         account is limited by role.
       </p>
 
-      <h2>Keeping and deleting data</h2>
+      <h2 id="delete">Keeping and deleting data</h2>
       <p>
         We keep your data while your account is active. You can disconnect any network at any time in Social → Settings, which deletes its
-        tokens. You can also revoke access from the network’s own settings. To delete your account and data, email sales@arrowexim.com and we will
+        tokens. You can also revoke access from the network’s own settings. To delete your account and data, email hello@orchidbird.com and we will
         do so within 30 days, unless the law requires us to keep certain records.
       </p>
 
       <h2>Your rights</h2>
-      <p>You can ask to see, correct, export or delete your personal data by emailing sales@arrowexim.com.</p>
+      <p>You can ask to see, correct, export or delete your personal data by emailing hello@orchidbird.com.</p>
 
       <h2>Children</h2>
       <p>OrchidBird is a business tool and is not meant for anyone under 18.</p>
@@ -82,7 +82,7 @@ export default function PrivacyPage() {
       <p>We will post any changes on this page and update the date above.</p>
 
       <h2>Contact</h2>
-      <p>ARROW EXIM, #356/10, Boopathy Nagar, Industrial Estate, Keelkattalai, Chennai 600117, India · sales@arrowexim.com · +91 98841 11108</p>
+      <p>ARROW EXIM, #356/10, Boopathy Nagar, Industrial Estate, Keelkattalai, Chennai 600117, India · hello@orchidbird.com · +91 98841 11108</p>
     </>
   )
 }

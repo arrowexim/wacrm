@@ -6,7 +6,7 @@ export default function TermsPage() {
       <h1>Terms of Service</h1>
       <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
       <p>
-        These terms cover your use of OrchidBird (crm.arrowexim.com), operated by ARROW EXIM, Chennai, India. By using OrchidBird you agree to them.
+        These terms cover your use of OrchidBird (orchidbird.com), operated by ARROW EXIM, Chennai, India. By using OrchidBird you agree to them.
       </p>
 
       <h2>Your account</h2>
@@ -53,7 +53,7 @@ export default function TermsPage() {
       <p>These terms are governed by the laws of India, and the courts of Chennai have jurisdiction.</p>
 
       <h2>Contact</h2>
-      <p>sales@arrowexim.com · +91 98841 11108</p>
+      <p>hello@orchidbird.com · +91 98841 11108</p>
     </>
   )
 }
