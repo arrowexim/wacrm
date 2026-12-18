@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-sm text-muted-foreground">Last updated: 10 December 2026</p>
+      <p className="text-sm text-muted-foreground">Last updated: 19 December 2026</p>
       <p>
         OrchidBird (orchidbird.com) is a customer-relationship and marketing app for businesses, operated by ARROW EXIM, Chennai, India
         (“we”). This policy explains what we collect, why, and the choices you have.
@@ -29,6 +29,15 @@ export default function PrivacyPage() {
         <li>To keep the service secure, fix problems and send you important notices about your account.</li>
       </ul>
       <p>We do not sell your data, use it for advertising profiles, or share it with third parties except the service providers that host and run OrchidBird (for example our database and hosting providers) and the networks you choose to post to.</p>
+
+      <h2>WhatsApp, Facebook, Instagram and Messenger (Meta)</h2>
+      <ul>
+        <li><b>Connecting:</b> when you connect WhatsApp, a Facebook Page, an Instagram account or Messenger through Meta’s own sign-in, Meta gives us an access token and the IDs and names of the business accounts, phone numbers, Pages or Instagram accounts you choose. We never see your Facebook password.</li>
+        <li><b>Messages:</b> we receive and store the messages your customers send to your business number, Page or Instagram account, and the replies, templates and media you send from OrchidBird, so you can read and answer them in one inbox.</li>
+        <li><b>Your customers’ details:</b> the name, phone number or profile ID Meta shares with a message, saved as a contact in your account. Your business controls this data; we process it only for you.</li>
+        <li><b>Use:</b> only to show, send and organise your conversations, posts and comments, and their delivery status. We do not use Meta data for advertising, sell it, or share it with anyone else.</li>
+        <li><b>Permissions we ask for:</b> whatsapp_business_management, whatsapp_business_messaging, business_management, pages_show_list, pages_manage_posts, pages_messaging, pages_read_engagement, instagram_basic, instagram_manage_messages and instagram_content_publish, each only for the feature you turn on.</li>
+      </ul>
 
       <h2>Google user data</h2>
       <p>
@@ -65,12 +74,19 @@ export default function PrivacyPage() {
         account is limited by role.
       </p>
 
-      <h2 id="delete">Keeping and deleting data</h2>
+      <h2>Keeping data</h2>
       <p>
-        We keep your data while your account is active. You can disconnect any network at any time in Social → Settings, which deletes its
-        tokens. You can also revoke access from the network’s own settings. To delete your account and data, email hello@orchidbird.com and we will
-        do so within 30 days, unless the law requires us to keep certain records.
+        We keep your data while your account is active. Messages and contacts stay in your account until you or your business deletes them.
       </p>
+
+      <h2 id="delete">How to delete your data</h2>
+      <ol>
+        <li><b>Disconnect one network:</b> in OrchidBird open Settings → WhatsApp, or Social → Settings, and click Disconnect. Its access token is deleted at once.</li>
+        <li><b>Remove OrchidBird from Facebook:</b> on Facebook go to Settings &amp; privacy → Settings → Apps and websites, find OrchidBird and click Remove. We then stop receiving your data.</li>
+        <li><b>Delete everything:</b> email <a className="underline" href="mailto:hello@orchidbird.com?subject=Delete%20my%20data">hello@orchidbird.com</a> with the subject “Delete my data” from the email you sign in with (or your Facebook name if you only used Facebook sign-in). We confirm by email and delete your account, contacts, messages and tokens within 30 days.</li>
+        <li><b>A customer of a business:</b> if you messaged a business that uses OrchidBird, ask that business to delete your chat, or email us and we will pass it on and help.</li>
+      </ol>
+      <p>We may keep invoices or records the law requires, and backups are cleared within 30 days.</p>
 
       <h2>Your rights</h2>
       <p>You can ask to see, correct, export or delete your personal data by emailing hello@orchidbird.com.</p>
