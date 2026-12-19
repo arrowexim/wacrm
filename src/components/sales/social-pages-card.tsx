@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Loader2, MessagesSquare, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { loadSdk } from "@/lib/meta/fb-sdk";
 
 interface Page {
   id: string;
@@ -42,6 +43,7 @@ export function SocialPagesCard() {
   const [d, setD] = useState<Data | null>(null);
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
+  const [oneClick, setOneClick] = useState<{ ready: boolean; appId: string | null; configId: string | null } | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/social-pages");
@@ -49,7 +51,37 @@ export function SocialPagesCard() {
   }, []);
   useEffect(() => {
     void load();
+    void fetch("/api/social-pages/connect")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setOneClick(j))
+      .catch(() => setOneClick(null));
   }, [load]);
+
+  /** Meta's own popup: sign in, tick the Pages and Instagram accounts, done. */
+  const connectFacebook = async () => {
+    if (!oneClick?.appId || !oneClick.configId) return;
+    setBusy(true);
+    try {
+      await loadSdk(oneClick.appId);
+      const code = await new Promise<string>((resolve, reject) =>
+        window.FB!.login(
+          (r) => (r.authResponse?.code ? resolve(r.authResponse.code) : reject(new Error("Facebook sign-in was closed before it finished"))),
+          { config_id: oneClick.configId, response_type: "code", override_default_response_type: true },
+        ),
+      );
+      const r = await fetch("/api/social-pages/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+      const j = (await r.json()) as { error?: string; connected?: { pageName: string; instagram: string | null }[]; skipped?: string[] };
+      if (!r.ok) throw new Error(j.error ?? "Could not connect");
+      const names = (j.connected ?? []).map((c) => c.pageName + (c.instagram ? ` + @${c.instagram}` : "")).join(", ");
+      toast.success(`Connected ${names}`);
+      if (j.skipped?.length) toast.warning(j.skipped.join("\n"));
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not connect");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const connect = async () => {
     setBusy(true);
@@ -115,9 +147,27 @@ export function SocialPagesCard() {
               </label>
             </div>
           ))}
+          {d.webhook && oneClick?.ready && (
+            <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3 text-sm">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void connectFacebook()}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1877f2] px-4 font-medium text-white disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                {d.pages.length ? "Connect another Facebook Page / Instagram" : "Connect Facebook Page & Instagram"}
+              </button>
+              <p className="text-xs text-muted-foreground">
+                Sign in with Facebook and tick your Page and its Instagram account. Your Instagram must be a professional account linked to the Page.
+              </p>
+            </div>
+          )}
           {d.webhook && (
-            <details className="rounded-xl border p-3 text-sm" open={!d.pages.length}>
-              <summary className="cursor-pointer font-medium">{d.pages.length ? "Connect another Page" : "Connect your Page"}</summary>
+            <details className="rounded-xl border p-3 text-sm" open={!d.pages.length && !oneClick?.ready}>
+              <summary className="cursor-pointer font-medium">
+                {oneClick?.ready ? "Advanced: connect with your own Meta app and a Page token" : d.pages.length ? "Connect another Page" : "Connect your Page"}
+              </summary>
               <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
                 <li>
                   In your Meta app (developers.facebook.com → your app → Webhooks), pick <b>Page</b>, add this callback URL and verify token, and subscribe to

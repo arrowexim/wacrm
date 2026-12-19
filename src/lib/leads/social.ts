@@ -92,6 +92,11 @@ export async function connectSocialPage(db: Db, accountId: string, rawToken: str
   const raw = rawToken.trim().replace(/\s+/g, '')
   if (raw.length < 30) throw new Error('That does not look like an access token')
   const { token, me } = await resolvePageToken(raw)
+  return savePage(db, accountId, token, me)
+}
+
+/** Subscribe a Page to our app's webhooks and save it with its own token. */
+async function savePage(db: Db, accountId: string, token: string, me: PageNode): Promise<{ pageName: string; instagram: string | null }> {
   try {
     await graph(`${me.id}/subscribed_apps`, token, { method: 'POST', params: { subscribed_fields: 'messages,leadgen,feed' } })
   } catch (err) {
@@ -116,6 +121,33 @@ export async function connectSocialPage(db: Db, accountId: string, rawToken: str
   )
   if (error) throw new Error(error.message)
   return { pageName: me.name ?? me.id, instagram: ig?.username ?? null }
+}
+
+/**
+ * One-click connect: a user token from Facebook Login for Business (already
+ * long-lived) → every Page the person picked in Meta's popup, each with its
+ * own Page token and linked Instagram account.
+ */
+export async function connectPagesWithUserToken(
+  db: Db,
+  accountId: string,
+  userToken: string,
+): Promise<{ connected: { pageName: string; instagram: string | null }[]; skipped: string[] }> {
+  const pages = await graph<{ data: PageNode[] }>('me/accounts', userToken, { params: { fields: `${PAGE_FIELDS},access_token`, limit: '100' } })
+  const list = (pages.data ?? []).filter((p) => p.access_token)
+  if (!list.length) throw new Error('No Facebook Page was shared. Click Connect again and tick your Page (and its Instagram account).')
+  const connected: { pageName: string; instagram: string | null }[] = []
+  const skipped: string[] = []
+  for (const page of list) {
+    const { access_token, ...me } = page
+    try {
+      connected.push(await savePage(db, accountId, access_token!, me))
+    } catch (err) {
+      skipped.push(`${me.name ?? me.id}: ${err instanceof Error ? err.message : 'could not connect'}`)
+    }
+  }
+  if (!connected.length) throw new Error(skipped.join('; '))
+  return { connected, skipped }
 }
 
 /** Where the owner replies to a DM: the Business Suite inbox for that Page. */
