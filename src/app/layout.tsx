@@ -43,6 +43,8 @@ const metadata: Metadata = {
     type: "website",
   },
   twitter: { card: "summary_large_image" },
+  // Pinterest website claim for the OrchidBird business account.
+  other: { "p:domain_verify": "eedea2c222007b47a946e27acf46725d" },
   title: {
     default: "OrchidBird",
     template: "%s — OrchidBird",
