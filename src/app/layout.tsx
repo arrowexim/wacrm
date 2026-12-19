@@ -35,6 +35,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const metadata: Metadata = {
+  metadataBase: new URL("https://orchidbird.com"),
+  openGraph: {
+    siteName: "OrchidBird",
+    title: "OrchidBird: your business in your pocket",
+    url: "https://orchidbird.com",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
   title: {
     default: "OrchidBird",
     template: "%s — OrchidBird",
