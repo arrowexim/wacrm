@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Image from "next/image";
 
 // Shared metadata for auth pages (login / signup / forgot-password).
 // None of these should be indexed — they'd compete with the marketing
@@ -22,7 +23,20 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      {children}
+      <div className="lg:grid lg:min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* Brand showcase: desktop only, so phones still get the form first. */}
+        <aside className="relative hidden overflow-hidden bg-[#fcfcff] lg:block">
+          <Image
+            src="/brand/orchidbird-showcase.jpg"
+            alt="OrchidBird: your business in your pocket. 13 tools on web and mobile."
+            fill
+            priority
+            sizes="50vw"
+            className="object-cover object-left-top"
+          />
+        </aside>
+        <div className="min-w-0">{children}</div>
+      </div>
       <footer className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-background/80 px-4 py-2 text-xs text-muted-foreground backdrop-blur">
         <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a>
         <a href="/terms" className="underline hover:text-foreground">Terms of Service</a>
