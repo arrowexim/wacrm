@@ -317,7 +317,7 @@ export interface ThemeTokens {
 }
 
 const ACCENT_HEX: Record<AccentId, [string, string]> = {
-  violet: ['#5b3df0', '#e64bd8'],
+  violet: ['#5b3df0', '#7c3aed'],
   rose: ['#be185d', '#f472b6'],
   gold: ['#92400e', '#d97706'],
   teal: ['#0f766e', '#14b8a6'],

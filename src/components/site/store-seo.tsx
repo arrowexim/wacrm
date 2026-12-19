@@ -13,7 +13,7 @@ import { AI_BOTS, BUSINESS_TYPES, seoChecks, seoScore, type SeoGeo } from "@/lib
 interface Audit { products: number; withDesc: number; withImg: number; posts: number; domain: string | null; enabled?: boolean; storeUrl: string | null }
 type Tab = "health" | "search" | "ai" | "local";
 
-const input = "h-10 w-full rounded-xl border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6d4cff]/40";
+const input = "h-10 w-full rounded-xl border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4f46e5]/40";
 const card = "rounded-3xl border bg-white p-5 shadow-[0_1px_2px_rgba(20,15,34,.04),0_12px_32px_-16px_rgba(20,15,34,.12)]";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -122,8 +122,8 @@ export function StoreSeo() {
   return (
     <div className="flex flex-col gap-5 pb-24">
       <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-6 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-[#e64bd8]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-[#7c3aed]/20 blur-3xl" />
         <div className="relative flex flex-wrap items-center gap-6">
           <div className="relative grid size-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${ring} ${score * 3.6}deg, rgba(255,255,255,.1) 0)` }}>
             <div className="grid size-[92px] place-items-center rounded-full bg-[#140f22] text-center">
@@ -170,7 +170,7 @@ export function StoreSeo() {
                   <li key={c.id} className="flex items-start gap-3 py-3">
                     {c.ok ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" /> : c.warn ? <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-500" /> : <Circle className="mt-0.5 size-5 shrink-0 text-red-500" />}
                     <div className="min-w-0 flex-1"><p className="text-sm font-medium">{c.label}</p>{!c.ok && <p className="text-xs text-[#6b6280]">{c.tip}</p>}</div>
-                    {!c.ok && c.href && <Link href={c.href} className="shrink-0 text-xs font-medium text-[#6d4cff] underline">Fix</Link>}
+                    {!c.ok && c.href && <Link href={c.href} className="shrink-0 text-xs font-medium text-[#4f46e5] underline">Fix</Link>}
                   </li>
                 ))}
               </ul>
@@ -243,7 +243,7 @@ export function StoreSeo() {
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
           <div className="flex flex-col gap-4">
             <div className={`${card} flex flex-col gap-3`}>
-              <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-[#6d4cff]" /> AI visibility</h2>
+              <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-[#4f46e5]" /> AI visibility</h2>
               <Toggle on={seo.ai_crawlers} set={(v) => setSeo({ ai_crawlers: v })} title="Let AI assistants read the store" text="Allows ChatGPT, Claude, Perplexity, Gemini and Apple Intelligence crawlers in robots.txt." />
               <Toggle on={seo.llms} set={(v) => setSeo({ llms: v })} title="Publish llms.txt" text="A plain summary of your business, products and FAQs that AI tools can read in one go." />
             </div>
@@ -320,7 +320,7 @@ export function StoreSeo() {
               <Field label="Longitude"><input className={input} inputMode="decimal" value={seo.business.lng} onChange={(e) => setBiz({ lng: e.target.value })} placeholder="80.2209" /></Field>
             </div>
             {[seo.business.street, seo.business.city, seo.business.country].some(Boolean) && (
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([seo.business.street, seo.business.city, seo.business.region, seo.business.country].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 self-start text-sm text-[#6d4cff] underline">
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([seo.business.street, seo.business.city, seo.business.region, seo.business.country].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 self-start text-sm text-[#4f46e5] underline">
                 <MapPin className="size-4" /> Find it on Google Maps (right-click the pin to copy the coordinates)
               </a>
             )}

@@ -77,7 +77,7 @@ export function WhatsAppConnectButton({ connected, onConnected }: { connected: b
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="flex flex-col gap-4 bg-gradient-to-br from-[#25d366]/15 via-transparent to-[#7b5cff]/10 p-5 sm:p-6">
+      <div className="flex flex-col gap-4 bg-gradient-to-br from-[#25d366]/15 via-transparent to-[#2563eb]/10 p-5 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#25d366] text-white shadow-[0_8px_24px_-10px_#25d366]"><MessageCircle className="size-6" /></span>
           <div className="min-w-0">
@@ -104,9 +104,9 @@ export function WhatsAppConnectButton({ connected, onConnected }: { connected: b
               type="button"
               disabled={!!busy}
               onClick={() => void start("new")}
-              className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-[#7b5cff] disabled:opacity-60"
+              className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-[#2563eb] disabled:opacity-60"
             >
-              <Smartphone className="mt-0.5 size-5 shrink-0 text-[#7b5cff]" />
+              <Smartphone className="mt-0.5 size-5 shrink-0 text-[#2563eb]" />
               <span>
                 <span className="flex items-center gap-2 font-semibold text-foreground">Use a new number {busy === "new" && <Loader2 className="size-4 animate-spin" />}</span>
                 <span className="block text-xs text-muted-foreground">A number not on WhatsApp yet. We send it a code to verify.</span>

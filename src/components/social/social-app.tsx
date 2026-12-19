@@ -655,7 +655,7 @@ function Overview({ posts, connected, onCreate, onOpen, go }: { posts: Post[] | 
         <div className="flex h-40 items-end gap-1.5">
           {data.bars.map((b) => (
             <div key={b.d.toISOString()} className="flex flex-1 flex-col items-center gap-1" title={`${b.d.toLocaleDateString()}: ${b.n}`}>
-              <div className="w-full rounded-t-md bg-gradient-to-t from-primary to-[var(--primary-2,#e64bd8)]" style={{ height: `${(b.n / maxBar) * 100}%`, minHeight: b.n ? 6 : 2, opacity: b.n ? 1 : 0.15 }} />
+              <div className="w-full rounded-t-md bg-gradient-to-t from-primary to-[var(--primary-2,#7c3aed)]" style={{ height: `${(b.n / maxBar) * 100}%`, minHeight: b.n ? 6 : 2, opacity: b.n ? 1 : 0.15 }} />
               <span className="text-[10px] text-muted-foreground">{b.d.getDate()}</span>
             </div>
           ))}
@@ -1760,8 +1760,8 @@ export function SocialApp() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
       <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-5 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.6)] sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-[#e64bd8]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-[#7c3aed]/25 blur-3xl" />
         <div className="relative flex flex-wrap items-end gap-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Megaphone className="size-3.5" /> Social studio</p>

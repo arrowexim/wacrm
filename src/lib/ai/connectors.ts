@@ -37,7 +37,7 @@ export const AI_CONNECTORS: AiConnector[] = [
   { id: 'qwen', name: 'Qwen', maker: 'Alibaba Cloud', provider: 'openai_compatible', baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', keyUrl: 'https://modelstudio.console.alibabacloud.com', model: 'qwen-plus', mark: 'Q', color: '#615ced', blurb: 'Alibaba’s Qwen models, strong in Asian languages.', tags: ['Multilingual'] },
   { id: 'moonshot', name: 'Kimi', maker: 'Moonshot AI', provider: 'openai_compatible', baseUrl: 'https://api.moonshot.ai/v1', keyUrl: 'https://platform.moonshot.ai/console/api-keys', model: '', mark: 'K', color: '#1f1f1f', blurb: 'Long-context Kimi models.', tags: ['Long context'] },
   { id: 'azure', name: 'Azure OpenAI', maker: 'Microsoft', provider: 'openai_compatible', keyUrl: 'https://portal.azure.com', model: '', mark: 'Az', color: '#0078d4', blurb: 'GPT models in your own Azure tenant. Paste your resource’s /openai/v1 URL.', tags: ['Enterprise'] },
-  { id: 'custom', name: 'Any OpenAI-compatible API', maker: 'Custom', provider: 'openai_compatible', keyUrl: '', model: '', mark: '+', color: '#6d4cff', blurb: 'vLLM, LM Studio, Ollama behind HTTPS, or any other endpoint.', tags: ['Self-hosted'] },
+  { id: 'custom', name: 'Any OpenAI-compatible API', maker: 'Custom', provider: 'openai_compatible', keyUrl: '', model: '', mark: '+', color: '#4f46e5', blurb: 'vLLM, LM Studio, Ollama behind HTTPS, or any other endpoint.', tags: ['Self-hosted'] },
 ]
 
 /** Which catalogue entry matches a saved config (for the "Connected" badge). */

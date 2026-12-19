@@ -156,7 +156,7 @@ export function AbandonedCarts() {
       {/* Flow status banner */}
       {settings && (
         <div className={cn(card, "flex flex-wrap items-center gap-3 p-4")}>
-          <span className={cn("grid size-10 place-items-center rounded-xl", settings.enabled ? "bg-gradient-to-br from-[#7b5cff] to-[#e05dd0] text-white" : "bg-[#f1edf8] text-[#6b6280]")}>
+          <span className={cn("grid size-10 place-items-center rounded-xl", settings.enabled ? "bg-gradient-to-br from-[#2563eb] to-[#7c3aed] text-white" : "bg-[#f1edf8] text-[#6b6280]")}>
             <Zap className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -216,7 +216,7 @@ export function AbandonedCarts() {
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <span className="grid size-12 place-items-center rounded-2xl bg-[#f1edf8] text-[#6d4cff]"><ShoppingCart className="size-6" /></span>
+            <span className="grid size-12 place-items-center rounded-2xl bg-[#f1edf8] text-[#4f46e5]"><ShoppingCart className="size-6" /></span>
             <p className="m-0 text-[14px] font-semibold">{data.carts.length ? "No carts here" : "No abandoned carts yet"}</p>
             <p className={cn("m-0 max-w-sm text-[13px]", muted)}>Carts left on your website checkout and on connected stores like Wix show up here within 30 minutes.</p>
           </div>
@@ -257,7 +257,7 @@ export function AbandonedCarts() {
 }
 
 function Kpi({ icon: Icon, label, value, hint, tone = "slate" }: { icon: typeof Wallet; label: string; value: string; hint?: string; tone?: "slate" | "amber" | "green" | "violet" }) {
-  const t = { slate: "bg-[#f1edf8] text-[#2a2238]", amber: "bg-amber-100 text-amber-700", green: "bg-emerald-100 text-emerald-700", violet: "bg-[#efe9fb] text-[#6d4cff]" }[tone];
+  const t = { slate: "bg-[#f1edf8] text-[#2a2238]", amber: "bg-amber-100 text-amber-700", green: "bg-emerald-100 text-emerald-700", violet: "bg-[#efe9fb] text-[#4f46e5]" }[tone];
   return (
     <div className={cn(card, "flex items-start gap-3 p-4")}>
       <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl dark:bg-white/10 dark:text-white", t)}><Icon className="size-[18px]" /></span>
@@ -283,7 +283,7 @@ function CartItem({ c, steps, open, onToggle, busy, onAct, onSend, mailbox }: {
     <li>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#8b6cff] to-[#e05dd0] text-[14px] font-bold text-white">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#4f46e5] to-[#7c3aed] text-[14px] font-bold text-white">
             {(c.buyer_name || c.email || "?").slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0">
@@ -302,7 +302,7 @@ function CartItem({ c, steps, open, onToggle, busy, onAct, onSend, mailbox }: {
             const sent = (c.events ?? []).some((e) => e.kind === "sent" && e.step === i + 1);
             const Icon = st.channel === "email" ? Mail : MessageCircle;
             return (
-              <span key={i} className={cn("grid size-7 place-items-center rounded-full border", sent ? "border-transparent bg-[#6d4cff] text-white" : i < c.step ? "border-dashed border-black/20 text-[#a59cb8]" : "border-black/10 text-[#6b6280]")}>
+              <span key={i} className={cn("grid size-7 place-items-center rounded-full border", sent ? "border-transparent bg-[#4f46e5] text-white" : i < c.step ? "border-dashed border-black/20 text-[#a59cb8]" : "border-black/10 text-[#6b6280]")}>
                 <Icon className="size-3.5" />
               </span>
             );
@@ -340,7 +340,7 @@ function CartItem({ c, steps, open, onToggle, busy, onAct, onSend, mailbox }: {
               {c.email && <span>{c.email}</span>}
               {c.phone && <span>{c.phone}</span>}
               <span>Left {new Date(c.cart_at ?? c.created_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-              {c.lead_id && <Link href={`/leads/${c.lead_id}`} className="font-medium text-[#6d4cff]">Open lead →</Link>}
+              {c.lead_id && <Link href={`/leads/${c.lead_id}`} className="font-medium text-[#4f46e5]">Open lead →</Link>}
             </div>
             {!done && (
               <div className="flex flex-wrap gap-2">
@@ -371,7 +371,7 @@ function CartItem({ c, steps, open, onToggle, busy, onAct, onSend, mailbox }: {
             <ol className="m-0 list-none space-y-2.5 p-0">
               {[...(c.events ?? [])].reverse().map((e, i) => (
                 <li key={i} className="flex gap-2.5 text-[13px]">
-                  <span className={cn("mt-1 size-2 shrink-0 rounded-full", e.kind === "recovered" ? "bg-emerald-500" : e.kind === "sent" ? "bg-[#6d4cff]" : e.kind === "failed" ? "bg-red-500" : "bg-[#c9c0dc]")} />
+                  <span className={cn("mt-1 size-2 shrink-0 rounded-full", e.kind === "recovered" ? "bg-emerald-500" : e.kind === "sent" ? "bg-[#4f46e5]" : e.kind === "failed" ? "bg-red-500" : "bg-[#c9c0dc]")} />
                   <span className="min-w-0">
                     <span className="font-medium">{eventText(e)}</span>
                     {e.text && e.kind !== "abandoned" && <span className={cn("block text-[12px]", muted)}>{e.text}</span>}
@@ -381,7 +381,7 @@ function CartItem({ c, steps, open, onToggle, busy, onAct, onSend, mailbox }: {
               ))}
               {active && c.next_at && steps[c.step] && (
                 <li className="flex gap-2.5 text-[13px]">
-                  <span className="mt-1 size-2 shrink-0 rounded-full border border-dashed border-[#6d4cff]" />
+                  <span className="mt-1 size-2 shrink-0 rounded-full border border-dashed border-[#4f46e5]" />
                   <span className={muted}>Step {c.step + 1}: {steps[c.step].channel === "email" ? "email" : "WhatsApp"} {inT(c.next_at)}</span>
                 </li>
               )}
@@ -449,7 +449,7 @@ function FlowEditor({ initial, templates, mailbox, defaults, onClose, onSaved }:
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" role="dialog" aria-modal="true" aria-label="Recovery flow" onClick={onClose}>
       <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl dark:bg-[#140f22]" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/10">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#7b5cff] to-[#e05dd0] text-white"><Zap className="size-[18px]" /></span>
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#2563eb] to-[#7c3aed] text-white"><Zap className="size-[18px]" /></span>
           <div className="flex-1">
             <h2 className="m-0 text-[16px] font-semibold">Recovery flow</h2>
             <p className={cn("m-0 text-[12px]", muted)}>Timed messages after a cart is left. Stops as soon as they pay.</p>
@@ -467,7 +467,7 @@ function FlowEditor({ initial, templates, mailbox, defaults, onClose, onSaved }:
           </label>
 
           {!steps.length && (
-            <div className="rounded-xl border border-dashed border-[#6d4cff]/40 bg-[#f6f3ff] p-4 text-[13px] dark:bg-white/5">
+            <div className="rounded-xl border border-dashed border-[#4f46e5]/40 bg-[#f6f3ff] p-4 text-[13px] dark:bg-white/5">
               <p className="m-0 font-semibold">Start with the proven 3-step flow</p>
               <p className={cn("m-0 mt-1", muted)}>WhatsApp after 1 hour, email after 1 day, and a last nudge with a 10% code after 3 days.</p>
               <button type="button" className={cn(btnPrimary, "mt-3")} onClick={recommended} disabled={!templates.length && !mailbox}>Use recommended flow</button>
@@ -479,7 +479,7 @@ function FlowEditor({ initial, templates, mailbox, defaults, onClose, onSaved }:
             {steps.map((st, i) => (
               <li key={i} className="relative rounded-xl border border-black/10 p-3 dark:border-white/15">
                 <div className="mb-3 flex items-center gap-2">
-                  <span className="grid size-6 place-items-center rounded-full bg-[#6d4cff] text-[12px] font-bold text-white">{i + 1}</span>
+                  <span className="grid size-6 place-items-center rounded-full bg-[#4f46e5] text-[12px] font-bold text-white">{i + 1}</span>
                   <select value={st.channel} onChange={(e) => set(i, blank(e.target.value as Channel, st.delay_hours))} className={cn(inputCls, "w-auto")} aria-label="Channel">
                     <option value="whatsapp">WhatsApp</option>
                     <option value="email">Email</option>
@@ -517,7 +517,7 @@ function FlowEditor({ initial, templates, mailbox, defaults, onClose, onSaved }:
                 <label className="mt-2 flex items-center gap-2 text-[12px]">
                   <span className={muted}>Discount code</span>
                   <input value={st.code} onChange={(e) => set(i, { code: e.target.value.toUpperCase().replace(/[^\w-]/g, "") })} className={cn(inputCls, "min-h-8 max-w-[160px]")} placeholder="Optional" maxLength={40} />
-                  <Link href="/store/discounts" className="text-[#6d4cff]">Make a code</Link>
+                  <Link href="/store/discounts" className="text-[#4f46e5]">Make a code</Link>
                 </label>
               </li>
             ))}

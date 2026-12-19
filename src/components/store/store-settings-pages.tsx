@@ -60,7 +60,7 @@ function Section({ icon: Icon, title, sub, children, right }: { icon: typeof Tru
   return (
     <section className={cn(card, "flex flex-col gap-4 p-4 sm:p-5")}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#efe9fb] text-[#6d4cff] dark:bg-white/10 dark:text-white"><Icon className="size-[18px]" /></span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#efe9fb] text-[#4f46e5] dark:bg-white/10 dark:text-white"><Icon className="size-[18px]" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-[15px] font-semibold">{title}</h2>
           {sub && <p className={cn("m-0 text-[12px]", muted)}>{sub}</p>}
@@ -289,7 +289,7 @@ export function StoreTaxes() {
       <Section icon={Globe2} title="Import duties" sub="Charged by the buyer's country when an international parcel arrives.">
         <div className="grid gap-2 sm:grid-cols-2">
           {([["ddu", "Buyer pays on delivery (DDU)", "Most common for small exporters. We show the buyer a clear note."], ["ddp", "Collect at checkout (DDP)", "Estimated duty is added to the order; you pay the courier's duty bill."]] as const).map(([m, label, text]) => (
-            <label key={m} className={cn("flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-[13px]", t.duties.mode === m ? "border-[#6d4cff] bg-[#f6f3ff] dark:bg-white/5" : "border-black/10 dark:border-white/15")}>
+            <label key={m} className={cn("flex cursor-pointer flex-col gap-1 rounded-xl border p-3 text-[13px]", t.duties.mode === m ? "border-[#4f46e5] bg-[#f6f3ff] dark:bg-white/5" : "border-black/10 dark:border-white/15")}>
               <span className="flex items-center gap-2 font-semibold"><input type="radio" name="duties" checked={t.duties.mode === m} onChange={() => setT({ ...t, duties: { ...t.duties, mode: m } })} />{label}</span>
               <span className={muted}>{text}</span>
             </label>
@@ -379,7 +379,7 @@ export function StoreCustomerAccounts() {
       <Section icon={UserRound} title="Accounts on your store">
         <div className="grid gap-2">
           {([["off", "Off", "Buyers check out as guests. No sign-in link."], ["optional", "Optional", "Buyers can sign in to see orders and fill checkout in one tap, or check out as a guest."], ["required", "Required", "Buyers must sign in before they pay. Good for wholesale-only stores."]] as const).map(([m, label, text]) => (
-            <label key={m} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-[13px]", c.mode === m ? "border-[#6d4cff] bg-[#f6f3ff] dark:bg-white/5" : "border-black/10 dark:border-white/15")}>
+            <label key={m} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-[13px]", c.mode === m ? "border-[#4f46e5] bg-[#f6f3ff] dark:bg-white/5" : "border-black/10 dark:border-white/15")}>
               <input type="radio" name="mode" className="mt-1" checked={c.mode === m} onChange={() => setC({ ...c, mode: m })} />
               <span><b className="block">{label}</b><span className={muted}>{text}</span></span>
             </label>
@@ -389,7 +389,7 @@ export function StoreCustomerAccounts() {
           <>
             <label className="flex flex-col gap-1 text-[13px] font-medium">Sign-in message<input value={c.welcome} onChange={(e) => setC({ ...c, welcome: e.target.value })} className={inputCls} /></label>
             <label className="flex items-center gap-3 text-[13px]"><span className="flex-1">Tick &quot;Email me news and offers&quot; for new accounts</span><Switch checked={c.marketing_default} onCheckedChange={(v: boolean) => setC({ ...c, marketing_default: v })} aria-label="Marketing default" /></label>
-            {storeUrl && <p className={cn("m-0 text-[12px]", muted)}>Buyers&apos; account page: <a href={storeUrl} target="_blank" rel="noreferrer" className="font-medium text-[#6d4cff]">{storeUrl}</a> (on your own domain: /account). Checkout shows a sign-in link too.</p>}
+            {storeUrl && <p className={cn("m-0 text-[12px]", muted)}>Buyers&apos; account page: <a href={storeUrl} target="_blank" rel="noreferrer" className="font-medium text-[#4f46e5]">{storeUrl}</a> (on your own domain: /account). Checkout shows a sign-in link too.</p>}
           </>
         )}
       </Section>

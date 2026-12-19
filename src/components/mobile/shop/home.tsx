@@ -58,7 +58,7 @@ export function ShopHome() {
       <p className="-mt-1 px-1 text-sm text-muted-foreground">{hello}{first ? `, ${first}` : ""} · {new Date(now).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" })}</p>
 
       {/* Sales hero */}
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7b5cff] via-[#8f5cf6] to-[#e05dd0] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#2563eb] via-[#4f46e5] to-[#7c3aed] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
         <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-white/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 left-0 size-44 rounded-full bg-[#ffb4ec]/30 blur-3xl" />
         <div className="relative flex items-start justify-between">

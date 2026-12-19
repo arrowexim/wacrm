@@ -424,7 +424,7 @@ export function MessageBubble({
         className={cn(
           "relative rounded-[20px] px-3.5 py-2 shadow-[0_4px_14px_-6px_rgba(0,0,0,.35)]",
           isAgent
-            ? "rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,#e05dd0)] text-primary-foreground"
+            ? "rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,#7c3aed)] text-primary-foreground"
             : "rounded-bl-md border border-border/60 bg-card/95 text-foreground backdrop-blur",
         )}
       >

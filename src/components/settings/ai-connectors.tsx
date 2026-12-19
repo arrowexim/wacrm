@@ -37,8 +37,8 @@ export function AiConnectorHub({ active, onPick, disabled }: {
   return (
     <div className="mb-6 flex flex-col gap-5">
       <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-6 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-[#e64bd8]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-[#7c3aed]/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end gap-5">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Sparkles className="size-3.5" /> AI connectors</p>

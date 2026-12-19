@@ -126,7 +126,7 @@ export function StoreHome() {
               <h2 id="setup" className="text-sm font-semibold">Set up your store</h2>
               <p className="mt-1 text-xs text-[#6b6280] dark:text-[#a59cb8]">{steps.length - left} of {steps.length} done</p>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#f4f0f9] dark:bg-[#221a35]" aria-hidden="true">
-                <div className="h-full rounded-full bg-[#6d4cff] dark:bg-[#8f7bff]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
+                <div className="h-full rounded-full bg-[#4f46e5] dark:bg-[#818cf8]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
               </div>
               <ul className="mt-3 flex flex-col gap-1">
                 {steps.map((s) => (

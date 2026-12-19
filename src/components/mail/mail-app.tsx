@@ -357,7 +357,7 @@ export function MailApp() {
     return (
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">
         <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-8 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
           <p className="relative text-xs uppercase tracking-[0.2em] text-white/60">Mail</p>
           <h1 className="relative mt-2 font-display text-5xl leading-none">Your email, inside OrchidBird</h1>
           <p className="relative mt-3 max-w-xl text-sm text-white/70">Connect sales@, info@ or any mailbox. Read, reply and send next to your WhatsApp chats, leads and buyers. Works with Titan, Google Workspace, Zoho, Microsoft 365, Hostinger, GoDaddy and any IMAP mailbox.</p>

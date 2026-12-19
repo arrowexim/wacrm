@@ -61,10 +61,10 @@ export function ShopStore() {
   return (
     <div className="flex flex-col gap-4 pb-4">
       {/* Store card */}
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#7b5cff] via-[#8f5cf6] to-[#e05dd0] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
-        <div className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-[#6d4cff]/45 blur-3xl" />
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#2563eb] via-[#4f46e5] to-[#7c3aed] p-5 text-white shadow-[0_24px_50px_-26px_rgba(109,76,255,.8)]">
+        <div className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-[#4f46e5]/45 blur-3xl" />
         <div className="relative flex items-start gap-3">
-          <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#8b6cff] to-[#e05dd0]"><ShoppingBag className="size-6" /></span>
+          <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed]"><ShoppingBag className="size-6" /></span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold">{info?.name ?? "…"}</p>
             <p className="truncate text-xs text-white/75">{info?.domain ?? (info?.url ? "Free OrchidBird link" : "No store link yet")}</p>
@@ -123,7 +123,7 @@ export function ShopStore() {
         <SectionTitle title="Sales channels" href="/store/marketplaces" cta="Manage" />
         <Card className="divide-y divide-border/60 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3.5">
-            <span className="grid size-9 place-items-center rounded-2xl bg-gradient-to-br from-[#8b6cff] to-[#e05dd0] text-white"><Store className="size-[18px]" /></span>
+            <span className="grid size-9 place-items-center rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed] text-white"><Store className="size-[18px]" /></span>
             <span className="flex-1 text-[14px] font-semibold">Online store</span>
             {info ? (info.live ? <Pill tone="green">Live</Pill> : <Pill tone="gray">Off</Pill>) : <Loader2 className="size-4 animate-spin" />}
           </div>

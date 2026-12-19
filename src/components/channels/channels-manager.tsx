@@ -79,7 +79,7 @@ const BRAND: Record<string, { mark: string; bg: string; fg: string; blurb: strin
 };
 
 function Mark({ kind, size = "md" }: { kind: string; size?: "sm" | "md" | "lg" }) {
-  const b = BRAND[kind] ?? { mark: "?", bg: "#6d4cff", fg: "#fff" };
+  const b = BRAND[kind] ?? { mark: "?", bg: "#4f46e5", fg: "#fff" };
   return (
     <span
       aria-hidden="true"

@@ -108,26 +108,26 @@ html[data-mode="dark"] {
   --secondary-foreground: #f1edf8;
   --muted: #221a35;
   --muted-foreground: #a59cb8;
-  --accent: #2a2045;
+  --accent: #232848;
   --accent-foreground: #ffffff;
   --destructive: #f2555a;
   --border: #2a2140;
   --input: #2f2648;
-  --chart-2: #e64bd8;
+  --chart-2: #7c3aed;
   --chart-3: #3ddc97;
   --chart-4: #ffb27a;
   --chart-5: #4b3f6b;
   --radius: 0.875rem;
   --sidebar: #140f22;
   --sidebar-foreground: #cfc6e2;
-  --sidebar-accent: #2a2045;
+  --sidebar-accent: #232848;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2a2140;
   --status-good: #3ddc97;
   --status-warning: #ffc861;
   --status-serious: #ffb27a;
   --status-critical: #ff6b81;
-  --glow: radial-gradient(900px 500px at 15% -10%, rgb(91 61 240 / 0.16), transparent 60%), radial-gradient(700px 420px at 100% 0%, rgb(230 75 216 / 0.08), transparent 60%);
+  --glow: radial-gradient(900px 500px at 15% -10%, rgb(37 99 235 / 0.16), transparent 60%), radial-gradient(700px 420px at 100% 0%, rgb(124 58 237 / 0.08), transparent 60%);
   --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -18px rgb(0 0 0 / 0.7);
 }
 
@@ -143,7 +143,7 @@ html[data-mode="light"] {
   --secondary-foreground: #2a2238;
   --muted: #f2eef8;
   --muted-foreground: #6b6280;
-  --accent: #efe9fb;
+  --accent: #eceffd;
   --accent-foreground: #2a2238;
   --destructive: #d93a4a;
   --border: #ebe5f3;
@@ -155,33 +155,33 @@ html[data-mode="light"] {
   --radius: 0.875rem;
   --sidebar: #f5f1fa;
   --sidebar-foreground: #3d3450;
-  --sidebar-accent: #ebe4f8;
+  --sidebar-accent: #e8ecfc;
   --sidebar-accent-foreground: #1c1626;
   --sidebar-border: #ebe5f3;
   --status-good: #0b8a5a;
   --status-warning: #946100;
   --status-serious: #c2532a;
   --status-critical: #c43232;
-  --glow: radial-gradient(900px 500px at 15% -10%, rgb(91 61 240 / 0.07), transparent 60%), radial-gradient(700px 420px at 100% 0%, rgb(230 75 216 / 0.05), transparent 60%);
+  --glow: radial-gradient(900px 500px at 15% -10%, rgb(37 99 235 / 0.07), transparent 60%), radial-gradient(700px 420px at 100% 0%, rgb(124 58 237 / 0.05), transparent 60%);
   --shadow-card: 0 1px 2px rgb(28 22 38 / 0.04), 0 10px 30px -20px rgb(60 40 110 / 0.25);
 }
 
 /* ---- ACCENT: primary color ---- */
 
-/* Orchid: the premium default, violet with an orchid-pink partner. */
+/* Orchid: the default, OrchidBird blue-indigo with a violet partner (Swoosh b logo). */
 :root,
 html[data-theme="orchid"] {
-  --primary: #6d4cff;
+  --primary: #4f46e5;
   --primary-foreground: #ffffff;
-  --primary-hover: #8064ff;
-  --primary-soft: rgb(109 76 255 / 0.14);
-  --primary-soft-2: rgb(109 76 255 / 0.24);
-  --primary-2: #e64bd8;
-  --ring: #8f7bff;
-  --chart-1: #8f7bff;
-  --sidebar-primary: #6d4cff;
+  --primary-hover: #6366f1;
+  --primary-soft: rgb(79 70 229 / 0.14);
+  --primary-soft-2: rgb(79 70 229 / 0.24);
+  --primary-2: #7c3aed;
+  --ring: #818cf8;
+  --chart-1: #818cf8;
+  --sidebar-primary: #4f46e5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-ring: #8f7bff;
+  --sidebar-ring: #818cf8;
 }
 
 html[data-theme="violet"] {
@@ -282,7 +282,7 @@ html[data-theme="rose"] {
 .sellora {
   /* The phone app: always light, airy and premium (orchid on soft lilac-white). */
   color-scheme: light;
-  --background: #f6f4fa;
+  --background: #f3f6fd;
   --foreground: #17121f;
   --card: #ffffff;
   --card-2: #faf8fd;
@@ -293,14 +293,14 @@ html[data-theme="rose"] {
   --secondary-foreground: #2a2238;
   --muted: #f1edf8;
   --muted-foreground: #6e6681;
-  --accent: #efe9fb;
+  --accent: #eceffd;
   --accent-foreground: #2a2238;
   --border: #ebe6f3;
   --input: #e4ddef;
-  --primary: #6d4cff;
-  --primary-2: #e05dd0;
+  --primary: #4f46e5;
+  --primary-2: #7c3aed;
   --primary-foreground: #ffffff;
-  --ring: #6d4cff;
+  --ring: #4f46e5;
   --destructive: #e5484d;
   --shadow-card: 0 1px 2px rgb(23 18 31 / 0.04), 0 12px 32px -22px rgb(60 40 120 / 0.35);
   -webkit-font-smoothing: antialiased;
@@ -333,7 +333,7 @@ html[data-theme="rose"] {
   --secondary-foreground: #2a2238;
   --muted: #f2eef8;
   --muted-foreground: #6b6280;
-  --accent: #efe9fb;
+  --accent: #eceffd;
   --accent-foreground: #2a2238;
   --border: #ebe5f3;
   --input: #e2dbee;

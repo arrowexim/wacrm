@@ -73,7 +73,7 @@ export const THEMES: ReadonlyArray<ThemeMeta> = [
     id: "orchid",
     name: "Orchid",
     tagline: "Premium — deep aubergine with violet and orchid.",
-    swatch: "#6d4cff",
+    swatch: "#4f46e5",
   },
   {
     id: "violet",

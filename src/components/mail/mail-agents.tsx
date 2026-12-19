@@ -68,7 +68,7 @@ function Editor({ boxes, agent, limits, defaults, onClose, onSaved }: { boxes: B
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Mail agent" onClick={onClose}>
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-card sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 bg-[#140f22] px-5 py-4 text-white">
-          <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#8b6cff] to-[#e05dd0]"><Bot className="size-5" /></span>
+          <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed]"><Bot className="size-5" /></span>
           <div className="flex-1"><p className="text-[11px] uppercase tracking-[0.18em] text-white/60">Mail agent</p><h2 className="text-lg font-semibold">{agent ? `Edit ${agent.name}` : "New mail agent"}</h2></div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-2 hover:bg-white/10"><X className="size-4" /></button>
         </div>
@@ -147,8 +147,8 @@ export function AgentsView({ boxes }: { boxes: BoxLite[] }) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
       <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-7 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-10 size-60 rounded-full bg-[#e05dd0]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-10 size-60 rounded-full bg-[#7c3aed]/25 blur-3xl" />
         <p className="relative flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Sparkles className="size-3.5" /> Agentic Mail</p>
         <h1 className="relative mt-2 font-display text-4xl leading-tight sm:text-5xl">Agents that answer your email</h1>
         <p className="relative mt-3 max-w-2xl text-sm text-white/70">Each agent works one mailbox: it sorts new mail, writes replies in your voice, and leaves them for review, or sends them itself when every rule you set allows it.</p>
@@ -172,7 +172,7 @@ export function AgentsView({ boxes }: { boxes: BoxLite[] }) {
             return (
               <div key={a.id} className="rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
                 <div className="flex items-start gap-3">
-                  <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#8b6cff] to-[#e05dd0] text-white"><Bot className="size-5" /></span>
+                  <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed] text-white"><Bot className="size-5" /></span>
                   <div className="min-w-0 flex-1"><p className="font-semibold">{a.name}</p><p className="truncate text-xs text-muted-foreground">{box(a.mail_account_id)}</p></div>
                   <Toggle on={a.enabled} onChange={(v) => void toggle(a, v)} label={`${a.name} on`} />
                 </div>

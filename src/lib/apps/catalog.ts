@@ -17,7 +17,7 @@ export interface AppInfo {
 
 export const APPS: AppInfo[] = [
   { id: 'whatsapp', name: 'WhatsApp Business', category: 'Selling', description: 'Your WhatsApp number in the shared inbox, with templates and broadcasts.', href: '/settings?tab=whatsapp', mark: 'WA', color: '#25D366' },
-  { id: 'ai_connectors', name: 'AI connectors', category: 'AI & tools', description: 'Claude, GPT, Gemini, Grok, DeepSeek, Mistral and 10 more, plus OrchidBird inside Claude and ChatGPT.', href: '/settings?tab=ai', mark: '✦', color: '#6d4cff' },
+  { id: 'ai_connectors', name: 'AI connectors', category: 'AI & tools', description: 'Claude, GPT, Gemini, Grok, DeepSeek, Mistral and 10 more, plus OrchidBird inside Claude and ChatGPT.', href: '/settings?tab=ai', mark: '✦', color: '#4f46e5' },
   { id: 'ai_bot', name: 'AI sales bot', category: 'AI & tools', description: 'Answers buyers on WhatsApp with your prices, sends invoices and hands over to you.', href: '/settings?tab=ai', mark: 'AI', color: '#5b3df0' },
   { id: 'paypal_checkout', name: 'PayPal checkout', category: 'Payments', description: 'Buyers pay for their basket on your store with PayPal or a card.', href: '/store/payments', mark: 'PP', color: '#003087' },
   { id: 'domain', name: 'Custom domain', category: 'Store', description: 'Open your store on your own address, like shop.yourbrand.com.', href: '/store/domains', mark: 'WWW', color: '#1b1722' },

@@ -12,7 +12,7 @@ interface Hit { domain: string; available: boolean; premium: boolean; price: num
 interface Order { id: string; domain: string; years: number; price_usd: number; renewal_usd: number | null; status: string; expires_at: string | null; autorenew: boolean; error: string | null; mode: string; created_at: string }
 
 const card = "rounded-3xl border bg-white p-5 shadow-[0_1px_2px_rgba(20,15,34,.04),0_12px_32px_-16px_rgba(20,15,34,.12)]";
-const input = "h-10 w-full rounded-xl border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#6d4cff]/40";
+const input = "h-10 w-full rounded-xl border bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#4f46e5]/40";
 const usd = (n: number | null | undefined) => (typeof n === "number" ? `$${n.toFixed(2)}` : "—");
 const STATUS: Record<string, { t: string; c: string }> = {
   registered: { t: "Active", c: "bg-emerald-50 text-emerald-700" },
@@ -59,7 +59,7 @@ function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: bool
           ))}
         </div>
         {owner && (
-          <div className="mb-4 rounded-2xl border border-[#6d4cff]/30 bg-[#f6f3ff] p-3 text-sm">
+          <div className="mb-4 rounded-2xl border border-[#4f46e5]/30 bg-[#f6f3ff] p-3 text-sm">
             <p className="font-semibold">OrchidBird owner purchase</p>
             <p className="mb-2 text-xs text-[#6b6280]">No PayPal: Name.com charges your reseller account at cost.</p>
             <div className="flex gap-2">
@@ -88,7 +88,7 @@ function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: bool
         {err && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{err}</p>}
         <div className="mt-4 flex items-center gap-3 border-t pt-4">
           <div className="flex-1 text-sm"><p className="font-semibold">{usd((hit.price ?? 0) * years)}</p><p className="text-xs text-[#6b6280]">Renews at {usd(hit.renewal)}/year · auto-renew on · free WHOIS privacy</p></div>
-          <button type="button" onClick={() => void pay()} disabled={busy} className="flex h-11 items-center gap-2 rounded-xl bg-[#6d4cff] px-5 text-sm font-semibold text-white disabled:opacity-60">
+          <button type="button" onClick={() => void pay()} disabled={busy} className="flex h-11 items-center gap-2 rounded-xl bg-[#4f46e5] px-5 text-sm font-semibold text-white disabled:opacity-60">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />} {owner ? "Register now" : "Pay with PayPal"}
           </button>
         </div>
@@ -126,7 +126,7 @@ function RegistrarAdmin() {
     void load();
   }
   return (
-    <div className={`${card} border-[#6d4cff]/30`}>
+    <div className={`${card} border-[#4f46e5]/30`}>
       <button type="button" onClick={() => setShow((v) => !v)} className="flex w-full items-center gap-2 text-left">
         <span className="rounded-full bg-[#f1edff] px-2 py-0.5 text-[11px] font-semibold text-[#4b32c8]">OrchidBird owner</span>
         <span className="flex-1 font-semibold">Domain sales: Name.com reseller</span>
@@ -213,7 +213,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
                   {h.available ? (
                     <>
                       <span className="text-right text-sm"><b>{usd(h.price)}</b><span className="text-[#6b6280]">/yr</span></span>
-                      <button type="button" onClick={() => setBuy(h)} className="h-9 rounded-xl bg-[#6d4cff] px-4 text-sm font-semibold text-white">Buy</button>
+                      <button type="button" onClick={() => setBuy(h)} className="h-9 rounded-xl bg-[#4f46e5] px-4 text-sm font-semibold text-white">Buy</button>
                     </>
                   ) : <span className="text-xs text-[#6b6280]">Taken</span>}
                 </li>

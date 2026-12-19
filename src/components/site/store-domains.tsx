@@ -77,8 +77,8 @@ export function StoreDomains() {
   return (
     <div className="flex w-full flex-col gap-5">
       <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-6 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#6d4cff]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-[#e64bd8]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-[#7c3aed]/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end gap-5">
           <div className="min-w-0 flex-1">
             <p className="text-xs uppercase tracking-[0.2em] text-white/60">Domains</p>
@@ -100,7 +100,7 @@ export function StoreDomains() {
           <label className="sr-only" htmlFor="new-domain">Domain</label>
           <span className="hidden items-center pl-3 text-sm text-[#6b6280] sm:flex">https://</span>
           <input id="new-domain" value={input} onChange={(e) => setInput(e.target.value)} placeholder="shop.yourbrand.com" autoComplete="off" spellCheck={false} className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-[#140f22] outline-none" />
-          <button type="submit" disabled={!input.trim() || busy === "add"} className="min-h-11 rounded-xl bg-[#6d4cff] px-5 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="submit" disabled={!input.trim() || busy === "add"} className="min-h-11 rounded-xl bg-[#4f46e5] px-5 text-sm font-semibold text-white disabled:opacity-50">
             {busy === "add" ? "Adding…" : "Connect domain"}
           </button>
         </form>
@@ -146,7 +146,7 @@ export function StoreDomains() {
                   <ol className="grid grid-cols-4 gap-2">
                     {steps.map((st, i) => (
                       <li key={st.label} className="flex flex-col gap-1.5">
-                        <span className={`h-1.5 rounded-full ${st.done ? "bg-[#6d4cff]" : "bg-[#ece9f5]"}`} />
+                        <span className={`h-1.5 rounded-full ${st.done ? "bg-[#4f46e5]" : "bg-[#ece9f5]"}`} />
                         <span className={`text-[11px] ${st.done ? "font-medium text-[#140f22]" : "text-[#6b6280]"}`}>{i + 1}. {st.label}</span>
                       </li>
                     ))}

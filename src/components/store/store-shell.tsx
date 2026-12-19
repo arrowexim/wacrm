@@ -89,7 +89,7 @@ function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void 
         aria-current={on && !childOn && path === it.href ? "page" : undefined}
         className={cn(
           "flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors",
-          on ? "bg-[#2a2045] text-white shadow-[inset_2px_0_0_#8f7bff] [&>svg]:text-[#b9a8ff]" : "text-[#cfc6e2] hover:bg-white/[0.06]",
+          on ? "bg-[#2a2045] text-white shadow-[inset_2px_0_0_#818cf8] [&>svg]:text-[#b9a8ff]" : "text-[#cfc6e2] hover:bg-white/[0.06]",
         )}
       >
         <Icon className="size-4 flex-none opacity-90" aria-hidden="true" />
@@ -155,7 +155,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#140f22] px-2 pb-2 pt-3 text-white">
       <div className="mb-2 flex items-center justify-between px-1.5">
         <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to OrchidBird">
-          <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#e64bd8]">
+          <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#7c3aed]">
             <ArrowLeft className="size-3.5" />
           </span>
           OrchidBird
@@ -189,7 +189,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <Settings className="size-4" aria-hidden="true" /> Settings
         </Link>
         <div className="flex min-h-9 items-center gap-2.5 px-2.5 text-[13px]">
-          <span aria-hidden="true" className="flex size-5 items-center justify-center rounded bg-[#e64bd8] text-[10px] font-bold text-white">{(info?.name ?? "S").slice(0, 2).toUpperCase()}</span>
+          <span aria-hidden="true" className="flex size-5 items-center justify-center rounded bg-[#7c3aed] text-[10px] font-bold text-white">{(info?.name ?? "S").slice(0, 2).toUpperCase()}</span>
           <span className="min-w-0 flex-1 truncate">{info?.name ?? "Your store"}</span>
           <span role="img" aria-label={info?.live ? "Online" : "Offline"} className={cn("size-2 rounded-full", info?.live ? "bg-emerald-400" : "bg-zinc-500")} />
         </div>
@@ -207,7 +207,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#140f22] lg:py-2 lg:pr-2">
-        <div className="store-canvas flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f0f9] text-[#2a2238] accent-[#6d4cff] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#ebe5f3] lg:rounded-xl">
+        <div className="store-canvas flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f0f9] text-[#2a2238] accent-[#4f46e5] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#ebe5f3] lg:rounded-xl">
           <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#181226]">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 lg:hidden">
               <Menu className="size-5" />
@@ -269,10 +269,10 @@ export function StorePage({ title, sub, actions, children, wide = false, back, n
 /** Shopify-like white card. */
 export const card = "rounded-xl border border-black/[0.08] bg-white shadow-[0_1px_0_rgba(0,0,0,0.05)] dark:border-white/10 dark:bg-[#181226]";
 /** Primary (dark) and secondary (white) buttons. */
-export const btnPrimary = "inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#6d4cff] px-3 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_#6d4cff] hover:bg-[#8064ff] disabled:opacity-50 dark:bg-white dark:text-[#140f22]";
+export const btnPrimary = "inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#4f46e5] px-3 text-[13px] font-semibold text-white shadow-[0_6px_16px_-8px_#4f46e5] hover:bg-[#6366f1] disabled:opacity-50 dark:bg-white dark:text-[#140f22]";
 export const btn = "inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 text-[13px] font-medium shadow-[0_1px_0_rgba(0,0,0,0.05)] hover:bg-[#f8f6fb] disabled:opacity-50 dark:border-white/15 dark:bg-[#221a35] dark:hover:bg-[#333]";
 export const muted = "text-[#6b6280] dark:text-[#a59cb8]";
-export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-white px-3 text-[13px] outline-none focus:border-[#6d4cff] focus:ring-1 focus:ring-[#6d4cff] dark:border-white/15 dark:bg-[#221a35]";
+export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-white px-3 text-[13px] outline-none focus:border-[#4f46e5] focus:ring-1 focus:ring-[#4f46e5] dark:border-white/15 dark:bg-[#221a35]";
 /** Table header and cells. */
 export const th = "px-3 py-2 text-left text-[12px] font-medium text-[#6b6280] dark:text-[#a59cb8]";
 export const td = "px-3 py-2.5 text-[13px]";
