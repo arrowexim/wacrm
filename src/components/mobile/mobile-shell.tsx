@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AskAiButton } from "@/components/ai/ask-ai";
 import { usePathname, useRouter } from "next/navigation";
+import { PlanGate } from "@/components/layout/plan-gate";
 import { useEffect } from "react";
 import { Bell, ChevronLeft, Home, LayoutGrid, MessageSquare, Receipt, Search, Tag } from "lucide-react";
 import { NewButton } from "@/components/mobile/shop/new-sheet";
@@ -135,7 +136,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         </div>
       </header>
-      <PullToRefresh className="flex-1 overflow-y-auto overscroll-y-contain px-4 pb-24">{children}</PullToRefresh>
+      <PullToRefresh className="flex-1 overflow-y-auto overscroll-y-contain px-4 pb-24"><PlanGate>{children}</PlanGate></PullToRefresh>
       {["/app", "/app/orders", "/app/products", "/app/customers"].includes(pathname) && <NewButton />}
       <nav className="grid grid-cols-5 border-t border-border/70 bg-white/90 px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-10px_30px_-20px_rgba(60,40,120,.35)] backdrop-blur-xl">
         {TABS.map((t) => {

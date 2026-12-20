@@ -8,6 +8,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PlanBanner } from "@/components/layout/plan-banner";
+import { PlanGate } from "@/components/layout/plan-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 
@@ -51,7 +52,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div className="h-screen overflow-hidden bg-background">
         <PresenceHeartbeat />
         <BrowserNotificationsListener />
-        {children}
+        <PlanGate>{children}</PlanGate>
       </div>
     );
   }
@@ -73,7 +74,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
           <PlanBanner />
-          {children}
+          <PlanGate>{children}</PlanGate>
         </main>
       </div>
     </div>
