@@ -164,8 +164,15 @@ export function ThemesPage() {
       {/* current theme */}
       <section aria-label="Current theme" className="flex flex-wrap overflow-hidden rounded-2xl border border-[#ebe5f3] bg-white text-[#140f22]">
         <div className="flex min-w-0 flex-[1_1_360px] items-end justify-center gap-3 bg-[#f4f0f9]/50 p-5">
-          <div className="min-w-0 flex-1"><Thumb colors={st.live.schemes} big /></div>
-          <div className="hidden h-36 w-16 flex-none overflow-hidden rounded-xl border-4 border-foreground/80 sm:block" style={{ background: `linear-gradient(160deg, ${st.live.schemes[2] ?? "#5b3df0"}, ${st.live.schemes[0] ?? "#120c20"})` }} aria-hidden />
+          <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-black/10 bg-white shadow-lg">
+            <div className="flex h-5 items-center gap-1 border-b border-black/5 bg-[#f4f4f7] px-2" aria-hidden>
+              <span className="size-1.5 rounded-full bg-[#ff5f57]" /><span className="size-1.5 rounded-full bg-[#febc2e]" /><span className="size-1.5 rounded-full bg-[#28c840]" />
+            </div>
+            <img src={`/themes/${st.live.preset}/hero.jpg`} alt={`${st.live.name} theme, desktop preview`} className="h-44 w-full object-cover object-top" />
+          </div>
+          <div className="hidden h-44 w-[88px] flex-none overflow-hidden rounded-[18px] border-[5px] border-[#1c1626] bg-white shadow-lg sm:block">
+            <img src={`/themes/${st.live.preset}/hero.jpg`} alt={`${st.live.name} theme, phone preview`} className="size-full object-cover" />
+          </div>
         </div>
         <div className="flex flex-[1_1_280px] flex-col gap-3 p-5">
           <div className="flex flex-wrap items-center gap-2">
@@ -220,7 +227,7 @@ export function ThemesPage() {
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {st.library.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#ebe5f3] bg-white text-[#140f22] p-3">
-                <Thumb colors={t.schemes} />
+                <img src={`/themes/${t.preset}/hero.jpg`} alt="" className="h-16 w-24 flex-none rounded-lg border border-black/10 object-cover object-top" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{t.name}</div>
                   <div className="text-xs text-[#6b6280]">{THEME_INFO[t.preset].name} · edited {ago(t.updated_at)}</div>
