@@ -1683,7 +1683,7 @@ function SettingsTab() {
               {Array.from(new Set([s.auto_timezone, "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/London", "Africa/Lagos", "Asia/Dubai", "UTC"])).map((z) => <option key={z}>{z}</option>)}
             </select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(Object.keys(NET) as Network[]).map((n) => {
               const on = s.auto_networks.includes(n);
               return (
