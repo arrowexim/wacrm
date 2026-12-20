@@ -10,6 +10,7 @@ import { loadAiConfig } from '@/lib/ai/config'
 import { generateReply } from '@/lib/ai/generate'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { logActivity } from '@/lib/leads/workflow'
+import { lockedAccounts } from '@/lib/billing/billing'
 import { publishFacebook, publishInstagram, privateReply, resumeInstagram, type Media, type NetworkResult } from './meta-publish'
 import { publishThreads, refreshToken, resumeThreads } from './threads'
 import { publishLinkedin, refreshLinkedinToken } from './linkedin'
@@ -372,11 +373,15 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
   let published = 0
   const { data: due } = await db
     .from('social_posts')
-    .select('id')
+    .select('id, account_id')
     .or(`and(status.eq.scheduled,scheduled_at.lte.${now.toISOString()}),status.eq.publishing`)
     .order('scheduled_at')
     .limit(25)
+  const { data: autos } = await db.from('social_settings').select('*').eq('auto_enabled', true).limit(200)
+  // Accounts whose trial or plan has ended keep their posts; nothing is published until they pay.
+  const locked = await lockedAccounts(db, [...(due ?? []), ...(autos ?? [])].map((r) => r.account_id as string))
   for (const p of due ?? []) {
+    if (locked.has(p.account_id as string)) continue
     try {
       await publishPost(db, p.id as string)
       published++
@@ -385,8 +390,8 @@ export async function runSocialCron(db: Db, now = new Date()): Promise<{ publish
     }
   }
   let auto = 0
-  const { data: autos } = await db.from('social_settings').select('*').eq('auto_enabled', true).limit(200)
   for (const s of autos ?? []) {
+    if (locked.has(s.account_id as string)) continue
     try {
       const r = await runAutoPost(db, s.account_id as string, { ...DEFAULT_SETTINGS, ...s } as SocialSettings, now)
       if (r !== 'not due' && r !== 'already done') auto++

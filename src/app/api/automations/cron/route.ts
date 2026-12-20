@@ -8,6 +8,7 @@ import {
   resumePendingExecution,
 } from '@/lib/automations/engine'
 import type { AutomationContext } from '@/lib/automations/engine'
+import { lockedAccounts } from '@/lib/billing/billing'
 
 /**
  * Drain due `automation_pending_executions` rows. Meant to be hit
@@ -48,13 +49,17 @@ export async function GET(request: Request) {
     .eq('status', 'pending')
     .lte('run_at', new Date().toISOString())
     .order('run_at', { ascending: true })
-    .limit(50)
+    .limit(200)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!due || due.length === 0) return NextResponse.json({ processed: 0, expired, requeued })
 
+  // Steps for accounts whose trial or plan has ended stay pending and run once they pay.
+  const locked = await lockedAccounts(admin, due.map((r) => r.account_id as string))
+  const runnable = due.filter((r) => !locked.has(r.account_id as string)).slice(0, 50)
+
   let processed = 0
-  for (const row of due) {
+  for (const row of runnable) {
     if (!(await claimPendingExecution(row.id as string))) continue
 
     await resumePendingExecution({

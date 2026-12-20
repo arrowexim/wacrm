@@ -1,3 +1,4 @@
+import { isAccountLocked } from '@/lib/billing/billing'
 import type {
   Automation,
   AutomationLogStepResult,
@@ -72,6 +73,9 @@ export interface DispatchInput {
 export async function runAutomationsForTrigger(input: DispatchInput): Promise<void> {
   try {
     const db = supabaseAdmin()
+
+    // Automations stop while the account's trial or plan has ended.
+    if (await isAccountLocked(db, input.accountId)) return
 
     // Tenant isolation. `contactId` can be caller-supplied (the manual
     // POST /api/automations/engine entrypoint reads it straight from the

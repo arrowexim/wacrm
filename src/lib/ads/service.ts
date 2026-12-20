@@ -10,6 +10,7 @@ import { decrypt } from '@/lib/whatsapp/encryption'
 import { loadAiConfig } from '@/lib/ai/config'
 import { generateReply } from '@/lib/ai/generate'
 import { campaignStats, createMetaCampaign, setCampaignStatus, type Goal } from './meta-ads'
+import { lockedAccounts } from '@/lib/billing/billing'
 
 type Db = SupabaseClient
 export type AdNetwork = 'meta' | 'google' | 'apple'
@@ -174,7 +175,11 @@ export async function syncStats(db: Db, accountId: string, olderThanMs = 0): Pro
 /** Cron: refresh stats hourly for every account with a Meta ad account. */
 export async function runAdsCron(db: Db): Promise<number> {
   const { data } = await db.from('ad_accounts').select('account_id').eq('network', 'meta').eq('status', 'connected').limit(200)
+  const locked = await lockedAccounts(db, (data ?? []).map((a) => a.account_id as string))
   let n = 0
-  for (const a of data ?? []) n += await syncStats(db, a.account_id as string, 3600_000).catch(() => 0)
+  for (const a of data ?? []) {
+    if (locked.has(a.account_id as string)) continue
+    n += await syncStats(db, a.account_id as string, 3600_000).catch(() => 0)
+  }
   return n
 }

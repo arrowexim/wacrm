@@ -25,6 +25,7 @@ import { sendReactionMessage, sendTypingIndicator } from '@/lib/whatsapp/meta-ap
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { isPhoneSkipped, parseSkipPrefixes } from './skip-prefixes'
 import { ACK_REACTION_EMOJI, isSimpleAcknowledgement } from './acknowledgement'
+import { isAccountLocked } from '@/lib/billing/billing'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -79,6 +80,8 @@ export async function dispatchInboundToAiReply(
 
     const config = await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
+    // No AI replies once the trial or plan has ended; messages still arrive.
+    if (await isAccountLocked(db, accountId)) return
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level

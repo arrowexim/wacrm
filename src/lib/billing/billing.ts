@@ -52,6 +52,34 @@ export function hasAccess(b: Billing | null, now = Date.now()): boolean {
   return false
 }
 
+/**
+ * Accounts among `accountIds` whose trial or plan has ended, for background
+ * jobs (campaigns, automations, AI replies, social posts) to skip.
+ * Accounts with no billing row, and any lookup error, count as allowed, so a
+ * database hiccup never stops a paying customer's jobs.
+ */
+export async function lockedAccounts(db: SupabaseClient, accountIds: Array<string | null | undefined>, now = Date.now()): Promise<Set<string>> {
+  const ids = [...new Set(accountIds.filter((v): v is string => !!v))]
+  if (ids.length === 0) return new Set()
+  try {
+    const { data, error } = await db
+      .from('account_billing')
+      .select('account_id, plan, status, trial_ends_at, paypal_subscription_id, pending_plan, current_period_end')
+      .in('account_id', ids)
+    if (error || !Array.isArray(data)) return new Set()
+    return new Set(
+      (data as Array<Billing & { account_id: string }>).filter((b) => !hasAccess(b, now)).map((b) => b.account_id),
+    )
+  } catch {
+    return new Set()
+  }
+}
+
+/** True when this one account's trial or plan has ended. */
+export async function isAccountLocked(db: SupabaseClient, accountId: string, now = Date.now()): Promise<boolean> {
+  return (await lockedAccounts(db, [accountId], now)).has(accountId)
+}
+
 export function daysLeft(iso: string | null, now = Date.now()): number | null {
   if (!iso) return null
   return Math.max(0, Math.ceil((Date.parse(iso) - now) / 86_400_000))
