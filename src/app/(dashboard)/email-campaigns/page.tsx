@@ -1,4 +1,5 @@
 'use client';
+import { PageHeroShell } from "@/components/layout/page-hero";
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -77,7 +78,7 @@ export default function EmailCampaignsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <PageHeroShell className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Email campaigns</h1>
           <p className="mt-1 text-sm text-muted-foreground">Send one email to many contacts. Only verified emails, with unsubscribe and bounce protection built in.</p>
@@ -92,7 +93,7 @@ export default function EmailCampaignsPage() {
             </Button>
           </div>
         )}
-      </div>
+      </PageHeroShell>
 
       {configured === false && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-foreground">

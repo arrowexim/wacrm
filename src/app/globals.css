@@ -361,3 +361,11 @@ html[data-theme="rose"] {
   background-clip: text;
   color: transparent;
 }
+
+/* Page titles inside the shared header panel: bold like the homepage. */
+.page-hero h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}

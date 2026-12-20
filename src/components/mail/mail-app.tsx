@@ -162,7 +162,7 @@ function Compose({ boxes, start, onClose, onSent }: { boxes: Box[]; start: { acc
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 flex justify-end sm:bottom-4 sm:right-4 sm:left-auto" role="dialog" aria-label="New email">
       <div className="flex w-full flex-col overflow-hidden rounded-t-3xl border bg-card shadow-2xl sm:w-[560px] sm:rounded-3xl">
-        <div className="flex items-center gap-2 bg-[#140f22] px-4 py-3 text-white">
+        <div className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-white">
           <PenLine className="size-4" /><span className="flex-1 text-sm font-semibold">{start.replyTo ? "Reply" : "New email"}</span>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1 hover:bg-white/10"><X className="size-4" /></button>
         </div>
@@ -356,12 +356,12 @@ export function MailApp() {
   if (boxes.length === 0) {
     return (
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6">
-        <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-8 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
-          <p className="relative text-xs uppercase tracking-[0.2em] text-white/60">Mail</p>
-          <h1 className="relative mt-2 font-display text-5xl leading-none">Your email, inside OrchidBird</h1>
-          <p className="relative mt-3 max-w-xl text-sm text-white/70">Connect sales@, info@ or any mailbox. Read, reply and send next to your WhatsApp chats, leads and buyers. Works with Titan, Google Workspace, Zoho, Microsoft 365, Hostinger, GoDaddy and any IMAP mailbox.</p>
-          <button type="button" onClick={() => setConnect(true)} className="relative mt-6 flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-semibold text-[#140f22]"><Plus className="size-4" /> Connect a mailbox</button>
+        <div className="relative overflow-hidden rounded-3xl border bg-card/70 p-8 text-foreground shadow-sm backdrop-blur dark:bg-[#140f22] dark:text-white">
+          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-violet-300/35 blur-3xl dark:bg-[#4f46e5]/40" />
+          <p className="relative text-xs uppercase tracking-[0.2em] text-muted-foreground dark:text-white/60">Mail</p>
+          <h1 className="relative mt-2 font-display text-4xl leading-none sm:text-5xl">Your email, inside <span className="text-brand-hero">OrchidBird</span></h1>
+          <p className="relative mt-3 max-w-xl text-sm text-muted-foreground dark:text-white/70">Connect sales@, info@ or any mailbox. Read, reply and send next to your WhatsApp chats, leads and buyers. Works with Titan, Google Workspace, Zoho, Microsoft 365, Hostinger, GoDaddy and any IMAP mailbox.</p>
+          <button type="button" onClick={() => setConnect(true)} className="relative mt-6 flex h-12 items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25"><Plus className="size-4" /> Connect a mailbox</button>
         </div>
         <div className="rounded-3xl border bg-card p-6 shadow-[var(--shadow-card)]">
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary"><Sparkles className="size-3.5" /> Agentic Mail</p>

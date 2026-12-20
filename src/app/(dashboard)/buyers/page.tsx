@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHero } from "@/components/layout/page-hero";
+
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { BuyersManager } from "@/components/insights/buyers-manager";
@@ -11,11 +13,8 @@ function Inner() {
 
 export default function BuyersPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Buyers</h1>
-        <p className="text-sm text-muted-foreground">Every buyer scored by what they bought and how recently. Open one to see chats, quotes, orders, invoices and payments together.</p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <PageHero title="Buyers" description={<>Every buyer scored by what they bought and how recently. Open one to see chats, quotes, orders, invoices and payments together.</>} />
       <Suspense>
         <Inner />
       </Suspense>

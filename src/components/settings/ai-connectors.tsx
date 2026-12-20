@@ -36,21 +36,21 @@ export function AiConnectorHub({ active, onPick, disabled }: {
 
   return (
     <div className="mb-6 flex flex-col gap-5">
-      <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-6 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-[#7c3aed]/20 blur-3xl" />
+      <div className="relative overflow-hidden rounded-3xl border bg-card/70 p-6 text-foreground shadow-sm backdrop-blur dark:bg-[#140f22] dark:text-white">
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-violet-300/35 blur-3xl dark:bg-[#4f46e5]/40" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-pink-200/40 blur-3xl dark:bg-[#7c3aed]/20" />
         <div className="relative flex flex-wrap items-end gap-5">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Sparkles className="size-3.5" /> AI connectors</p>
-            <h2 className="mt-1 font-display text-4xl leading-tight">Every leading AI, one switch away</h2>
-            <p className="mt-1 max-w-xl text-sm text-white/70">Run replies, drafts and the assistant on Claude, GPT, Gemini, Grok, DeepSeek, Mistral and more with your own key. Change model any time; nothing else changes.</p>
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground dark:text-white/60"><Sparkles className="size-3.5" /> AI connectors</p>
+            <h2 className="mt-1 font-display text-4xl leading-tight">Every leading AI, <span className="text-brand-hero">one switch away</span></h2>
+            <p className="mt-1 max-w-xl text-sm text-muted-foreground dark:text-white/70">Run replies, drafts and the assistant on Claude, GPT, Gemini, Grok, DeepSeek, Mistral and more with your own key. Change model any time; nothing else changes.</p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3">
-            <p className="text-[10px] uppercase tracking-wider text-white/60">In use</p>
+          <div className="rounded-2xl border border-border bg-card dark:border-white/15 dark:bg-white/[0.06] px-4 py-3">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground dark:text-white/60">In use</p>
             <p className="mt-0.5 flex items-center gap-2 font-medium">
               {current ? <><Mark c={current} size="size-6" /> {current.name}</> : 'Not connected'}
             </p>
-            {current && <p className="mt-0.5 font-mono text-[11px] text-white/60">{active.model}{active.on ? '' : ' · paused'}</p>}
+            {current && <p className="mt-0.5 font-mono text-[11px] text-muted-foreground dark:text-white/60">{active.model}{active.on ? '' : ' · paused'}</p>}
           </div>
         </div>
       </div>

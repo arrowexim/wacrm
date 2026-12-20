@@ -1,4 +1,5 @@
 "use client";
+import { PageHeroShell } from "@/components/layout/page-hero";
 
 // App store: every connection and add-on, with what is set up.
 import { useEffect, useMemo, useState } from "react";
@@ -23,7 +24,7 @@ export default function AppsPage() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <PageHeroShell className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Apps</h1>
           <p className="mt-1 text-sm text-muted-foreground">Connect OrchidBird to your channels, payments and tools. {connected ? `${count} of ${APPS.length} set up.` : ""}</p>
@@ -32,7 +33,7 @@ export default function AppsPage() {
           <span className="sr-only">Search apps</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search apps" className="min-h-10 w-full rounded-lg border bg-background px-3 text-sm" />
         </label>
-      </div>
+      </PageHeroShell>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
         {(["All", "Connected", ...APP_CATEGORIES] as const).map((c) => (
           <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)} className={`min-h-9 rounded-full border px-3 text-sm ${cat === c ? "border-foreground bg-foreground text-background" : ""}`}>

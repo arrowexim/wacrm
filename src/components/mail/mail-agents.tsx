@@ -67,9 +67,9 @@ function Editor({ boxes, agent, limits, defaults, onClose, onSaved }: { boxes: B
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Mail agent" onClick={onClose}>
       <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-card sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 bg-[#140f22] px-5 py-4 text-white">
+        <div className="flex items-center gap-3 bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
           <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#4f46e5] to-[#7c3aed]"><Bot className="size-5" /></span>
-          <div className="flex-1"><p className="text-[11px] uppercase tracking-[0.18em] text-white/60">Mail agent</p><h2 className="text-lg font-semibold">{agent ? `Edit ${agent.name}` : "New mail agent"}</h2></div>
+          <div className="flex-1"><p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground dark:text-white/60">Mail agent</p><h2 className="text-lg font-semibold">{agent ? `Edit ${agent.name}` : "New mail agent"}</h2></div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-2 hover:bg-white/10"><X className="size-4" /></button>
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
@@ -146,16 +146,16 @@ export function AgentsView({ boxes }: { boxes: BoxLite[] }) {
   const full = d.agents.length >= d.limits.agents;
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 p-4 sm:p-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-7 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.55)]">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-10 size-60 rounded-full bg-[#7c3aed]/25 blur-3xl" />
-        <p className="relative flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Sparkles className="size-3.5" /> Agentic Mail</p>
-        <h1 className="relative mt-2 font-display text-4xl leading-tight sm:text-5xl">Agents that answer your email</h1>
-        <p className="relative mt-3 max-w-2xl text-sm text-white/70">Each agent works one mailbox: it sorts new mail, writes replies in your voice, and leaves them for review, or sends them itself when every rule you set allows it.</p>
+      <div className="relative overflow-hidden rounded-3xl border bg-card/70 p-7 text-foreground shadow-sm backdrop-blur dark:bg-[#140f22] dark:text-white">
+        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-violet-300/35 blur-3xl dark:bg-[#4f46e5]/40" />
+        <div className="pointer-events-none absolute -bottom-24 left-10 size-60 rounded-full bg-pink-200/40 blur-3xl dark:bg-[#7c3aed]/25" />
+        <p className="relative flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground dark:text-white/60"><Sparkles className="size-3.5" /> Agentic Mail</p>
+        <h1 className="relative mt-2 font-display text-4xl leading-tight sm:text-5xl">Agents that answer <span className="text-brand-hero">your email</span></h1>
+        <p className="relative mt-3 max-w-2xl text-sm text-muted-foreground dark:text-white/70">Each agent works one mailbox: it sorts new mail, writes replies in your voice, and leaves them for review, or sends them itself when every rule you set allows it.</p>
         <div className="relative mt-5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-white/10 px-3 py-1.5">{d.limits.plan} plan · {d.agents.length}/{d.limits.agents} agents</span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5">{d.limits.auto ? "Can send on their own" : "Review first (upgrade to let them send)"}</span>
-          <button type="button" disabled={full || boxes.length === 0} onClick={() => setEdit("new")} className="ml-auto flex h-10 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold text-[#140f22] disabled:opacity-50"><Plus className="size-4" /> New agent</button>
+          <span className="rounded-full border bg-card px-3 dark:border-transparent dark:bg-white/10 py-1.5">{d.limits.plan} plan · {d.agents.length}/{d.limits.agents} agents</span>
+          <span className="rounded-full border bg-card px-3 dark:border-transparent dark:bg-white/10 py-1.5">{d.limits.auto ? "Can send on their own" : "Review first (upgrade to let them send)"}</span>
+          <button type="button" disabled={full || boxes.length === 0} onClick={() => setEdit("new")} className="ml-auto flex h-10 items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 disabled:opacity-50"><Plus className="size-4" /> New agent</button>
         </div>
       </div>
       {!d.ai && <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"><Sparkles className="size-4 shrink-0 text-amber-600" /><span className="flex-1">Agents use your AI key. Set up AI first.</span><Link href="/settings?tab=ai" className="rounded-xl bg-foreground px-3 py-1.5 text-xs font-semibold text-background">Settings → AI</Link></div>}

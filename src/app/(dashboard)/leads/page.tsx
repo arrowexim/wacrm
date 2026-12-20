@@ -1,14 +1,13 @@
 "use client";
 
+import { PageHero } from "@/components/layout/page-hero";
+
 import { LeadsHub } from "@/components/sales/leads-hub";
 
 export default function LeadsPage() {
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Leads</h1>
-        <p className="text-sm text-muted-foreground">Every buyer enquiry in one place, scored hot, warm or cold, with an AI reply and follow-up reminders.</p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-4">
+      <PageHero title="Leads" description={<>Every buyer enquiry in one place, scored hot, warm or cold, with an AI reply and follow-up reminders.</>} />
       <LeadsHub />
     </div>
   );

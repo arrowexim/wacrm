@@ -89,7 +89,7 @@ function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void 
         aria-current={on && !childOn && path === it.href ? "page" : undefined}
         className={cn(
           "flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors",
-          on ? "bg-[#2a2045] text-white shadow-[inset_2px_0_0_#818cf8] [&>svg]:text-[#b9a8ff]" : "text-[#cfc6e2] hover:bg-white/[0.06]",
+          on ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25" : "text-slate-600 hover:bg-indigo-50 hover:text-slate-900 dark:text-[#cfc6e2] dark:hover:bg-white/[0.06] dark:hover:text-white",
         )}
       >
         <Icon className="size-4 flex-none opacity-90" aria-hidden="true" />
@@ -105,7 +105,7 @@ function NavItem({ it, path, onGo }: { it: Item; path: string; onGo: () => void 
                   href={c.href}
                   onClick={onGo}
                   aria-current={cOn ? "page" : undefined}
-                  className={cn("flex min-h-7 items-center rounded-lg pl-9 pr-2 text-[13px]", cOn ? "bg-white/[0.07] font-medium text-white" : "text-[#a59cb8] hover:bg-white/[0.06] hover:text-white")}
+                  className={cn("flex min-h-7 items-center rounded-lg pl-9 pr-2 text-[13px]", cOn ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-white/[0.07] dark:text-white" : "text-slate-500 hover:bg-indigo-50 hover:text-slate-900 dark:text-[#a59cb8] dark:hover:bg-white/[0.06] dark:hover:text-white")}
                 >
                   {c.label}
                 </Link>
@@ -152,15 +152,15 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const settingsOn = isOn(path, "/store/settings", ["/store/payments"]);
 
   const nav = (
-    <nav aria-label="Store" className="flex min-h-full flex-col gap-1 bg-[#140f22] px-2 pb-2 pt-3 text-white">
+    <nav aria-label="Store" className="flex min-h-full flex-col gap-1 border-r border-slate-200/70 bg-white/85 px-2 pb-2 pt-3 text-slate-700 backdrop-blur-xl dark:border-white/10 dark:bg-[#140f22] dark:text-white">
       <div className="mb-2 flex items-center justify-between px-1.5">
-        <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-white hover:bg-white/[0.07]" title="Back to OrchidBird">
-          <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#7c3aed]">
+        <Link href="/home" className="flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-bold text-slate-900 hover:bg-indigo-50 dark:text-white dark:hover:bg-white/[0.07]" title="Back to OrchidBird">
+          <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-[#5b3df0] to-[#7c3aed] text-white">
             <ArrowLeft className="size-3.5" />
           </span>
           OrchidBird
         </Link>
-        <button type="button" onClick={close} aria-label="Close menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-white/[0.07] lg:hidden">
+        <button type="button" onClick={close} aria-label="Close menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-indigo-50 dark:hover:bg-white/[0.07] lg:hidden">
           <X className="size-4" />
         </button>
       </div>
@@ -169,13 +169,13 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <NavItem key={it.href} it={it} path={path} onGo={close} />
         ))}
       </ul>
-      <div className="mt-4 px-2.5 pb-1 text-[12px] font-medium text-[#9a9a9a]">Sales channels</div>
+      <div className="mt-4 px-2.5 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-[#9a9a9a]">Sales channels</div>
       <ul className="flex flex-col gap-0.5">
         {CHANNELS.map((it) => (
           <NavItem key={it.href} it={it} path={path} onGo={close} />
         ))}
       </ul>
-      <div className="mt-4 px-2.5 pb-1 text-[12px] font-medium text-[#9a9a9a]">Apps</div>
+      <div className="mt-4 px-2.5 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-[#9a9a9a]">Apps</div>
       <ul className="flex flex-col gap-0.5">
         <NavItem it={{ href: "/apps", label: "App store", icon: Blocks }} path={path} onGo={close} />
       </ul>
@@ -184,7 +184,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
           href="/store/settings"
           onClick={close}
           aria-current={settingsOn ? "page" : undefined}
-          className={cn("flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium", settingsOn ? "bg-white/[0.12] text-white" : "text-[#ebe5f3] hover:bg-white/[0.07]")}
+          className={cn("flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium", settingsOn ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white" : "text-slate-600 hover:bg-indigo-50 dark:text-[#ebe5f3] dark:hover:bg-white/[0.07]")}
         >
           <Settings className="size-4" aria-hidden="true" /> Settings
         </Link>
@@ -198,7 +198,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#140f22]">
+    <div className="flex h-screen overflow-hidden bg-[#fcfcff] dark:bg-[#140f22]">
       <div className="hidden w-[240px] flex-none overflow-y-auto lg:block">{nav}</div>
       {open && (
         <div className="fixed inset-0 z-50 flex lg:hidden" onClick={close}>
@@ -206,8 +206,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
           <div className="flex-1 bg-black/50" />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#140f22] lg:py-2 lg:pr-2">
-        <div className="store-canvas flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f4f0f9] text-[#2a2238] accent-[#4f46e5] [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#ebe5f3] lg:rounded-xl">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:py-2 lg:pr-2">
+        <div className="store-canvas flex min-h-0 flex-1 flex-col overflow-hidden bg-[#fcfcff] text-slate-900 accent-[#4f46e5] lg:border lg:border-slate-200/70 lg:shadow-sm dark:lg:border-white/10 [color-scheme:light] dark:[color-scheme:dark] dark:accent-white dark:bg-[#141414] dark:text-[#ebe5f3] lg:rounded-xl">
           <header className="flex h-12 flex-none items-center gap-2 border-b border-black/5 bg-white px-3 dark:border-white/10 dark:bg-[#181226]">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 lg:hidden">
               <Menu className="size-5" />
@@ -255,7 +255,7 @@ export function StorePage({ title, sub, actions, children, wide = false, back, n
             </Link>
           )}
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="truncate text-2xl font-extrabold tracking-tight">{title}</h1>
             {sub && <p className="mt-0.5 text-[13px] text-[#6b6280] dark:text-[#a59cb8]">{sub}</p>}
           </div>
         </div>

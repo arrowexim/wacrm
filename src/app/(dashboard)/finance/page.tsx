@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHero } from "@/components/layout/page-hero";
+
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { FinanceManager, type FinanceTab } from "@/components/finance/finance-manager";
@@ -13,11 +15,8 @@ function Inner() {
 
 export default function FinancePage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Finance</h1>
-        <p className="text-sm text-muted-foreground">Expenses, supplier payments, money received, GST &amp; LUT and cash flow, in rupees.</p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <PageHero title="Finance" description={<>Expenses, supplier payments, money received, GST &amp; LUT and cash flow, in rupees.</>} />
       <Suspense>
         <Inner />
       </Suspense>

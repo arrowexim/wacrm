@@ -446,17 +446,17 @@ export function AdsApp() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 via-amber-500 to-yellow-400 p-5 text-white shadow-lg sm:p-6">
-        <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/15 blur-2xl" />
+      <div className="relative overflow-hidden rounded-3xl border bg-card/70 p-5 shadow-sm backdrop-blur sm:p-6">
+        <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-amber-300/35 blur-3xl dark:bg-amber-500/15" /><div className="pointer-events-none absolute -bottom-28 left-1/3 size-56 rounded-full bg-orange-200/40 blur-3xl dark:bg-orange-500/10" />
         <div className="relative flex flex-wrap items-end gap-4">
           <div>
-            <p className="flex items-center gap-2 text-sm/none opacity-90"><Rocket className="size-4" /> Ads</p>
-            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Reach new buyers</h1>
-            <p className="mt-1 text-sm opacity-90">{meta ? `Meta: ${meta.name}` : "Connect your Meta ad account in Ad accounts"}</p>
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-600"><Rocket className="size-4" /> Ads</p>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Reach new <span className="bg-gradient-to-r from-orange-500 to-pink-600 bg-clip-text text-transparent">buyers</span></h1>
+            <p className="mt-1 text-sm text-muted-foreground">{meta ? `Meta: ${meta.name}` : "Connect your Meta ad account in Ad accounts"}</p>
           </div>
           <div className="ml-auto grid grid-cols-4 gap-2 text-center">
             {[["Running", String(totals.running)], ["Per day", money(totals.daily, meta?.currency ?? "INR")], ["Spent", money(totals.spend, meta?.currency ?? "INR")], ["Results", totals.results.toLocaleString()]].map(([l, v]) => (
-              <div key={l} className="rounded-2xl bg-white/20 px-3 py-2 backdrop-blur"><p className="text-lg font-bold">{v}</p><p className="text-[11px] opacity-90">{l}</p></div>
+              <div key={l} className="rounded-2xl border bg-card px-3 py-2 shadow-sm"><p className="text-lg font-bold">{v}</p><p className="text-[11px] text-muted-foreground">{l}</p></div>
             ))}
           </div>
         </div>

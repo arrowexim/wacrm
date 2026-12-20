@@ -1,4 +1,5 @@
 "use client";
+import { PageHeroShell } from "@/components/layout/page-hero";
 
 // ARROW EXIM export desk: raw lots (by length grade) -> production batches
 // (yield / wastage) -> finished stock by product + length -> USD quotes
@@ -129,7 +130,7 @@ export default function ExportPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <PageHeroShell className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Export & Stock</h1>
           <p className="text-sm text-muted-foreground">
@@ -145,7 +146,7 @@ export default function ExportPage() {
           {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           Refresh
         </Button>
-      </div>
+      </PageHeroShell>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Today's rate" value={fx ? `₹${Number(fx.inr_per_usd).toFixed(2)} / $` : "—"} />

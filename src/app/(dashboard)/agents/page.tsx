@@ -1,4 +1,5 @@
 'use client';
+import { PageHeroShell } from "@/components/layout/page-hero";
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -22,10 +23,9 @@ export default function AgentsPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <PageHeroShell className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Bot className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('title')}</h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Your AI team: what each agent is doing, who is waiting for you, follow-ups sent and tasks done.</p>
@@ -35,7 +35,7 @@ export default function AgentsPage() {
             <Settings2 className="h-4 w-4" /> Setup
           </Link>
         )}
-      </div>
+      </PageHeroShell>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="mt-6">
         <TabsList>

@@ -1848,34 +1848,34 @@ export function SocialApp() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#140f22] p-5 text-white shadow-[0_30px_80px_-30px_rgba(109,76,255,.6)] sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#4f46e5]/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-[#7c3aed]/25 blur-3xl" />
+      <div className="relative overflow-hidden rounded-3xl border bg-card/70 p-5 text-foreground shadow-sm backdrop-blur dark:bg-[#140f22] dark:text-white sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-violet-300/35 blur-3xl dark:bg-[#4f46e5]/40" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-64 rounded-full bg-pink-200/40 blur-3xl dark:bg-[#7c3aed]/25" />
         <div className="relative flex flex-wrap items-end gap-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-white/60"><Megaphone className="size-3.5" /> Social studio</p>
-            <h1 className="mt-2 font-display text-4xl leading-none sm:text-5xl">Plan, publish, grow.</h1>
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground dark:text-white/60"><Megaphone className="size-3.5" /> Social studio</p>
+            <h1 className="mt-2 font-display text-4xl leading-none sm:text-5xl">Plan, publish, <span className="text-brand-hero">grow.</span></h1>
             <div className="mt-4 flex items-center gap-3">
               <div className="flex -space-x-2">
                 {(Object.keys(NET) as Network[]).map((n) => (
-                  <span key={n} title={`${NET[n].label}: ${connected[n] ? "connected" : "not connected"}`} className={`size-8 rounded-full p-[2px] ring-2 ring-[#140f22] ${connected[n] ? NET[n].dot : "bg-white/15"}`}>
-                    <span className="flex size-full items-center justify-center rounded-full bg-[#140f22] text-[10px] font-bold">{NET[n].label[0]}</span>
+                  <span key={n} title={`${NET[n].label}: ${connected[n] ? "connected" : "not connected"}`} className={`size-8 rounded-full p-[2px] ring-2 ring-card dark:ring-[#140f22] ${connected[n] ? NET[n].dot : "bg-muted dark:bg-white/15"}`}>
+                    <span className="flex size-full items-center justify-center rounded-full bg-card text-[10px] dark:bg-[#140f22] font-bold">{NET[n].label[0]}</span>
                   </span>
                 ))}
               </div>
-              <span className="text-sm text-white/70">{Object.values(connected).filter(Boolean).length} of 8 channels connected</span>
+              <span className="text-sm text-muted-foreground dark:text-white/70">{Object.values(connected).filter(Boolean).length} of 8 channels connected</span>
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <div className="grid grid-cols-4 gap-2 text-center">
               {[["Scheduled", stats.scheduled], ["Posted 30d", stats.published], ["Drafts", stats.drafts], ["Failed", stats.failed]].map(([l, v]) => (
-                <div key={l as string} className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 backdrop-blur">
+                <div key={l as string} className="rounded-2xl border border-border bg-card dark:border-white/10 dark:bg-white/[0.06] px-3 py-2 backdrop-blur">
                   <p className="font-display text-2xl">{v as number}</p>
-                  <p className="text-[10px] uppercase tracking-wide text-white/60">{l as string}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground dark:text-white/60">{l as string}</p>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => { setEditing(null); setStartAt(null); setTab("create"); }} className="flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-sm font-semibold text-[#140f22] shadow-lg hover:bg-white/90">
+            <button type="button" onClick={() => { setEditing(null); setStartAt(null); setTab("create"); }} className="flex h-12 items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 hover:opacity-90">
               <Plus className="size-4" /> Create post
             </button>
           </div>
@@ -1885,7 +1885,7 @@ export function SocialApp() {
       <div className="sticky top-16 z-10 flex gap-1 overflow-x-auto rounded-2xl border bg-card/90 p-1 shadow-sm backdrop-blur">
         {TABS.map((t) => (
           <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-pressed={tab === t.id}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${tab === t.id ? "bg-foreground font-medium text-background shadow" : "text-muted-foreground hover:bg-muted"}`}>
+            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${tab === t.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 font-medium text-white shadow-md shadow-indigo-500/25" : "text-muted-foreground hover:bg-muted"}`}>
             <t.icon className="size-4" />{t.label}
           </button>
         ))}
