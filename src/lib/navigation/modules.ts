@@ -39,37 +39,39 @@ export interface Module {
   /** Can't be hidden (the CRM doesn't work without it). */
   core?: boolean;
   beta?: boolean;
+  /** Brand colour for its icon tile (same palette as the homepage). */
+  color: string;
 }
 
 export const MODULES: Module[] = [
-  { id: "dashboard", labelKey: "dashboard", label: "Dashboard", hint: "Today's numbers", icon: LayoutDashboard, href: "/dashboard", appHref: "/app", group: "today", core: true },
-  { id: "brief", labelKey: "brief", label: "Daily brief", hint: "AI summary of what to do today", icon: Sun, href: "/brief", appHref: "/app/brief", group: "today" },
-  { id: "notifications", labelKey: "notifications", label: "Alerts", hint: "Orders, payments, buyers who need you", icon: Bell, href: "/notifications", appHref: "/app/alerts", group: "today", core: true },
-  { id: "tasks", labelKey: "tasks", label: "Tasks", hint: "Follow-ups and to-dos", icon: ListChecks, href: "/tasks", appHref: "/app/tasks", group: "today" },
+  { id: "dashboard", labelKey: "dashboard", label: "Dashboard", hint: "Today's numbers", icon: LayoutDashboard, href: "/dashboard", appHref: "/app", group: "today", core: true , color: "#4f46e5" },
+  { id: "brief", labelKey: "brief", label: "Daily brief", hint: "AI summary of what to do today", icon: Sun, href: "/brief", appHref: "/app/brief", group: "today" , color: "#d97706" },
+  { id: "notifications", labelKey: "notifications", label: "Alerts", hint: "Orders, payments, buyers who need you", icon: Bell, href: "/notifications", appHref: "/app/alerts", group: "today", core: true , color: "#e11d48" },
+  { id: "tasks", labelKey: "tasks", label: "Tasks", hint: "Follow-ups and to-dos", icon: ListChecks, href: "/tasks", appHref: "/app/tasks", group: "today" , color: "#0284c7" },
 
-  { id: "inbox", labelKey: "inbox", label: "Chats", hint: "WhatsApp inbox", icon: MessageSquare, href: "/inbox", appHref: "/app/chats", group: "sell", core: true },
-  { id: "mail", labelKey: "mail", label: "Mail", hint: "Your business email: Titan, Google Workspace, Zoho, Outlook and more", icon: Mail, href: "/mail", group: "sell" },
-  { id: "leads", labelKey: "leads", label: "Leads", hint: "Enquiries, AI replies, follow-ups, board", icon: Target, href: "/leads", appHref: "/app/leads", group: "sell" },
-  { id: "buyers", labelKey: "buyers", label: "Buyers", hint: "Every buyer, orders and scores", icon: UsersRound, href: "/buyers", appHref: "/app/buyers", group: "sell" },
-  { id: "contacts", labelKey: "contacts", label: "Contacts", hint: "Address book, imports, tags", icon: Users, href: "/contacts", group: "sell" },
-  { id: "outbox", labelKey: "outbox", label: "Buyer messages", hint: "Messages the AI agents want to send, for your OK", icon: Send, href: "/outbox", appHref: "/app/outbox", group: "sell" },
-  { id: "agents", labelKey: "aiAgents", label: "AI agents", hint: "The AI that answers buyers", icon: Bot, href: "/agents", group: "sell" },
+  { id: "inbox", labelKey: "inbox", label: "Chats", hint: "WhatsApp inbox", icon: MessageSquare, href: "/inbox", appHref: "/app/chats", group: "sell", core: true , color: "#16a34a" },
+  { id: "mail", labelKey: "mail", label: "Mail", hint: "Your business email: Titan, Google Workspace, Zoho, Outlook and more", icon: Mail, href: "/mail", group: "sell" , color: "#2563eb" },
+  { id: "leads", labelKey: "leads", label: "Leads", hint: "Enquiries, AI replies, follow-ups, board", icon: Target, href: "/leads", appHref: "/app/leads", group: "sell" , color: "#c026d3" },
+  { id: "buyers", labelKey: "buyers", label: "Buyers", hint: "Every buyer, orders and scores", icon: UsersRound, href: "/buyers", appHref: "/app/buyers", group: "sell" , color: "#6366f1" },
+  { id: "contacts", labelKey: "contacts", label: "Contacts", hint: "Address book, imports, tags", icon: Users, href: "/contacts", group: "sell" , color: "#0891b2" },
+  { id: "outbox", labelKey: "outbox", label: "Buyer messages", hint: "Messages the AI agents want to send, for your OK", icon: Send, href: "/outbox", appHref: "/app/outbox", group: "sell" , color: "#0d9488" },
+  { id: "agents", labelKey: "aiAgents", label: "AI agents", hint: "The AI that answers buyers", icon: Bot, href: "/agents", group: "sell" , color: "#7c3aed" },
 
-  { id: "broadcasts", labelKey: "broadcasts", label: "Broadcasts", hint: "Send one message to many buyers", icon: Radio, href: "/broadcasts", group: "marketing" },
-  { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Facebook, Instagram, Threads, LinkedIn, Pinterest, TikTok and Google", icon: Megaphone, href: "/social", group: "marketing" },
-  { id: "ads", labelKey: "ads", label: "Ads", hint: "Run ads on Meta, Google and Apple", icon: Rocket, href: "/ads", group: "marketing" },
-  { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" },
-  { id: "share", labelKey: "share", label: "Themes", hint: "Your store's look: themes, pages and menus", icon: Share2, href: "/store/themes", appHref: "/app/share", group: "stock", defaultHidden: true },
-  { id: "automations", labelKey: "automations", label: "Automations", hint: "If this happens, do that", icon: Zap, href: "/automations", group: "marketing" },
-  { id: "apps", labelKey: "apps", label: "Apps", hint: "Connect channels, payments and tools", icon: Blocks, href: "/apps", group: "marketing" },
+  { id: "broadcasts", labelKey: "broadcasts", label: "Broadcasts", hint: "Send one message to many buyers", icon: Radio, href: "/broadcasts", group: "marketing" , color: "#ea580c" },
+  { id: "social", labelKey: "social", label: "Social", hint: "Post and schedule to Facebook, Instagram, Threads, LinkedIn, Pinterest, TikTok and Google", icon: Megaphone, href: "/social", group: "marketing" , color: "#db2777" },
+  { id: "ads", labelKey: "ads", label: "Ads", hint: "Run ads on Meta, Google and Apple", icon: Rocket, href: "/ads", group: "marketing" , color: "#d97706" },
+  { id: "email-campaigns", labelKey: "emailCampaigns", label: "Email campaigns", hint: "Email many contacts at once", icon: Mail, href: "/email-campaigns", group: "marketing" , color: "#2563eb" },
+  { id: "share", labelKey: "share", label: "Themes", hint: "Your store's look: themes, pages and menus", icon: Share2, href: "/store/themes", appHref: "/app/share", group: "stock", defaultHidden: true , color: "#e11d48" },
+  { id: "automations", labelKey: "automations", label: "Automations", hint: "If this happens, do that", icon: Zap, href: "/automations", group: "marketing" , color: "#ca8a04" },
+  { id: "apps", labelKey: "apps", label: "Apps", hint: "Connect channels, payments and tools", icon: Blocks, href: "/apps", group: "marketing" , color: "#475569" },
 
-  { id: "channels", labelKey: "channels", label: "Stores", hint: "Online store, themes, orders, products, inventory and marketplaces", icon: Store, href: "/store", appHref: "/app/stores", group: "stock" },
-  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/products", group: "stock" },
-  { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock" },
+  { id: "channels", labelKey: "channels", label: "Stores", hint: "Online store, themes, orders, products, inventory and marketplaces", icon: Store, href: "/store", appHref: "/app/stores", group: "stock" , color: "#0284c7" },
+  { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/products", group: "stock" , color: "#0f766e" },
+  { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock" , color: "#b45309" },
 
-  { id: "invoices", labelKey: "invoices", label: "Invoices", hint: "Invoices and payments", icon: Receipt, href: "/invoices", appHref: "/app/invoices", group: "money" },
-  { id: "finance", labelKey: "finance", label: "Finance", hint: "Expenses, suppliers, GST, cash flow", icon: Wallet, href: "/finance", appHref: "/app/finance", group: "money" },
-  { id: "analytics", labelKey: "analytics", label: "Reports", hint: "Countries, products, AI performance", icon: BarChart3, href: "/analytics", appHref: "/app/analytics", group: "money" },
+  { id: "invoices", labelKey: "invoices", label: "Invoices", hint: "Invoices and payments", icon: Receipt, href: "/invoices", appHref: "/app/invoices", group: "money" , color: "#9333ea" },
+  { id: "finance", labelKey: "finance", label: "Finance", hint: "Expenses, suppliers, GST, cash flow", icon: Wallet, href: "/finance", appHref: "/app/finance", group: "money" , color: "#059669" },
+  { id: "analytics", labelKey: "analytics", label: "Reports", hint: "Countries, products, AI performance", icon: BarChart3, href: "/analytics", appHref: "/app/analytics", group: "money" , color: "#0ea5e9" },
 
 ];
 

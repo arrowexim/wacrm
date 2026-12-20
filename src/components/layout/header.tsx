@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut, Menu, Settings as SettingsIcon, User, LayoutGrid } from "lucide-react";
+import { LogOut, Menu, Search, Settings as SettingsIcon, User, LayoutGrid } from "lucide-react";
+import { openCommandPalette, useShortcutLabel } from "@/components/layout/command-palette";
+import { MODULES } from "@/lib/navigation/modules";
 import {
   Avatar,
   AvatarFallback,
@@ -54,9 +56,13 @@ import { useTranslations } from "next-intl";
 
 export function Header({ onOpenSidebar }: HeaderProps) {
   const t = useTranslations("Header");
+  const ts = useTranslations("Sidebar");
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const titleKey = getPageTitleKey(pathname);
+  const shortcut = useShortcutLabel();
+  // The current app, for its coloured icon next to the title.
+  const mod = [...MODULES].sort((a, b) => b.href.length - a.href.length).find((m) => pathname === m.href || pathname.startsWith(m.href + "/"));
 
   const initial =
     profile?.full_name?.charAt(0)?.toUpperCase() ??
@@ -64,7 +70,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
     "U";
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-xl lg:px-6">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/60 px-4 backdrop-blur-xl lg:px-6">
       <div className="flex min-w-0 items-center gap-2">
         {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
         <button
@@ -75,12 +81,30 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <h1 className="truncate font-display text-[22px] font-normal leading-none text-foreground sm:text-[26px]">
-          {t(titleKey as string)}
+        {mod && (
+          <span className="hidden size-9 shrink-0 place-items-center rounded-xl sm:grid" style={{ background: `${mod.color}17`, color: mod.color }}>
+            <mod.icon className="size-5" />
+          </span>
+        )}
+        <h1 className="truncate text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+          {mod ? ts(mod.labelKey as string) : t(titleKey as string)}
         </h1>
       </div>
 
+      <button
+        type="button"
+        onClick={openCommandPalette}
+        className="mx-auto hidden h-10 w-full max-w-md items-center gap-2 rounded-xl border bg-card/80 px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:text-foreground md:flex"
+      >
+        <Search className="size-4" />
+        <span className="flex-1 text-left">Search apps and settings…</span>
+        <kbd className="rounded-md border bg-muted px-1.5 text-[11px] font-medium">{shortcut}</kbd>
+      </button>
+
       <div className="flex items-center gap-1 sm:gap-2">
+        <button type="button" onClick={openCommandPalette} aria-label="Search" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden">
+          <Search className="size-5" />
+        </button>
         <Link href="/home" aria-label="All apps" title="All apps" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <LayoutGrid className="size-5" />
         </Link>

@@ -11,6 +11,7 @@ import { PlanBanner } from "@/components/layout/plan-banner";
 import { PlanGate } from "@/components/layout/plan-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
+import { CommandPalette } from "@/components/layout/command-palette";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -52,13 +53,15 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <div className="h-screen overflow-hidden bg-background">
         <PresenceHeartbeat />
         <BrowserNotificationsListener />
+        <CommandPalette />
         <PlanGate>{children}</PlanGate>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden">
+      <CommandPalette />
       {/* Reports this tab's online/away presence once we know a user is
           signed in. Headless — renders nothing. */}
       <PresenceHeartbeat />

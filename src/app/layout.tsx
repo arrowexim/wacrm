@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AuthHashHandler } from "@/components/auth/auth-hash-handler";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Inter, Instrument_Serif } from "next/font/google";
@@ -133,6 +134,7 @@ export default async function RootLayout({
       <body className="min-h-full bg-background text-foreground font-sans">
         <NextIntlClientProvider messages={messages} locale={locale}>
           <ThemeProvider>
+            <AuthHashHandler />
             {children}
             <ThemedToaster />
           </ThemeProvider>

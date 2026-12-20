@@ -10,7 +10,7 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
-  --font-display: var(--font-instrument), Georgia, serif;
+  --font-display: var(--font-sans);
   --color-primary-2: var(--primary-2, var(--primary));
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -132,38 +132,40 @@ html[data-mode="dark"] {
 }
 
 html[data-mode="light"] {
-  --background: #faf8fc;
-  --foreground: #1c1626;
+  /* Matches the orchidbird.com homepage: near-white with blue, violet
+   * and pink glows, slate text, white cards with hairline borders. */
+  --background: #fcfcff;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-2: #f7f4fb;
-  --card-foreground: #1c1626;
+  --card-2: #f8f9fd;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #1c1626;
-  --secondary: #f2eef8;
-  --secondary-foreground: #2a2238;
-  --muted: #f2eef8;
-  --muted-foreground: #6b6280;
-  --accent: #eceffd;
-  --accent-foreground: #2a2238;
-  --destructive: #d93a4a;
-  --border: #ebe5f3;
-  --input: #e2dbee;
-  --chart-2: #c93fbd;
-  --chart-3: #14a670;
-  --chart-4: #e08a3c;
-  --chart-5: #c9c0dc;
+  --popover-foreground: #0f172a;
+  --secondary: #f1f3f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f3f9;
+  --muted-foreground: #64748b;
+  --accent: #eef2ff;
+  --accent-foreground: #1e1b4b;
+  --destructive: #dc2626;
+  --border: #e6e8f1;
+  --input: #dfe3ee;
+  --chart-2: #7c3aed;
+  --chart-3: #16a34a;
+  --chart-4: #ea580c;
+  --chart-5: #cbd5e1;
   --radius: 0.875rem;
-  --sidebar: #f5f1fa;
-  --sidebar-foreground: #3d3450;
-  --sidebar-accent: #e8ecfc;
-  --sidebar-accent-foreground: #1c1626;
-  --sidebar-border: #ebe5f3;
+  --sidebar: rgb(255 255 255 / 0.82);
+  --sidebar-foreground: #334155;
+  --sidebar-accent: #eef2ff;
+  --sidebar-accent-foreground: #1e1b4b;
+  --sidebar-border: #eceef6;
   --status-good: #0b8a5a;
   --status-warning: #946100;
   --status-serious: #c2532a;
   --status-critical: #c43232;
-  --glow: radial-gradient(900px 500px at 15% -10%, rgb(37 99 235 / 0.07), transparent 60%), radial-gradient(700px 420px at 100% 0%, rgb(124 58 237 / 0.05), transparent 60%);
-  --shadow-card: 0 1px 2px rgb(28 22 38 / 0.04), 0 10px 30px -20px rgb(60 40 110 / 0.25);
+  --glow: radial-gradient(620px 520px at -6% -12%, rgb(147 197 253 / 0.30), transparent 65%), radial-gradient(720px 600px at 104% -4%, rgb(196 181 253 / 0.34), transparent 65%), radial-gradient(560px 380px at 45% 110%, rgb(251 207 232 / 0.30), transparent 65%);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -22px rgb(79 70 229 / 0.28);
 }
 
 /* ---- ACCENT: primary color ---- */
@@ -346,3 +348,16 @@ html[data-theme="rose"] {
 [data-reveal="Fade up"].rv-out { transform: translateY(32px); }
 [data-reveal="Zoom in"].rv-out { transform: scale(.95); }
 [data-reveal="Slide in"].rv-out { transform: translateX(-40px); }
+
+/* Headings: bold Inter like the homepage (was a serif). Unlayered so it
+ * wins over a font-normal utility on the same element. */
+.font-display {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.text-brand-hero {
+  background-image: linear-gradient(90deg, #2563eb, #7c3aed 55%, #db2777);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
