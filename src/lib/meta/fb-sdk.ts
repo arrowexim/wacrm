@@ -4,7 +4,7 @@ declare global {
   interface Window {
     FB?: {
       init: (o: Record<string, unknown>) => void;
-      login: (cb: (r: { authResponse?: { code?: string } | null; status?: string }) => void, o: Record<string, unknown>) => void;
+      login: (cb: (r: { authResponse?: { code?: string; accessToken?: string } | null; status?: string }) => void, o: Record<string, unknown>) => void;
     };
     fbAsyncInit?: () => void;
   }

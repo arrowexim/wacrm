@@ -6,7 +6,7 @@
 // shared Page with its own token, the same way as a pasted token.
 //
 //   GET  → { ready, appId, configId }
-//   POST { code } → { connected: [{ pageName, instagram }], skipped }
+//   POST { accessToken } (or { code }) → { connected: [{ pageName, instagram }], skipped }
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
@@ -50,15 +50,24 @@ export async function POST(request: Request) {
     if (!a.ready) return NextResponse.json({ error: 'One-click connect is not switched on yet.' }, { status: 409 })
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>
     const code = typeof b.code === 'string' ? b.code.trim() : ''
-    if (!code) return NextResponse.json({ error: 'Facebook did not finish the sign-in. Please try again.' }, { status: 400 })
+    const userToken = typeof b.accessToken === 'string' ? b.accessToken.trim() : ''
+    if (!code && !userToken) return NextResponse.json({ error: 'Facebook did not finish the sign-in. Please try again.' }, { status: 400 })
     try {
-      // Codes from the JS SDK popup are tied to the SDK's own return address. Meta
-      // accepts them either with no redirect_uri or with an empty one, depending on
-      // the login type, so try both before giving up.
-      const short = await token({ client_id: a.appId, client_secret: a.secret, code, redirect_uri: '' }).catch((err) => {
-        if (!/redirect_uri/i.test(err instanceof Error ? err.message : '')) throw err
-        return token({ client_id: a.appId, client_secret: a.secret, code })
-      })
+      let short: string
+      if (userToken) {
+        // The popup's own user token. Only accept one issued to this app.
+        const u = new URL(`${GRAPH}/debug_token`)
+        u.searchParams.set('input_token', userToken)
+        u.searchParams.set('access_token', `${a.appId}|${a.secret}`)
+        const d = (await (await fetch(u, { cache: 'no-store' })).json().catch(() => ({}))) as { data?: { app_id?: string; is_valid?: boolean } }
+        if (!d.data?.is_valid || d.data.app_id !== a.appId) throw new Error('Facebook did not confirm the sign-in. Please try again.')
+        short = userToken
+      } else {
+        short = await token({ client_id: a.appId, client_secret: a.secret, code, redirect_uri: '' }).catch((err) => {
+          if (!/redirect_uri/i.test(err instanceof Error ? err.message : '')) throw err
+          return token({ client_id: a.appId, client_secret: a.secret, code })
+        })
+      }
       // A long-lived user token gives Page tokens that do not expire.
       const long = await token({ grant_type: 'fb_exchange_token', client_id: a.appId, client_secret: a.secret, fb_exchange_token: short }).catch(() => short)
       const out = await connectPagesWithUserToken(supabaseAdmin(), accountId, long)
