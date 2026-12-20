@@ -2008,7 +2008,8 @@
       "email-verify": "Verificación de email",
       "menu": "Menú",
       "ai": "Configuración de agentes IA",
-      "billing": "Plan y facturación"
+      "billing": "Plan y facturación",
+      "email-sending": "Envío de correos"
     },
     "groups": {
       "account": "Cuenta",
@@ -2083,6 +2084,10 @@
         "dark": "oscuro"
       },
       "themes": {
+        "orchid": {
+          "name": "OrchidBird",
+          "tagline": "Predeterminado: azul índigo de OrchidBird con un toque violeta."
+        },
         "violet": {
           "name": "Violeta",
           "tagline": "El predeterminado: transmite confianza con un toque divertido."

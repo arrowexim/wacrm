@@ -2008,7 +2008,8 @@
       "email-verify": "Verificação de e-mail",
       "menu": "Menu",
       "ai": "Configuração dos agentes de IA",
-      "billing": "Plano e cobrança"
+      "billing": "Plano e cobrança",
+      "email-sending": "Envio de e-mails"
     },
     "groups": {
       "account": "Conta",
@@ -2083,6 +2084,10 @@
         "dark": "escuro"
       },
       "themes": {
+        "orchid": {
+          "name": "OrchidBird",
+          "tagline": "Padrão: azul-índigo da OrchidBird com um toque violeta."
+        },
         "violet": {
           "name": "Violeta",
           "tagline": "O padrão — transmite confiança com um toque descontraído."

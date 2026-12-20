@@ -2008,7 +2008,8 @@
       "email-verify": "Email verification",
       "menu": "Menu",
       "ai": "AI agents setup",
-      "billing": "Plan & billing"
+      "billing": "Plan & billing",
+      "email-sending": "Email sending"
     },
     "groups": {
       "account": "Account",
@@ -2083,6 +2084,10 @@
         "dark": "dark"
       },
       "themes": {
+        "orchid": {
+          "name": "OrchidBird",
+          "tagline": "The default — OrchidBird blue-indigo with a violet partner."
+        },
         "violet": {
           "name": "Violet",
           "tagline": "The default — confident, slightly playful."

@@ -2008,7 +2008,8 @@
       "email-verify": "이메일 확인",
       "menu": "메뉴",
       "ai": "AI 에이전트 설정",
-      "billing": "요금제 및 결제"
+      "billing": "요금제 및 결제",
+      "email-sending": "이메일 발송"
     },
     "groups": {
       "account": "계정",
@@ -2083,6 +2084,10 @@
         "dark": "다크"
       },
       "themes": {
+        "orchid": {
+          "name": "OrchidBird",
+          "tagline": "기본값: OrchidBird 블루-인디고와 바이올렛."
+        },
         "violet": {
           "name": "바이올렛",
           "tagline": "자신감에 경쾌함을 더한 기본 테마입니다."
