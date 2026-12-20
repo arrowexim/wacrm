@@ -1,5 +1,5 @@
-import { PageHeroShell } from "@/components/layout/page-hero";
 "use client"
+import { PageHeroShell } from "@/components/layout/page-hero";
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
