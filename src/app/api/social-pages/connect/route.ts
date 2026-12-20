@@ -52,7 +52,13 @@ export async function POST(request: Request) {
     const code = typeof b.code === 'string' ? b.code.trim() : ''
     if (!code) return NextResponse.json({ error: 'Facebook did not finish the sign-in. Please try again.' }, { status: 400 })
     try {
-      const short = await token({ client_id: a.appId, client_secret: a.secret, code })
+      // Codes from the JS SDK popup are tied to the SDK's own return address. Meta
+      // accepts them either with no redirect_uri or with an empty one, depending on
+      // the login type, so try both before giving up.
+      const short = await token({ client_id: a.appId, client_secret: a.secret, code, redirect_uri: '' }).catch((err) => {
+        if (!/redirect_uri/i.test(err instanceof Error ? err.message : '')) throw err
+        return token({ client_id: a.appId, client_secret: a.secret, code })
+      })
       // A long-lived user token gives Page tokens that do not expire.
       const long = await token({ grant_type: 'fb_exchange_token', client_id: a.appId, client_secret: a.secret, fb_exchange_token: short }).catch(() => short)
       const out = await connectPagesWithUserToken(supabaseAdmin(), accountId, long)
