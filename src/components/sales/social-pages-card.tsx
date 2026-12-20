@@ -38,6 +38,32 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Opens Meta's sign-in popup and connects the Pages and Instagram accounts
+ *  the customer ticks. Shows its own messages; true when something connected. */
+export async function connectFacebookPages(): Promise<boolean> {
+  try {
+    const cfg = (await fetch("/api/social-pages/connect").then((r) => (r.ok ? r.json() : null))) as { appId: string | null; configId: string | null } | null;
+    if (!cfg?.appId || !cfg.configId) throw new Error("Facebook connect is not available yet");
+    await loadSdk(cfg.appId);
+    const code = await new Promise<string>((resolve, reject) =>
+      window.FB!.login(
+        (r) => (r.authResponse?.code ? resolve(r.authResponse.code) : reject(new Error("Facebook sign-in was closed before it finished"))),
+        { config_id: cfg.configId, response_type: "code", override_default_response_type: true },
+      ),
+    );
+    const r = await fetch("/api/social-pages/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+    const j = (await r.json()) as { error?: string; connected?: { pageName: string; instagram: string | null }[]; skipped?: string[] };
+    if (!r.ok) throw new Error(j.error ?? "Could not connect");
+    const names = (j.connected ?? []).map((c) => c.pageName + (c.instagram ? ` + @${c.instagram}` : "")).join(", ");
+    if (names) toast.success(`Connected ${names}`);
+    if (j.skipped?.length) toast.warning(j.skipped.join("\n"));
+    return !!names;
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : "Could not connect");
+    return false;
+  }
+}
+
 /** Instagram + Messenger DMs and Lead Ads → leads. */
 export function SocialPagesCard() {
   const [d, setD] = useState<Data | null>(null);
@@ -59,25 +85,9 @@ export function SocialPagesCard() {
 
   /** Meta's own popup: sign in, tick the Pages and Instagram accounts, done. */
   const connectFacebook = async () => {
-    if (!oneClick?.appId || !oneClick.configId) return;
     setBusy(true);
     try {
-      await loadSdk(oneClick.appId);
-      const code = await new Promise<string>((resolve, reject) =>
-        window.FB!.login(
-          (r) => (r.authResponse?.code ? resolve(r.authResponse.code) : reject(new Error("Facebook sign-in was closed before it finished"))),
-          { config_id: oneClick.configId, response_type: "code", override_default_response_type: true },
-        ),
-      );
-      const r = await fetch("/api/social-pages/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
-      const j = (await r.json()) as { error?: string; connected?: { pageName: string; instagram: string | null }[]; skipped?: string[] };
-      if (!r.ok) throw new Error(j.error ?? "Could not connect");
-      const names = (j.connected ?? []).map((c) => c.pageName + (c.instagram ? ` + @${c.instagram}` : "")).join(", ");
-      toast.success(`Connected ${names}`);
-      if (j.skipped?.length) toast.warning(j.skipped.join("\n"));
-      await load();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not connect");
+      if (await connectFacebookPages()) await load();
     } finally {
       setBusy(false);
     }

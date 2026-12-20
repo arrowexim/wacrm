@@ -3,13 +3,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, ExternalLink, Heart, Image as ImageIcon, LayoutDashboard, Link2, Loader2, Megaphone, MessageCircle, PenLine, Plus, Search, Send,
-  Settings2, Share2, Sparkles, Star, Trash2, Upload, Video, X, XCircle,
+  Share2, Sparkles, Star, Trash2, Upload, Video, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { GoogleTab } from "./google-tab";
 import { Switch } from "@/components/ui/switch";
 import { uploadAccountMedia } from "@/lib/storage/upload-media";
-import { SocialPagesCard } from "@/components/sales/social-pages-card";
+import { SocialPagesCard, connectFacebookPages } from "@/components/sales/social-pages-card";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 type Network = "facebook" | "instagram" | "threads" | "linkedin" | "pinterest" | "google" | "tiktok" | "youtube";
 interface GoogleInfo { location: string | null }
@@ -134,15 +135,15 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
     if (networks.includes("instagram") && caption.length > 2200) out.push("Instagram caption is over 2,200 characters");
     if (networks.includes("instagram") && (caption.match(/#/g) ?? []).length > 30) out.push("Instagram allows 30 hashtags at most");
     if (networks.includes("threads") && media.length > 20) out.push("Threads allows 20 photos or videos at most");
-    if (networks.includes("threads") && !threads) out.push("Connect Threads in Settings first");
-    if (networks.includes("linkedin") && !linkedin) out.push("Connect LinkedIn in Settings first");
-    if (networks.includes("google") && !google) out.push("Connect Google Business in Settings first");
-    if (networks.includes("google") && google && !google.location) out.push("Pick your Google Business location in Settings");
-    if (networks.includes("pinterest") && !pinterest) out.push("Connect Pinterest in Settings first");
-    if (networks.includes("pinterest") && pinterest && !pinterest.board) out.push("Pick a Pinterest board in Settings");
+    if (networks.includes("threads") && !threads) out.push("Connect Threads in Accounts first");
+    if (networks.includes("linkedin") && !linkedin) out.push("Connect LinkedIn in Accounts first");
+    if (networks.includes("google") && !google) out.push("Connect Google Business in Accounts first");
+    if (networks.includes("google") && google && !google.location) out.push("Pick your Google Business location in Accounts");
+    if (networks.includes("pinterest") && !pinterest) out.push("Connect Pinterest in Accounts first");
+    if (networks.includes("pinterest") && pinterest && !pinterest.board) out.push("Pick a Pinterest board in Accounts");
     if (networks.includes("pinterest") && !media.some((m) => m.type === "image")) out.push("Pinterest needs a photo");
     if (networks.includes("linkedin") && media.some((m) => m.type === "video")) out.push("LinkedIn takes photos only for now");
-    if (networks.includes("tiktok") && !tiktok) out.push("Connect TikTok in Settings first");
+    if (networks.includes("tiktok") && !tiktok) out.push("Connect TikTok in Accounts first");
     if (networks.includes("tiktok") && !media.length) out.push("TikTok needs a video or photos");
     if (networks.includes("tiktok") && tiktok) {
       const direct = (tk.mode ?? tkCreator?.mode ?? "inbox") === "direct";
@@ -153,7 +154,7 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
       if (max && videoSec && videoSec > max) out.push(`This TikTok account can post videos up to ${max} seconds`);
       if (tkCreator?.error) out.push(`TikTok: ${tkCreator.error}`);
     }
-    if (networks.includes("youtube") && !youtube) out.push("Connect YouTube in Settings first");
+    if (networks.includes("youtube") && !youtube) out.push("Connect YouTube in Accounts first");
     if (networks.includes("youtube") && !media.some((m) => m.type === "video")) out.push("YouTube needs a video");
     if (networks.includes("youtube") && yt.made_for_kids === undefined) out.push("YouTube: choose whether the video is made for kids");
     return out;
@@ -255,7 +256,7 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
               </span>
             ))}
           </div>
-          {!connected && <p className="mt-2 text-xs text-amber-600">Connect your Facebook Page in the Settings tab to publish.</p>}
+          {!connected && <p className="mt-2 text-xs text-amber-600">Connect your Facebook Page in the Accounts tab to publish.</p>}
           {networks.includes("threads") && caption.length > 500 && (
             <p className="mt-2 text-xs text-muted-foreground">Threads takes 500 characters: it gets a shorter version without the hashtag block.</p>
           )}
@@ -1552,6 +1553,106 @@ interface Settings {
   brand_voice: string | null; cta: string | null; comment_leads: boolean; comment_reply: string | null;
 }
 
+/* ---------------------------------------------------------------- connect */
+
+interface Channel { id: Network; connected: boolean; name: string | null; available: boolean; error: string | null }
+
+const BLURB: Record<Network, string> = {
+  facebook: "Post to your Page. Messages and Lead Ads become leads.",
+  instagram: "Post photos and reels. DMs become leads.",
+  threads: "Share your posts on Threads too.",
+  linkedin: "Reach businesses on your profile or company Page.",
+  pinterest: "Pin product photos that link to your store.",
+  google: "Post updates and offers on Google Maps and Search.",
+  youtube: "Upload videos and Shorts.",
+  tiktok: "Post short videos.",
+};
+
+const CONNECT_URL: Partial<Record<Network, string>> = {
+  threads: "/api/social/threads/connect", linkedin: "/api/social/linkedin/connect", pinterest: "/api/social/pinterest/connect",
+  google: "/api/social/google/connect", tiktok: "/api/social/tiktok/connect", youtube: "/api/social/youtube/connect",
+};
+
+function ChannelDetails({ id }: { id: Network }) {
+  if (id === "facebook" || id === "instagram") return <SocialPagesCard />;
+  if (id === "threads") return <ThreadsCard />;
+  if (id === "linkedin") return <LinkedinCard />;
+  if (id === "pinterest") return <PinterestCard />;
+  if (id === "google") return <GoogleCard />;
+  if (id === "tiktok") return <TiktokCard />;
+  return <YoutubeCard />;
+}
+
+/** The simple screen: one tile per network, one button each. */
+function ConnectChannels() {
+  const [d, setD] = useState<{ channels: Channel[]; platformAdmin: boolean } | null>(null);
+  const [open, setOpen] = useState<Network | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { setD(await api<{ channels: Channel[]; platformAdmin: boolean }>("/api/social/channels")); } catch { setD({ channels: [], platformAdmin: false }); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const connect = async (c: Channel) => {
+    if (c.id === "facebook" || c.id === "instagram") {
+      setBusy(true);
+      try { await connectFacebookPages(); await load(); } finally { setBusy(false); }
+      return;
+    }
+    const url = CONNECT_URL[c.id];
+    if (url) window.location.href = url;
+  };
+  if (!d) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
+  const done = d.channels.filter((c) => c.connected).length;
+  return (
+    <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-lg font-semibold">Connect your accounts</h2>
+        <p className="text-sm text-muted-foreground">
+          Click <b>Connect</b>, sign in, and you&apos;re done. Facebook and Instagram connect together.
+          {done > 0 && <> {done} connected.</>}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {d.channels.map((c) => {
+          const soon = !c.available && !c.connected;
+          return (
+            <div key={c.id} className={`flex flex-col gap-3 rounded-2xl border bg-card p-4 ${c.connected ? "border-emerald-500/40" : ""} ${soon && !d.platformAdmin ? "opacity-60" : ""}`}>
+              <div className="flex items-center gap-2.5">
+                <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${NET[c.id].dot}`}>{NET[c.id].label[0]}</span>
+                <div className="min-w-0">
+                  <p className="font-medium leading-tight">{NET[c.id].label}</p>
+                  {c.connected
+                    ? <p className="flex items-center gap-1 truncate text-xs text-emerald-600"><CheckCircle2 className="size-3.5 shrink-0" />{c.name ?? "Connected"}</p>
+                    : <p className="text-xs text-muted-foreground">{soon ? "Coming soon" : "Not connected"}</p>}
+                </div>
+              </div>
+              <p className="flex-1 text-xs text-muted-foreground">{BLURB[c.id]}</p>
+              {c.error && <p className="text-xs text-red-600">{c.error}</p>}
+              {c.connected ? (
+                <button type="button" onClick={() => setOpen(c.id)} className="h-10 rounded-xl border text-sm font-medium hover:bg-muted">Manage</button>
+              ) : c.available ? (
+                <button type="button" disabled={busy} onClick={() => void connect(c)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-semibold text-background disabled:opacity-50">
+                  {busy && (c.id === "facebook" || c.id === "instagram") ? <Loader2 className="size-4 animate-spin" /> : null}Connect
+                </button>
+              ) : d.platformAdmin ? (
+                <button type="button" onClick={() => setOpen(c.id)} className="h-10 rounded-xl border border-dashed text-sm">Set up (owner only)</button>
+              ) : (
+                <span className="flex h-10 items-center justify-center rounded-xl bg-muted text-xs text-muted-foreground">Coming soon</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <Dialog open={!!open} onOpenChange={(v: boolean) => { if (!v) { setOpen(null); void load(); } }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogTitle>{open ? NET[open].label : ""}</DialogTitle>
+          {open && <ChannelDetails id={open} />}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
 function SettingsTab() {
   const [s, setS] = useState<Settings | null>(null);
   const [defReply, setDefReply] = useState("");
@@ -1564,24 +1665,11 @@ function SettingsTab() {
   };
   if (!s) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <div className="flex flex-col gap-5">
-        <SocialPagesCard />
-        <ThreadsCard />
-        <LinkedinCard />
-        <PinterestCard />
-        <GoogleCard />
-        <TiktokCard />
-        <YoutubeCard />
-        {SOON.length > 0 && <section className="rounded-2xl border bg-card p-4">
-          <h2 className="font-semibold">More networks</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            More networks are on the way.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">{SOON.map((n) => <span key={n} className="rounded-full border border-dashed px-2.5 py-1 text-xs text-muted-foreground">{n}</span>)}</div>
-        </section>}
-      </div>
-      <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
+      <ConnectChannels />
+      <h2 className="-mb-2 text-lg font-semibold">Automatic posting</h2>
+      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="contents">
         <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">Auto daily post</h2>
@@ -1617,12 +1705,12 @@ function SettingsTab() {
           <label className="text-sm">
             Brand voice
             <textarea defaultValue={s.brand_voice ?? ""} onBlur={(e) => e.target.value !== (s.brand_voice ?? "") && void save({ brand_voice: e.target.value })} rows={2}
-              placeholder="e.g. Premium, confident, factory-direct. Talk to salon owners and resellers." className="mt-1 w-full rounded-xl border bg-background p-2 text-sm" />
+              placeholder="e.g. Friendly and confident. Talk to small business owners." className="mt-1 w-full rounded-xl border bg-background p-2 text-sm" />
           </label>
           <label className="text-sm">
             Call to action added to every caption
             <input defaultValue={s.cta ?? ""} onBlur={(e) => e.target.value !== (s.cta ?? "") && void save({ cta: e.target.value })}
-              placeholder="e.g. DM us or WhatsApp us for our price list" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
+              placeholder="e.g. Message us on WhatsApp to order" className="mt-1 h-10 w-full rounded-xl border bg-background px-3 text-sm" />
           </label>
         </section>
 
@@ -1635,6 +1723,7 @@ function SettingsTab() {
           <textarea defaultValue={s.comment_reply ?? ""} placeholder={defReply} onBlur={(e) => e.target.value !== (s.comment_reply ?? "") && void save({ comment_reply: e.target.value })} rows={3}
             className="w-full rounded-xl border bg-background p-2 text-sm" />
         </section>
+      </div>
       </div>
     </div>
   );
@@ -1754,7 +1843,7 @@ export function SocialApp() {
     { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "posts", label: "Posts", icon: Megaphone },
     { id: "google", label: "Google", icon: Star },
-    { id: "settings", label: "Settings", icon: Settings2 },
+    { id: "settings", label: "Accounts", icon: Link2 },
   ] as const;
 
   return (
