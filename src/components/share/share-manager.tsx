@@ -3,6 +3,7 @@
 // Catalogue link, website chat button and the photos the WhatsApp bot
 // sends. Nothing here messages anyone: links are copied for you to share.
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -242,7 +243,7 @@ export function Photos() {
       <div className="flex flex-col items-start gap-3 rounded-2xl border bg-card p-6 text-sm">
         <p className="m-0 font-semibold">Your bot sends your own product photos</p>
         <p className="m-0 text-muted-foreground">When a buyer asks to see something, the WhatsApp bot uses the photo on that product. Add or change photos in Products.</p>
-        <a href="/store/products" className="inline-flex h-10 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 font-semibold text-white">Go to Products</a>
+        <Link href="/store/products" className="inline-flex h-10 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 font-semibold text-white">Go to Products</Link>
       </div>
     );
   return (
