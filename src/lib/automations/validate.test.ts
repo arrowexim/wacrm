@@ -263,7 +263,7 @@ describe("validateTriggerForActivation", () => {
   it("rejects keyword_match with an unknown match_type", () => {
     const issues = validateTriggerForActivation("keyword_match", {
       keywords: ["hi"],
-      match_type: "fuzzy",
+      match_type: "regex",
     });
     expect(issues.map((i) => i.path)).toContain("trigger.match_type");
   });

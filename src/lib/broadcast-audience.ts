@@ -93,14 +93,30 @@ export function fetchAllContacts(db: SupabaseClient): Promise<Contact[]> {
   );
 }
 
+/** Contacts who sent STOP: never in a broadcast. Empty before migration 124. */
+async function fetchOptedOutIds(db: SupabaseClient): Promise<Set<string>> {
+  try {
+    const rows = await fetchAllPages<{ id: string }>((from, to) =>
+      db.from('contacts').select('id').not('opted_out_at', 'is', null).order('id').range(from, to),
+    );
+    return new Set(rows.map((row) => row.id));
+  } catch {
+    return new Set();
+  }
+}
+
 async function fetchExcludedIds(
   db: SupabaseClient,
   audience: AudienceConfig,
 ): Promise<Set<string>> {
-  if (!audience.excludeTagIds || audience.excludeTagIds.length === 0) {
-    return new Set();
-  }
-  return fetchTaggedContactIds(db, audience.excludeTagIds);
+  const [optedOut, tagged] = await Promise.all([
+    fetchOptedOutIds(db),
+    audience.excludeTagIds && audience.excludeTagIds.length > 0
+      ? fetchTaggedContactIds(db, audience.excludeTagIds)
+      : Promise.resolve(new Set<string>()),
+  ]);
+  for (const id of optedOut) tagged.add(id);
+  return tagged;
 }
 
 function hasCustomFieldFilter(

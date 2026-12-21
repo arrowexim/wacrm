@@ -1364,7 +1364,9 @@
         "matchExact": "Exata",
         "waitForReply": "Aguardar resposta antes de continuar",
         "waitForReplyHint": "Pausa aqui até o cliente tocar em um botão ou responder (até 24h). As etapas seguintes, incluindo Se/Senão no conteúdo da mensagem, usam essa resposta.",
-        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária."
+        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária.",
+        "matchFuzzy": "Grafia parecida (aceita erros)",
+        "matchFuzzyHint": "Também dispara com pequenos erros: \"prise\" ou \"pricee\" ainda correspondem a \"price\". Palavras de até 4 letras devem ser exatas."
       },
       "preview": {
         "noText": "sem texto ainda",

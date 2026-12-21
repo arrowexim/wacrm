@@ -1364,7 +1364,9 @@
         "matchExact": "Exact",
         "waitForReply": "Wait for reply before continuing",
         "waitForReplyHint": "Pauses here until the customer taps a button or replies (up to 24h). The steps after this one, including If/Else on message content, then use their reply.",
-        "closeConversationHint": "Sets the conversation status to \"closed\". No configuration needed."
+        "closeConversationHint": "Sets the conversation status to \"closed\". No configuration needed.",
+        "matchFuzzy": "Close spelling (allows typos)",
+        "matchFuzzyHint": "Also fires on small typos: \"prise\" or \"pricee\" still match \"price\". Words of 4 letters or fewer must be exact."
       },
       "preview": {
         "noText": "no text yet",

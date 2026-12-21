@@ -8,7 +8,7 @@
 //   • a new DM on Instagram or Messenger into a lead (one per person),
 //   • a Lead Ads form submission into a hot lead, and sends the
 //     WhatsApp instant reply when the form had a phone number.
-// Replies to DMs are made in Meta Business Suite (link on the lead).
+// DMs also land in the shared inbox (lib/social/dm-inbox) and are answered there.
 // ============================================================
 
 import crypto from 'node:crypto'
@@ -19,6 +19,7 @@ import { logActivity } from './workflow'
 import { cleanEmail, cleanPhone, sendFirstReply, type CaptureSettings } from './capture'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { handleComment } from '@/lib/social/service'
+import { routeDmToInbox, type DmAttachment } from '@/lib/social/dm-inbox'
 
 type Db = SupabaseClient
 const GRAPH = 'https://graph.facebook.com/v21.0'
@@ -297,7 +298,7 @@ async function handleDm(db: Db, page: SocialPage, channel: 'instagram' | 'facebo
       status: 'new',
       score: 'warm',
       interest: body.slice(0, 500),
-      notes: `Reply in Meta Business Suite: ${replyLink(page.page_id)}`,
+      notes: `Reply from the OrchidBird inbox, or in Meta Business Suite: ${replyLink(page.page_id)}`,
       last_reply_at: now,
     })
     .select('id')
@@ -320,7 +321,7 @@ async function handleDm(db: Db, page: SocialPage, channel: 'instagram' | 'facebo
 
 interface MetaEntry {
   id: string
-  messaging?: { sender?: { id?: string }; recipient?: { id?: string }; message?: { text?: string; is_echo?: boolean; attachments?: unknown[] } }[]
+  messaging?: { sender?: { id?: string }; recipient?: { id?: string }; timestamp?: number; message?: { mid?: string; text?: string; is_echo?: boolean; attachments?: DmAttachment[] } }[]
   changes?: {
     field?: string
     value?: {
@@ -355,7 +356,20 @@ export async function handleSocialWebhook(db: Db, body: { object?: string; entry
     try {
       for (const m of entry.messaging ?? []) {
         const sender = m.sender?.id
-        if (!p.messages_on || !sender || !m.message || m.message.is_echo || sender === entry.id) continue
+        if (!p.messages_on || !sender || !m.message) continue
+        const echo = !!m.message.is_echo || sender === entry.id
+        const buyerId = echo ? m.recipient?.id : sender
+        if (!buyerId || buyerId === entry.id) continue
+        // Every DM, and the Page's own replies, into the shared inbox.
+        await routeDmToInbox(db, p, ig ? 'instagram' : 'facebook', {
+          buyerId,
+          fromBuyer: !echo,
+          mid: m.message.mid,
+          text: m.message.text,
+          attachments: m.message.attachments,
+          at: m.timestamp,
+        }).catch((err) => console.warn('[social] inbox routing failed', err instanceof Error ? err.message : err))
+        if (echo) continue
         await handleDm(db, p, ig ? 'instagram' : 'facebook', sender, m.message.text ?? '')
         handled++
       }

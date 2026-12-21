@@ -5,7 +5,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { BadgeCheck, Camera, Copy, Download, ExternalLink, Link2, Loader2, QrCode, ShieldCheck, Store } from "lucide-react";
+import { BadgeCheck, Camera, Copy, Download, ExternalLink, Link2, Loader2, MessageCircle, QrCode, ShieldCheck, Store } from "lucide-react";
+import { WIDGET_DEFAULTS, cleanWidget, widgetSnippet, type ChatWidget } from "@/lib/whatsapp/chat-widget";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PROFILE_LIMITS, VERTICALS, chatLink, type BusinessProfile, type NumberStanding } from "@/lib/whatsapp/business-profile";
@@ -114,6 +115,7 @@ export function WhatsAppProfileCards() {
       </Card>
 
       {s?.displayPhone && <ChatLinkCard phone={s.displayPhone} name={s.verifiedName} />}
+      {s?.displayPhone && <ChatWidgetCard phone={s.displayPhone} name={s.verifiedName} />}
       {s && <GreenTickCard s={s} />}
     </>
   );
@@ -211,6 +213,68 @@ function GreenTickCard({ s }: { s: NumberStanding }) {
             <p className="m-0 text-xs text-muted-foreground">In WhatsApp Manager open your number → Profile → Official business account → Submit request. Meta decides; if they say no, you can ask again after 30 days.</p>
           </>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChatWidgetCard({ phone, name }: { phone: string; name: string | null }) {
+  const [w, setW] = useState<Omit<ChatWidget, "link">>({ name: name ?? "Chat with us", ...WIDGET_DEFAULTS });
+  const [first, setFirst] = useState("Hi! I'd like to know more about your products.");
+  const cfg = cleanWidget({ ...w, link: chatLink(phone, first) });
+  const code = widgetSnippet(cfg);
+  const copy = () => void navigator.clipboard?.writeText(code).then(() => toast.success("Widget code copied"));
+  const tryIt = () => {
+    const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chat widget preview</title></head><body style="font:16px system-ui;padding:40px;color:#333"><h1>Your website</h1><p>This is how the WhatsApp button looks on your site. Click it in the corner.</p>${code}</body></html>`;
+    const url = URL.createObjectURL(new Blob([page], { type: "text/html" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  const set = (patch: Partial<typeof w>) => setW({ ...w, ...patch });
+  return (
+    <Card id="widget" className="scroll-mt-24">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-foreground"><MessageCircle className="size-5 text-primary" />Website chat button</CardTitle>
+        <CardDescription>A green WhatsApp button in the corner of your website. Visitors tap it, see your greeting and start a chat with one tap. Works on Wix, Shopify, WordPress or any site.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-5 text-sm md:grid-cols-[1fr_260px]">
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs font-medium">Name at the top
+              <input value={w.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} className={`${field} h-10`} /></label>
+            <label className="flex flex-col gap-1 text-xs font-medium">Button text
+              <input value={w.button} onChange={(e) => set({ button: e.target.value })} maxLength={30} className={`${field} h-10`} /></label>
+          </div>
+          <label className="flex flex-col gap-1 text-xs font-medium">Greeting
+            <input value={w.greeting} onChange={(e) => set({ greeting: e.target.value })} maxLength={200} className={`${field} h-10`} /></label>
+          <label className="flex flex-col gap-1 text-xs font-medium">First message the visitor sends
+            <input value={first} onChange={(e) => setFirst(e.target.value)} maxLength={300} className={`${field} h-10`} /></label>
+          <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+            <label className="flex items-center gap-2">Colour
+              <input type="color" value={cfg.color} onChange={(e) => set({ color: e.target.value })} className="h-8 w-10 cursor-pointer rounded border" /></label>
+            <span className="flex items-center gap-2">Corner
+              {(["right", "left"] as const).map((side) => (
+                <button key={side} type="button" onClick={() => set({ side })} className={`rounded-lg border px-2 py-1 ${cfg.side === side ? "border-primary bg-primary/10 text-primary" : ""}`}>{side === "right" ? "Bottom right" : "Bottom left"}</button>
+              ))}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={copy} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"><Copy className="size-4" />Copy widget code</button>
+            <button type="button" onClick={tryIt} className="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium hover:bg-muted"><ExternalLink className="size-4" />Try it</button>
+          </div>
+          <p className="text-xs text-muted-foreground">Paste the code just before &lt;/body&gt;, or in your builder&apos;s &quot;custom code / embed HTML&quot; box set to every page.</p>
+        </div>
+        {/* Preview */}
+        <div className="relative h-[300px] overflow-hidden rounded-2xl border bg-muted/40">
+          <div className={`absolute bottom-[76px] w-[220px] overflow-hidden rounded-xl bg-white text-[12px] shadow-xl ${cfg.side === "left" ? "left-3" : "right-3"}`}>
+            <div className="px-3 py-2 font-semibold text-white" style={{ background: cfg.color }}>{cfg.name}</div>
+            <div className="bg-[#efeae2] p-3"><div className="inline-block max-w-[90%] rounded-[0_10px_10px_10px] bg-white px-2.5 py-2 text-[#111] shadow-sm">{cfg.greeting}</div></div>
+            <div className="m-3 rounded-full py-2 text-center font-semibold text-white" style={{ background: cfg.color }}>{cfg.button}</div>
+          </div>
+          <div className={`absolute bottom-3 grid size-14 place-items-center rounded-full text-white shadow-lg ${cfg.side === "left" ? "left-3" : "right-3"}`} style={{ background: cfg.color }}>
+            <MessageCircle className="size-7" />
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

@@ -984,13 +984,14 @@ function KeywordMatchConfig({
           onChange={(e) =>
             onChange({
               ...config,
-              match_type: e.target.value as "exact" | "contains" | "word",
+              match_type: e.target.value as "exact" | "contains" | "word" | "fuzzy",
             })
           }
           className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:outline-none"
         >
           <option value="contains">{t("config.matchContains")}</option>
           <option value="word">{t("config.matchWord")}</option>
+          <option value="fuzzy">{t("config.matchFuzzy")}</option>
           <option value="exact">{t("config.matchExact")}</option>
         </select>
         {/* Only worth explaining for `word` — "contains" and "exact" read
@@ -999,6 +1000,11 @@ function KeywordMatchConfig({
         {config?.match_type === "word" && (
           <p className="mt-1 text-xs text-muted-foreground">
             {t("config.matchWordHint")}
+          </p>
+        )}
+        {config?.match_type === "fuzzy" && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("config.matchFuzzyHint")}
           </p>
         )}
       </div>

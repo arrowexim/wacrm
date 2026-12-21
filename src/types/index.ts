@@ -112,6 +112,8 @@ export interface Contact {
    *  account, and the only identity Meta sends for a customer who has
    *  adopted a WhatsApp username. */
   wa_user_id?: string | null;
+  /** Set when the buyer sent STOP: no broadcasts until they send START. */
+  opted_out_at?: string | null;
   /** Portfolio-level BSUID. Reference only — never a lookup key. */
   wa_parent_user_id?: string | null;
   /** WhatsApp username without the leading @. Display only: usernames
@@ -185,6 +187,11 @@ export interface Conversation {
   last_message_at?: string;
   /** Hidden from the inbox until this time; a new buyer message clears it (migration 122). */
   snoozed_until?: string | null;
+  /** Where the chat happens (migration 124). Missing = WhatsApp. */
+  channel?: 'whatsapp' | 'instagram' | 'facebook';
+  /** The buyer's Instagram / Messenger id, for social chats. */
+  channel_user_id?: string | null;
+  social_page_id?: string | null;
   unread_count: number;
   last_inbound_at?: string | null;
   last_reply_at?: string | null;
@@ -531,7 +538,7 @@ export interface KeywordMatchTriggerConfig {
    * semantics. Flows carry their own keyword config and stay
    * substring-only (`@/lib/flows/types`).
    */
-  match_type: 'exact' | 'contains' | 'word';
+  match_type: 'exact' | 'contains' | 'word' | 'fuzzy';
   case_sensitive?: boolean;
 }
 

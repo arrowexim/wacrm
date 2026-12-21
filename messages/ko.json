@@ -1364,7 +1364,9 @@
         "matchExact": "정확히 일치",
         "waitForReply": "계속하기 전에 답장 기다리기",
         "waitForReplyHint": "고객이 버튼을 누르거나 답장할 때까지 여기서 멈춥니다(최대 24시간). 이후 단계(메시지 내용 조건 포함)는 그 답장을 사용합니다.",
-        "closeConversationHint": "대화 상태를 \"닫힘\"으로 설정합니다. 추가 설정이 필요 없습니다."
+        "closeConversationHint": "대화 상태를 \"닫힘\"으로 설정합니다. 추가 설정이 필요 없습니다.",
+        "matchFuzzy": "비슷한 철자(오타 허용)",
+        "matchFuzzyHint": "작은 오타도 일치합니다: \"prise\"나 \"pricee\"도 \"price\"와 일치합니다. 4글자 이하 단어는 정확히 일치해야 합니다."
       },
       "preview": {
         "noText": "아직 텍스트 없음",

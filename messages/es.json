@@ -1364,7 +1364,9 @@
         "matchExact": "Exacta",
         "waitForReply": "Esperar respuesta antes de continuar",
         "waitForReplyHint": "Se detiene aquí hasta que el cliente toque un botón o responda (hasta 24 h). Los pasos siguientes, incluido Si/Si no sobre el contenido del mensaje, usan esa respuesta.",
-        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración."
+        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración.",
+        "matchFuzzy": "Ortografía parecida (admite errores)",
+        "matchFuzzyHint": "También se activa con pequeños errores: \"prise\" o \"pricee\" coinciden con \"price\". Las palabras de 4 letras o menos deben ser exactas."
       },
       "preview": {
         "noText": "sin texto aún",

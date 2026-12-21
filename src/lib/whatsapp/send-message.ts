@@ -20,6 +20,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sendSocialMessage, SocialSendError } from '@/lib/social/dm-inbox';
 
 import {
   sendTextMessage,
@@ -236,6 +237,22 @@ export async function sendMessageToConversation(
 
   if (convError || !conversation) {
     throw new SendMessageError('not_found', 'Conversation not found', 404);
+  }
+
+  // Instagram and Messenger chats go out through the Page, not WhatsApp.
+  if (conversation.channel === 'instagram' || conversation.channel === 'facebook') {
+    try {
+      return await sendSocialMessage(db, accountId, conversation, {
+        type: messageType,
+        text: contentText,
+        mediaUrl,
+        senderId,
+        replyToMessageId,
+      });
+    } catch (e) {
+      if (e instanceof SocialSendError) throw new SendMessageError('bad_request', e.message, e.status);
+      throw e;
+    }
   }
 
   const contact = conversation.contact;

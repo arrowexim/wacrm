@@ -1088,6 +1088,48 @@ export function matchesWholeWord(
   return pattern.test(text)
 }
 
+/** Edit distance (insert, delete, change or swap two neighbouring letters), stopping early past `max`. */
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev2: number[] = []
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let best = i
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      cur.push(v)
+      if (v < best) best = v
+    }
+    if (best > max) return max + 1
+    prev2 = prev
+    prev = cur
+  }
+  return prev[b.length]
+}
+
+/**
+ * Typo-tolerant keyword test, behind `match_type: 'fuzzy'`: "prise",
+ * "pricee" and "PRICE?" all match "price". Each word of the message is
+ * compared with each word of the keyword; short words (4 letters or fewer)
+ * must match exactly, 5–7 letters allow one typo, longer words two. A
+ * multi-word keyword matches when its words appear in order, each within
+ * its allowance. Exported for unit tests.
+ */
+export function matchesFuzzy(text: string, keyword: string, caseSensitive = false): boolean {
+  const norm = (v: string) => (caseSensitive ? v : v.toLowerCase())
+  const words = (v: string) => norm(v).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const kw = words(keyword)
+  if (!kw.length) return false
+  const msg = words(text)
+  const allow = (w: string) => (w.length <= 4 ? 0 : w.length <= 7 ? 1 : 2)
+  for (let start = 0; start + kw.length <= msg.length; start++) {
+    if (kw.every((k, i) => editDistance(msg[start + i], k, allow(k)) <= allow(k))) return true
+  }
+  return false
+}
+
 export function triggerMatches(automation: Automation, ctx: AutomationContext | undefined): boolean {
   if (automation.trigger_type === 'keyword_match') {
     const cfg = automation.trigger_config as KeywordMatchTriggerConfig
@@ -1098,6 +1140,9 @@ export function triggerMatches(automation: Automation, ctx: AutomationContext | 
       return cfg.keywords.some((raw) =>
         matchesWholeWord(text, raw, cfg.case_sensitive),
       )
+    }
+    if (cfg.match_type === 'fuzzy') {
+      return cfg.keywords.some((raw) => matchesFuzzy(text, raw, cfg.case_sensitive))
     }
     const haystack = cfg.case_sensitive ? text : text.toLowerCase()
     return cfg.keywords.some((raw) => {

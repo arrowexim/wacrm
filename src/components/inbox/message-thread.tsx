@@ -1,6 +1,7 @@
 "use client";
 
 import { CallMenu, NotesButton, SnoozeMenu } from "./conversation-tools";
+import { ChannelDot, channelLabel, channelOf } from "./channel-badge";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -1038,12 +1039,16 @@ export function MessageThread({
             >
               {displayName.charAt(0).toUpperCase()}
             </div>
-            {!sessionInfo.expired && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#25d366] ring-2 ring-card" />}
+            {channelOf(conversation) !== "whatsapp" ? (
+              <ChannelDot channel={channelOf(conversation)} className="absolute -bottom-0.5 -right-0.5" />
+            ) : (
+              !sessionInfo.expired && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-[#25d366] ring-2 ring-card" />
+            )}
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold text-foreground">{displayName}</h2>
             <p className="truncate text-xs text-muted-foreground">
-              {contactHandle(contact)}
+              {channelOf(conversation) !== "whatsapp" ? `${channelLabel(channelOf(conversation))} chat` : contactHandle(contact)}
             </p>
           </div>
           {/* Session timer badge — hidden on the narrowest phones so
@@ -1110,7 +1115,7 @@ export function MessageThread({
             </button>
           )}
 
-          <CallMenu conversationId={conversation.id} who={conversation.contact?.name || conversation.contact?.phone || "the buyer"} />
+          {channelOf(conversation) === "whatsapp" && <CallMenu conversationId={conversation.id} who={conversation.contact?.name || conversation.contact?.phone || "the buyer"} />}
           <SnoozeMenu conversationId={conversation.id} snoozedUntil={conversation.snoozed_until} />
           <NotesButton contactId={conversation.contact_id} names={new Map(profiles.map((p) => [p.user_id, p.full_name]))} />
 
@@ -1320,6 +1325,7 @@ export function MessageThread({
         onOpenTemplates={handleOpenTemplates}
         replyTo={replyTo}
         onClearReply={() => setReplyTo(null)}
+        channel={channelOf(conversation)}
       />
 
       <TemplatePicker

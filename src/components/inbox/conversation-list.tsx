@@ -8,6 +8,7 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { CHANNELS, ChannelDot, channelOf, type InboxChannel } from "./channel-badge";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X } from "lucide-react";
@@ -83,6 +84,7 @@ export function ConversationList({
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
+  const [channelFilter, setChannelFilter] = useState<InboxChannel | "all">("all");
 
   // Keep the latest callback in a ref so the fetch effect below can
   // have a stable, empty-dep identity. Previously the fetch useCallback
@@ -171,6 +173,7 @@ export function ConversationList({
 
   const filtered = useMemo(() => {
     let result = applyInboxFilter(conversations, filter, now);
+    if (channelFilter !== "all") result = result.filter((c) => channelOf(c) === channelFilter);
 
     // Contact-based filters (tags via OR logic, exact company match).
     if (selectedTagIds.length > 0 || selectedCompany !== null) {
@@ -193,7 +196,10 @@ export function ConversationList({
     }
 
     return result;
-  }, [conversations, filter, now, search, selectedTagIds, selectedCompany]);
+  }, [conversations, filter, now, search, selectedTagIds, selectedCompany, channelFilter]);
+
+  // The channel picker only matters once a social chat exists.
+  const hasSocial = useMemo(() => conversations.some((c) => channelOf(c) !== "whatsapp"), [conversations]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -236,7 +242,7 @@ export function ConversationList({
             <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.84 9.84 0 0 0 12.04 2Zm5.8 14.07c-.24.68-1.42 1.3-1.95 1.36-.5.06-1.12.09-1.81-.11a16.4 16.4 0 0 1-1.64-.61c-2.89-1.25-4.77-4.16-4.92-4.35-.14-.19-1.17-1.56-1.17-2.98 0-1.42.75-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18.01.42-.07.65.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.74 1.22 1.58 1.97 1.09.97 2 1.27 2.29 1.41.29.14.46.12.62-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.37Z"/></svg>
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-2xl leading-none">WhatsApp</h2>
+            <h2 className="font-display text-2xl leading-none">{hasSocial ? "Inbox" : "WhatsApp"}</h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{filtered.length} conversations{conversations.some((c) => c.unread_count > 0) ? ` · ${conversations.filter((c) => c.unread_count > 0).length} unread` : ""}</p>
           </div>
         </div>
@@ -292,6 +298,31 @@ export function ConversationList({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {hasSocial && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                  channelFilter !== "all" ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {channelFilter === "all" ? "All channels" : CHANNELS.find((c) => c.id === channelFilter)?.label}
+                <ChevronDown className="h-3 w-3" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="border-border bg-popover">
+                <DropdownMenuItem onClick={() => setChannelFilter("all")} className={cn("text-sm", channelFilter === "all" ? "text-primary" : "text-popover-foreground")}>
+                  All channels
+                </DropdownMenuItem>
+                {CHANNELS.map((c) => (
+                  <DropdownMenuItem key={c.id} onClick={() => setChannelFilter(c.id)} className={cn("gap-2 text-sm", channelFilter === c.id ? "text-primary" : "text-popover-foreground")}>
+                    <ChannelDot channel={c.id} className="ring-0" />
+                    {c.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           {tags.length > 0 && (
             <DropdownMenu>
@@ -503,9 +534,7 @@ function ConversationItem({
             initials
           )}
         </div>
-        <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-[#25d366] ring-2 ring-card">
-          <span className="size-1.5 rounded-full bg-white" />
-        </span>
+        <ChannelDot channel={channelOf(conversation)} className="absolute -bottom-0.5 -right-0.5" />
       </div>
 
       {/* Content */}

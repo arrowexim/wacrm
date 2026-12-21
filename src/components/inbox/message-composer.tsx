@@ -126,6 +126,8 @@ interface MessageComposerProps {
   onOpenTemplates: () => void;
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
+  /** Instagram and Messenger chats take text, photos, videos and files only. */
+  channel?: "whatsapp" | "instagram" | "facebook";
 }
 
 function formatDuration(seconds: number): string {
@@ -148,7 +150,10 @@ export function MessageComposer({
   onOpenTemplates,
   replyTo,
   onClearReply,
+  channel = "whatsapp",
 }: MessageComposerProps) {
+  const social = channel === "instagram" || channel === "facebook";
+  const channelName = channel === "instagram" ? "Instagram" : "Messenger";
   const t = useTranslations("Inbox.composer");
   const tGate = useTranslations("GatedButton");
 
@@ -607,7 +612,14 @@ export function MessageComposer({
           />
         </div>
       )}
-      {sessionExpired && (
+      {sessionExpired && social && (
+        <div className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2">
+          <p className="text-xs text-amber-500">
+            {channelName} only lets you reply within 24 hours of the buyer&apos;s last message. You can still reply from the {channelName} app.
+          </p>
+        </div>
+      )}
+      {sessionExpired && !social && (
         <div className="mb-2 flex items-center justify-between rounded-lg bg-amber-500/10 px-3 py-2">
           <p className="text-xs text-amber-400">
             {t("sessionExpiredHint")}
@@ -731,10 +743,12 @@ export function MessageComposer({
                 <FolderOpen className="mr-2 h-4 w-4" />
                 Saved media
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void startRecording()}>
-                <Mic className="mr-2 h-4 w-4" />
-                {t("voiceNote")}
-              </DropdownMenuItem>
+              {!social && (
+                <DropdownMenuItem onClick={() => void startRecording()}>
+                  <Mic className="mr-2 h-4 w-4" />
+                  {t("voiceNote")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -755,22 +769,28 @@ export function MessageComposer({
               <Plus className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="border-border bg-popover">
-              <DropdownMenuItem onClick={() => openInteractiveBuilder()}>
-                <MessageSquareDashed className="mr-2 h-4 w-4" />
-                {t("interactiveMessage")}
-              </DropdownMenuItem>
+              {!social && (
+                <DropdownMenuItem onClick={() => openInteractiveBuilder()}>
+                  <MessageSquareDashed className="mr-2 h-4 w-4" />
+                  {t("interactiveMessage")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setQuickReplyOpen(true)}>
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setFormsOpen(true)}>
-                <ClipboardList className="mr-2 h-4 w-4" />
-                Send a form
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setProductsOpen(true)}>
-                <Store className="mr-2 h-4 w-4" />
-                Send products
-              </DropdownMenuItem>
+              {!social && (
+                <DropdownMenuItem onClick={() => setFormsOpen(true)}>
+                  <ClipboardList className="mr-2 h-4 w-4" />
+                  Send a form
+                </DropdownMenuItem>
+              )}
+              {!social && (
+                <DropdownMenuItem onClick={() => setProductsOpen(true)}>
+                  <Store className="mr-2 h-4 w-4" />
+                  Send products
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => void insertOrderForm()}>
                 <ShoppingBag className="mr-2 h-4 w-4" />
                 Order form link
@@ -778,17 +798,19 @@ export function MessageComposer({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <GatedButton
-            variant="ghost"
-            size="sm"
-            canAct={!readOnly}
-            gateReason={tGate("reasons.sendMessages")}
-            title={readOnly ? undefined : t("sendTemplate")}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
-            onClick={onOpenTemplates}
-          >
-            <LayoutTemplate className="h-4 w-4" />
-          </GatedButton>
+          {!social && (
+            <GatedButton
+              variant="ghost"
+              size="sm"
+              canAct={!readOnly}
+              gateReason={tGate("reasons.sendMessages")}
+              title={readOnly ? undefined : t("sendTemplate")}
+              className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+              onClick={onOpenTemplates}
+            >
+              <LayoutTemplate className="h-4 w-4" />
+            </GatedButton>
+          )}
 
           <GatedButton
             variant="ghost"

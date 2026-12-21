@@ -29,6 +29,7 @@ import {
 } from '@/lib/whatsapp/webhook-signature'
 import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
+import { runAutoReplies } from '@/lib/inbox/auto-replies-server'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
@@ -1010,6 +1011,28 @@ async function processMessage(
   // no active flows take the runner's early-exit "no_match" path
   // basically for free (one indexed SELECT for the active run).
   // ============================================================
+  // Automatic replies (Settings → Inbox): STOP / START opt-out, welcome
+  // for a first message, away note outside business hours. STOP / START
+  // take the message: no flow, automation or AI reply after them.
+  const autoReplies = await runAutoReplies(supabaseAdmin(), {
+    accountId,
+    userId: configOwnerUserId,
+    contactId: contactRecord.id,
+    conversationId: conversation.id,
+    text: message.type === 'text' ? (contentText ?? message.text?.body ?? '') : '',
+    isFirstInbound: isFirstInboundMessage,
+  })
+  if (autoReplies.consumed) {
+    await dispatchWebhookEvent(supabaseAdmin(), accountId, 'message.received', {
+      conversation_id: conversation.id,
+      contact_id: contactRecord.id,
+      whatsapp_message_id: message.id,
+      content_type: contentType,
+      text: contentText,
+    })
+    return
+  }
+
   const flowResult = await dispatchInboundToFlows({
     accountId,
     userId: configOwnerUserId,
