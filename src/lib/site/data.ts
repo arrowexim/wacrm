@@ -8,6 +8,7 @@ import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
 import { translateContent, translateDoc, translator, UI_STRINGS } from './markets'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export interface PriceRow {
   code: string
@@ -66,7 +67,7 @@ export async function loadStore(
   link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown; store_content?: unknown },
   opts: { drafts?: boolean; lang?: string | null } = {},
 ): Promise<StoreData> {
-  const [{ data: account }, { data: own }, { data: prods }] = await Promise.all([
+  const [{ data: account }, { data: own }, { data: prods }, hair] = await Promise.all([
     db.from('accounts').select('name').eq('id', link.account_id).maybeSingle(),
     db.from('bot_photos').select('key, image_url, caption, page_url').eq('account_id', link.account_id),
     db
@@ -76,11 +77,13 @@ export async function loadStore(
       .eq('active', true)
       .order('name')
       .limit(500),
+    // ARROW EXIM's built-in hair price list, sample kit and photos are for its own store only.
+    usesHairCatalog(db, link.account_id),
   ])
-  const photos = mergeBotPhotos(own as BotPhotoRow[] | null)
+  const photos = mergeBotPhotos(own as BotPhotoRow[] | null, hair)
   const title = link.title || account?.name || 'Store'
 
-  const priceRows: PriceRow[] = Object.entries(PRICE_LIST).map(([code, p]) => ({
+  const priceRows: PriceRow[] = (hair ? Object.entries(PRICE_LIST) : []).map(([code, p]) => ({
     code,
     label: p.label,
     prices: p.prices as Record<number, number>,
@@ -145,7 +148,7 @@ export async function loadStore(
     doc,
     content,
     priceRows,
-    sampleKit: { label: SAMPLE_KIT.label, price: SAMPLE_KIT.price },
+    sampleKit: hair ? { label: SAMPLE_KIT.label, price: SAMPLE_KIT.price } : { label: '', price: 0 },
     products: shownProducts,
     collections: shownCollections,
     gallery,

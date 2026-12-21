@@ -40,7 +40,7 @@ export const TIKTOK_REGIONS = { global: 'https://services.tiktokshop.com', us: '
 export type TikTokRegion = keyof typeof TIKTOK_REGIONS
 
 export function tiktokRedirectUri() {
-  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')}/api/channels/tiktok/callback`
+  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/+$/, '')}/api/channels/tiktok/callback`
 }
 
 export function tiktokAuthorizeUrl(region: TikTokRegion, serviceId: string, state: string) {

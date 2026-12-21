@@ -27,14 +27,22 @@ export function useMenuPrefs(): { prefs: MenuPrefs; loaded: boolean; save: (p: M
       }
     };
     if (!cache.has(accountId)) {
-      void createClient()
+      const db = createClient();
+      void db
         .from("accounts")
-        .select("menu_prefs")
+        .select("menu_prefs, hair_catalog")
         .eq("id", accountId)
         .maybeSingle()
-        .then(({ data }) => apply(cleanMenuPrefs(data?.menu_prefs)), () => apply({}));
+        .then(async ({ data, error }) => {
+          // Before migration 119 there is no hair_catalog column: read the menu alone.
+          if (error) {
+            const r = await db.from("accounts").select("menu_prefs").eq("id", accountId).maybeSingle();
+            return apply({ ...cleanMenuPrefs(r.data?.menu_prefs), hair: true });
+          }
+          apply({ ...cleanMenuPrefs(data?.menu_prefs), hair: Boolean(data?.hair_catalog) });
+        }, () => apply({}));
     }
-    const onChange = (e: Event) => apply((e as CustomEvent<MenuPrefs>).detail);
+    const onChange = (e: Event) => apply({ ...(e as CustomEvent<MenuPrefs>).detail, hair: cache.get(accountId)?.hair });
     window.addEventListener(EVENT, onChange);
     return () => {
       live = false;

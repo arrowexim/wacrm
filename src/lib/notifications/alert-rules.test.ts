@@ -68,16 +68,16 @@ describe('fcm', () => {
     expect(readServiceAccount('')).toBeNull()
   })
   it('builds an urgent Android message', () => {
-    const m = fcmPayload('tok', { title: 'Paid', body: 'x', link: 'https://crm.arrowexim.com/export', priority: 'high', kind: 'payment', notificationId: 'n1' })
+    const m = fcmPayload('tok', { title: 'Paid', body: 'x', link: 'https://orchidbird.com/export', priority: 'high', kind: 'payment', notificationId: 'n1' })
     expect(m.message.android.priority).toBe('HIGH')
     expect(m.message.android.notification.channel_id).toBe('sellora_urgent')
-    expect(m.message.data).toEqual({ link: 'https://crm.arrowexim.com/export', kind: 'payment', id: 'n1' })
+    expect(m.message.data).toEqual({ link: 'https://orchidbird.com/export', kind: 'payment', id: 'n1' })
   })
 })
 
 describe('toAppPath', () => {
   it('turns our own links into in-app paths and keeps others', () => {
-    expect(toAppPath('https://crm.arrowexim.com/inbox?c=1')).toBe('/inbox?c=1')
+    expect(toAppPath('https://orchidbird.com/inbox?c=1')).toBe('/inbox?c=1')
     expect(toAppPath('/leads')).toBe('/leads')
     expect(toAppPath('https://example.com/x')).toBe('https://example.com/x')
     expect(toAppPath(undefined)).toBeNull()

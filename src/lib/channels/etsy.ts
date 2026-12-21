@@ -44,7 +44,7 @@ export const ETSY_COOKIE = 'etsy_oauth'
 
 /** The callback address the owner registers in their Etsy app. */
 export function etsyRedirectUri() {
-  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')}/api/channels/etsy/callback`
+  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/+$/, '')}/api/channels/etsy/callback`
 }
 
 // ---------------- Sign-in (OAuth 2 with PKCE) ----------------

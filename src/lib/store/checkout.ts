@@ -23,7 +23,7 @@ export class CheckoutError extends Error {}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Basket keys ("straight_1b:16", "cat:<variant id>", "sample_kit") to order items. */
-export function basketToOrder(raw: unknown, shipping: unknown): OrderInput {
+export function basketToOrder(raw: unknown, shipping: unknown, opts: { hair?: boolean } = { hair: true }): OrderInput {
   if (!Array.isArray(raw) || raw.length === 0) throw new CheckoutError('Your basket is empty.')
   if (raw.length > 50) throw new CheckoutError('Too many lines in one order.')
   if (shipping !== 'standard' && shipping !== 'express') throw new CheckoutError('Pick a shipping method.')
@@ -36,6 +36,8 @@ export function basketToOrder(raw: unknown, shipping: unknown): OrderInput {
   }
   const items: OrderInput['items'] = []
   for (const [key, qty] of merged) {
+    // Price-list and sample-kit lines are ARROW EXIM's own; other stores sell catalog items only.
+    if (!key.startsWith('cat:') && !opts.hair) throw new CheckoutError('A product in your basket is no longer for sale.')
     if (key === SAMPLE_KIT.code) {
       items.push({ product: SAMPLE_KIT.code, qty })
       continue

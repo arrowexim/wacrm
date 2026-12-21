@@ -49,5 +49,5 @@ export function checkLinkSig(recipientId: string, url: string, s: string | null)
 }
 
 export function siteOrigin(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/+$/, '')
 }

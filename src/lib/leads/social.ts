@@ -396,5 +396,5 @@ export function socialVerifyToken(): string | null {
 }
 
 export function socialWebhookUrl(): string {
-  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')}/api/meta/webhook`
+  return `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')}/api/meta/webhook`
 }

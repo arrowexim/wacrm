@@ -8,6 +8,7 @@ import { PageHeroShell } from "@/components/layout/page-hero";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,7 +92,15 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** ARROW EXIM's own desk: other workspaces see a short note instead. */
 export default function ExportPage() {
+  const { prefs, loaded } = useMenuPrefs();
+  if (!loaded) return <Loader2 className="mx-auto mt-10 size-5 animate-spin text-muted-foreground" />;
+  if (!prefs.hair) return <p className="mx-auto mt-10 max-w-md text-center text-sm text-muted-foreground">Export & quotes is not part of this workspace. Make quotes from Leads, and invoices from Invoices.</p>;
+  return <ExportDesk />;
+}
+
+function ExportDesk() {
   const [products, setProducts] = useState<{ code: string; label: string }[]>([]);
   const [stock, setStock] = useState<StockRow[]>([]);
   const [fx, setFx] = useState<Fx | null>(null);

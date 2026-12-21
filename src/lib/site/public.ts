@@ -138,6 +138,6 @@ export async function storeOrigin(token: string): Promise<{ origin: string; base
   const h = await headers()
   const own = h.get('x-orchidra-domain')
   if (own) return { origin: `https://${own}`, base: '', ownDomain: true }
-  const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+  const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/$/, '')
   return { origin: app, base: `/c/${token}`, ownDomain: false }
 }

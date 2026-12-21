@@ -43,7 +43,7 @@ export function MenuSettings() {
             <div className="text-sm font-semibold">{g.title}</div>
             <div className="text-xs text-muted-foreground">{g.sub}</div>
           </div>
-          {MODULES.filter((m) => m.group === g.id).map((m) => (
+          {MODULES.filter((m) => m.group === g.id && (!m.hairOnly || prefs.hair)).map((m) => (
             <label key={m.id} className={cn("flex items-center gap-3 px-4 py-2.5", m.core && "opacity-70")}>
               <m.icon className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
               <span className="min-w-0 flex-1">

@@ -6,7 +6,7 @@ export function appHosts(): string[] {
   const own = (process.env.APP_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
   const site = (() => {
     try {
-      return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').host.toLowerCase()
+      return new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').host.toLowerCase()
     } catch {
       return 'crm.arrowexim.com'
     }
@@ -50,7 +50,7 @@ export async function buyerOrigin(
   db: { from: (t: string) => unknown },
   accountId: string,
 ): Promise<string> {
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/+$/, '')
   try {
     const q = (db.from('store_domains') as {
       select: (c: string) => { eq: (k: string, v: string) => { not: (k: string, op: string, v: null) => Promise<{ data: { domain: string; is_primary: boolean }[] | null }> } }

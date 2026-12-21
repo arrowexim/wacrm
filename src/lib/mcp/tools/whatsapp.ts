@@ -86,7 +86,7 @@ export const whatsappTools: ToolDef[] = [
     name: 'send_whatsapp_message',
     title: 'Send a WhatsApp message',
     description:
-      'Send a text (and optional image/document link) to a buyer on WhatsApp, as ARROW EXIM. Only works within 24 hours of the buyer\'s last message; outside that window use send_whatsapp_template. Always show the exact text to the user and get their OK before calling.',
+      'Send a text (and optional image/document link) to a buyer on WhatsApp, as the business. Only works within 24 hours of the buyer\'s last message; outside that window use send_whatsapp_template. Always show the exact text to the user and get their OK before calling.',
     external: true,
     inputSchema: S.obj({
       conversation_id: S.id('Chat to reply in'),

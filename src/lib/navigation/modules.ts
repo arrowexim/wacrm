@@ -39,6 +39,8 @@ export interface Module {
   /** Can't be hidden (the CRM doesn't work without it). */
   core?: boolean;
   beta?: boolean;
+  /** ARROW EXIM's own desk (its hair price list): only in its workspace. */
+  hairOnly?: boolean;
   /** Brand colour for its icon tile (same palette as the homepage). */
   color: string;
 }
@@ -67,7 +69,7 @@ export const MODULES: Module[] = [
 
   { id: "channels", labelKey: "channels", label: "Stores", hint: "Online store, themes, orders, products, inventory and marketplaces", icon: Store, href: "/store", appHref: "/app/stores", group: "stock" , color: "#0284c7" },
   { id: "products", labelKey: "productsStock", label: "Products & stock", hint: "Stock levels and prices", icon: Boxes, href: "/store/products", appHref: "/app/products", group: "stock" , color: "#0f766e" },
-  { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock" , color: "#b45309" },
+  { id: "export", labelKey: "exportStock", label: "Export & quotes", hint: "Quotes, raw lots, price list, payment links", icon: Package, href: "/export", appHref: "/app/orders", group: "stock", hairOnly: true, color: "#b45309" },
 
   { id: "invoices", labelKey: "invoices", label: "Invoices", hint: "Invoices and payments", icon: Receipt, href: "/invoices", appHref: "/app/invoices", group: "money" , color: "#9333ea" },
   { id: "finance", labelKey: "finance", label: "Finance", hint: "Expenses, suppliers, GST, cash flow", icon: Wallet, href: "/finance", appHref: "/app/finance", group: "money" , color: "#059669" },
@@ -82,9 +84,12 @@ export const MODULES: Module[] = [
 export interface MenuPrefs {
   hidden?: string[];
   shown?: string[];
+  /** This workspace has ARROW EXIM's built-in hair catalogue (not saved; read from the account). */
+  hair?: boolean;
 }
 
 export function isShown(m: Module, prefs: MenuPrefs | null | undefined): boolean {
+  if (m.hairOnly && !prefs?.hair) return false;
   if (m.core) return true;
   if (prefs?.hidden?.includes(m.id)) return false;
   if (m.defaultHidden) return !!prefs?.shown?.includes(m.id);

@@ -62,8 +62,10 @@ export function buildSystemPrompt(args: {
   shopUrl?: string | null
   /** Catalog products this chat is about (id | option | price lines). */
   catalog?: string | null
+  /** ARROW EXIM's workspace: its hair-bundle sales rules apply (lengths, textures, flat $59 express). */
+  hairCatalog?: boolean
 }): string {
-  const { userPrompt, mode, knowledge, stockSummary, orderFormUrl, shopUrl, catalog } = args
+  const { userPrompt, mode, knowledge, stockSummary, orderFormUrl, shopUrl, catalog, hairCatalog } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -76,10 +78,15 @@ export function buildSystemPrompt(args: {
 
   if (mode === 'auto_reply') {
     parts.push(
-      'Closing the sale: when the buyer asks a price, give the exact number from the price list in the same message, never just a question. ' +
-        'When the buyer is ready to buy, in ONE message ask for anything still missing among: the exact length and texture, and their email address for the invoice. Do not ask about shipping: there is only one option, Express DHL / FedEx at a flat USD 59, made in 3-4 working days then 5-7 days delivery (customs delays not included); never offer Standard or $29 shipping and never say 3-5 or 10-12 days. ' +
-        'Once you have them, create the order tag (if the business instructions use one) and include the email as "email" in its JSON, e.g. [[ORDER {"items":[...],"shipping":"express","email":"name@example.com"}]]. ' +
-        'If the buyer prefers not to share an email, still create the order without it. Never ask for card numbers or passwords.',
+      hairCatalog
+        ? 'Closing the sale: when the buyer asks a price, give the exact number from the price list in the same message, never just a question. ' +
+            'When the buyer is ready to buy, in ONE message ask for anything still missing among: the exact length and texture, and their email address for the invoice. Do not ask about shipping: there is only one option, Express DHL / FedEx at a flat USD 59, made in 3-4 working days then 5-7 days delivery (customs delays not included); never offer Standard or $29 shipping and never say 3-5 or 10-12 days. ' +
+            'Once you have them, create the order tag (if the business instructions use one) and include the email as "email" in its JSON, e.g. [[ORDER {"items":[...],"shipping":"express","email":"name@example.com"}]]. ' +
+            'If the buyer prefers not to share an email, still create the order without it. Never ask for card numbers or passwords.'
+        : 'Closing the sale: when the buyer asks a price, give the exact price from the business context or the product list below in the same message; if you do not have it, say the team will confirm it. ' +
+            'When the buyer is ready to buy, in ONE message ask for anything still missing: which product and option, the quantity, and their email address. ' +
+            'Only mention shipping costs, delivery times or payment methods that the business context gives; never invent them. ' +
+            'If the business has a shop link, send it so the buyer can order there. Never ask for card numbers or passwords.',
     )
     parts.push(
       'A customer message that starts "[The buyer sent something WhatsApp cannot show here" means they sent something you cannot see. Reply briefly asking them to send it again as a normal photo or text message, in their language.',

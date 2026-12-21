@@ -23,7 +23,7 @@ import { sendPush } from '@/lib/notifications/fcm'
 
 export type { AlertPriority } from '@/lib/notifications/alert-rules'
 
-const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')
 
 /** In-app path for a link: our own absolute URLs become "/inbox?c=…". */
 export function toAppPath(link: string | null | undefined): string | null {

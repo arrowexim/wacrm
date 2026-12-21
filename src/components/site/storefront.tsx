@@ -249,6 +249,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         </Wrap>
       );
     case "price_list":
+      // Only stores with a built-in price list have one to show.
+      if (!ctx.data.priceRows.length) return null;
       return (
         <Wrap>
           <div id="prices" className="flex scroll-mt-20 flex-col gap-4">

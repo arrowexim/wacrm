@@ -319,7 +319,7 @@ export const TRANSLATE_SITE_PROMPT = `You translate an online store's website te
 You get a JSON array of English texts and a target language. Answer with JSON only: an array of the same length, in the same order, with each text translated.
 Rules:
 - Keep the meaning, tone and length. Use the store's wording, natural for shoppers in that language.
-- Keep exactly as they are: brand and product names that are names (e.g. ARROW EXIM, Remy), numbers, prices, units (inch, ", g, kg), emails, phone numbers, links and emojis.
+- Keep exactly as they are: brand and product names that are names (e.g. a shop or brand name), numbers, prices, units (inch, ", g, kg), emails, phone numbers, links and emojis.
 - Keep formatting marks exactly: **bold**, *italic*, [label](link) (translate only the label, never the link), lines starting with "- ", and line breaks.
 - Do not add notes, quotes or explanations.`
 

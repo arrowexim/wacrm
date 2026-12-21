@@ -2,12 +2,17 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { PRODUCT_PHOTOS } from '@/lib/sales/product-photos'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 // Photos the WhatsApp bot sends. Each key has a built-in photo; the
 // account can replace it with its own picture, caption and page link.
+// The keys and built-in photos are ARROW EXIM's hair catalogue, so only
+// its workspace has them; other businesses' bots send their own product
+// photos from Products.
 export async function GET() {
   try {
-    const { supabase } = await getCurrentAccount()
+    const { supabase, accountId } = await getCurrentAccount()
+    if (!(await usesHairCatalog(supabaseAdmin(), accountId))) return NextResponse.json({ photos: [], builtin: false })
     const { data, error } = await supabase.from('bot_photos').select('key, image_url, caption, page_url, updated_at')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     const own = new Map((data ?? []).map((r) => [r.key as string, r]))
@@ -39,6 +44,7 @@ export async function PUT(request: Request) {
   }
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const key = typeof b?.key === 'string' ? b.key : ''
+  if (!(await usesHairCatalog(supabaseAdmin(), ctx.accountId))) return NextResponse.json({ error: 'Add your product photos in Products.' }, { status: 400 })
   if (!PRODUCT_PHOTOS[key]) return NextResponse.json({ error: 'Unknown product photo.' }, { status: 400 })
   const image = https(b?.image_url)
   if (!image) return NextResponse.json({ error: 'Paste an image link that starts with https://' }, { status: 400 })

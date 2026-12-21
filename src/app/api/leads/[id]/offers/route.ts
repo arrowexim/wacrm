@@ -3,6 +3,7 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { createOfferPaymentLink, offerTotal, type OfferLine } from '@/lib/sales/payment-link'
 import { logActivity } from '@/lib/leads/workflow'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -54,7 +55,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!lead) return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   const { data: acc } = await db.from('accounts').select('name').eq('id', ctx.accountId).maybeSingle()
   const business = (acc?.name as string | undefined) || 'Our business'
-  const link = b?.payment_link === false ? { result: null } : await createOfferPaymentLink({
+  // Offer payment links are PayPal invoices on the platform's own PayPal
+  // account (ARROW EXIM's), so only its workspace makes them; other
+  // businesses send the quote and collect payment their own way.
+  const ownPaypal = await usesHairCatalog(db, ctx.accountId)
+  const link = b?.payment_link === false || !ownPaypal ? { result: null } : await createOfferPaymentLink({
     lines, shipping, discount, currency, business,
     note: note || `Quote for ${lead.name || lead.company || 'you'} from ${business}.`,
   })

@@ -130,7 +130,7 @@ export async function markQuotationPaid(db: Db, accountId: string, quotationId: 
       (short.length ? `\nSTOCK SHORT: ${short.map((s) => `${s.qty} x ${s.product} ${s.length}"`).join(', ')}` : '') +
       `\nMade in 3-4 working days, then 5-7 days delivery by DHL / FedEx.`,
     priority: 'high',
-    click: claimed.conversation_id ? inboxLink(claimed.conversation_id) : 'https://crm.arrowexim.com/export',
+    click: claimed.conversation_id ? inboxLink(claimed.conversation_id) : 'https://orchidbird.com/export',
   })
   return true
 }

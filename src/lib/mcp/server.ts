@@ -14,7 +14,7 @@ import { commerceTools } from './tools/commerce';
 import { marketingTools } from './tools/marketing';
 
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
-const SITE = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://crm.arrowexim.com').replace(/\/+$/, '');
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://orchidbird.com').replace(/\/+$/, '');
 export const SERVER_INFO = {
   name: 'orchidra-crm',
   title: 'OrchidBird CRM',

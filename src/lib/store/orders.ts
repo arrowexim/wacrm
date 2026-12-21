@@ -87,7 +87,7 @@ export function publicOrigin(request: Request): string {
   const host = (h.get('x-forwarded-host') ?? h.get('host') ?? '').split(',')[0].trim()
   const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim() || 'https'
   if (host && /^[a-z0-9.-]+(:\d+)?$/i.test(host)) return `${proto === 'http' && host.startsWith('localhost') ? 'http' : 'https'}://${host}`
-  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')
 }
 
 export interface StoreOrderRow {

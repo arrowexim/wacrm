@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
  */
 export async function POST() {
   const code = randomUUID()
-  return NextResponse.json({ url: 'https://crm.arrowexim.com/social', confirmation_code: code })
+  return NextResponse.json({ url: 'https://orchidbird.com/social', confirmation_code: code })
 }
 
 export async function GET() {

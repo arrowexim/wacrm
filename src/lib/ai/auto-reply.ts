@@ -4,6 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { botShopLink, orderFormLink } from '@/lib/leads/capture-data'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
@@ -203,6 +204,7 @@ export async function dispatchInboundToAiReply(
       orderFormUrl,
       shopUrl,
       catalog,
+      hairCatalog: await usesHairCatalog(db, accountId),
     })
 
     let generated: Awaited<ReturnType<typeof generateReply>>
@@ -342,10 +344,12 @@ export async function dispatchInboundToAiReply(
 
     // Real product photos the bot asked for ([[PHOTO key]]).
     // The account's own photos (Product photos screen) win over the built-in ones.
-    let photos = mergeBotPhotos(null)
-    if (actions.photos.length) {
+    // Built-in photos are ARROW EXIM's hair catalogue: never sent for another business.
+    const hair = await usesHairCatalog(db, accountId)
+    let photos = mergeBotPhotos(null, hair)
+    if (actions.photos.length && hair) {
       const { data: own } = await db.from('bot_photos').select('key, image_url, caption, page_url').eq('account_id', accountId)
-      photos = mergeBotPhotos(own as BotPhotoRow[] | null)
+      photos = mergeBotPhotos(own as BotPhotoRow[] | null, hair)
     }
     for (const key of actions.photos) {
       const photo = photos[key]
@@ -540,6 +544,17 @@ async function handleOrder(args: {
   const fallbackText =
     "Thank you! I'll confirm your exact total and send your secure payment link here shortly."
 
+  // Auto-pricing and invoicing use ARROW EXIM's price list, shipping terms and
+  // PayPal account, so they run for its workspace only. Any other business
+  // gets the order handed to a person, with what the buyer asked for.
+  if (!(await usesHairCatalog(db, accountId))) {
+    const items = (order?.items ?? []).map((i) => `${i.qty} × ${i.product === 'catalog' ? 'catalog item' : i.product}${i.length ? ` ${i.length}"` : ''}`).join(', ')
+    await send(fallbackText)
+    await pauseForHuman(db, conversationId, 'Buyer is ready to order: send them the total and how to pay')
+    await alertOwner({ accountId, kind: 'order', title: 'Buyer is ready to order', message: `${who}${items ? `\n${items}` : ''}\nSend the total and a payment link.`, priority: 'high', click })
+    return
+  }
+
   let quote
   try {
     if (!order) throw new QuoteError('Order details could not be read')
@@ -588,7 +603,7 @@ async function handleOrder(args: {
   } catch (err) {
     console.error('[ai auto-reply] quotation save failed, sending plain link:', err)
     ;({ result, errors } = await createPaymentLink(quote, {
-      title: `ARROW EXIM order - ${quote.pieces} pcs`,
+      title: `WhatsApp order - ${quote.pieces} pcs`,
       note: `WhatsApp order from ${who}.\n${breakdown}`,
     }))
   }

@@ -24,8 +24,13 @@ export interface BotPhotoRow {
   page_url: string | null
 }
 
-/** Built-in photos with the account's own replacements laid over them. */
-export function mergeBotPhotos(rows: BotPhotoRow[] | null | undefined): Record<string, ProductPhoto> {
+/**
+ * Built-in photos with the account's own replacements laid over them.
+ * The built-in set is ARROW EXIM's hair catalogue: other businesses
+ * (builtin false) get none of it.
+ */
+export function mergeBotPhotos(rows: BotPhotoRow[] | null | undefined, builtin = true): Record<string, ProductPhoto> {
+  if (!builtin) return {}
   const out: Record<string, ProductPhoto> = { ...PRODUCT_PHOTOS }
   for (const r of rows ?? []) {
     const base = PRODUCT_PHOTOS[r.key]

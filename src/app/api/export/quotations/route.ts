@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { QuoteError, formatQuote } from '@/lib/sales/pricing'
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   }
   const b = await request.json().catch(() => null)
   const db = supabaseAdmin()
+  // Export quotes are priced from ARROW EXIM's own price list and invoiced on its PayPal.
+  if (!(await usesHairCatalog(db, ctx.accountId))) return NextResponse.json({ error: 'Export & quotes is not available for this workspace.' }, { status: 403 })
   const contactId = typeof b?.contact_id === 'string' ? b.contact_id : null
   let contact: { id: string; name: string | null; phone: string } | null = null
   if (contactId) {

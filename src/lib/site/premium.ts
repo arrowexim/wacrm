@@ -12,7 +12,7 @@ const NEW_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as co
 export const PREMIUM_IDS = [...NEW_IDS, ...BEAUTY_IDS, ...MORE_IDS] as const
 export type PremiumId = (typeof PREMIUM_IDS)[number]
 
-const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/+$/, '')
+const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/+$/, '')
 
 /** Absolute link to one of a premium theme's photos (theme sections only keep https links). */
 export function themeImage(id: PremiumId, file: string): string {

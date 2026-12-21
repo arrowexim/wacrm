@@ -63,7 +63,7 @@ const OWNER_PLANS: Plan[] = [
   { title: "Hair wholesale · UK + Europe", sub: "Meta · WhatsApp chats · ₹100/day",
     c: { network: "meta", goal: "whatsapp", name: "Hair wholesale · UK + Europe", promote: HAIR, daily_budget: 100, countries: SETS["UK + Europe"], age_min: 21 } },
   { title: "CRM for small businesses · Worldwide", sub: "Meta · website visits · ₹75/day",
-    c: { network: "meta", goal: "traffic", name: "CRM · Worldwide", promote: CRM, daily_budget: 75, countries: SETS["Worldwide"], age_min: 23, link_url: "https://crm.arrowexim.com/signup" } },
+    c: { network: "meta", goal: "traffic", name: "CRM · Worldwide", promote: CRM, daily_budget: 75, countries: SETS["Worldwide"], age_min: 23, link_url: "https://orchidbird.com/signup" } },
   { title: "Hair wholesale · Google search", sub: "Google · USA, Canada, UK · ₹100/day",
     c: { network: "google", goal: "traffic", name: "Hair wholesale · Google search", promote: HAIR, daily_budget: 100, countries: ["US", "CA", "GB"], link_url: "https://arrowexim.com" } },
   { title: "ARROW EXIM app · App Store", sub: "Apple · app installs · ₹75/day",

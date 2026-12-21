@@ -8,6 +8,7 @@ import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/sto
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
 import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMethod } from '@/lib/store/orders'
 import { alertOwner } from '@/lib/sales/owner-alert'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { chargeIn, createRazorpayLink, createStripeSession } from '@/lib/store/providers'
 import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
 import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
@@ -55,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
   try {
-    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping)).catch((e) => {
+    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) })).catch((e) => {
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
     })
     quote = quoteOrder(order)

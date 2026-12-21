@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     if (reader && Date.now() - last > 10 * 60_000) {
       await db.from('product_feeds').update({ last_read_at: new Date().toISOString(), last_reader: reader }).eq('token', token)
     }
-    const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')
     return new Response(feedXml(built.items, { title: brand, link: site }), {
       headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' },
     })

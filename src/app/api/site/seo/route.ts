@@ -11,7 +11,7 @@ export async function GET() {
     const { accountId } = await getCurrentAccount()
     const db = supabaseAdmin()
     const { data: link } = await db.from('catalogue_links').select('token, enabled, title, whatsapp, store_content').eq('account_id', accountId).maybeSingle()
-    const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+    const app = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/$/, '')
     let domain: string | null = null
     const doms = await db.from('store_domains').select('domain, is_primary, verified_at').eq('account_id', accountId)
     if (!doms.error) {

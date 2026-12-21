@@ -31,7 +31,7 @@ export function AiConnectorHub({ active, onPick, disabled }: {
     const all = s ? AI_CONNECTORS.filter((c) => `${c.name} ${c.maker} ${c.tags.join(' ')}`.toLowerCase().includes(s)) : AI_CONNECTORS;
     return showAll || s ? all : all.filter((c) => c.featured || c.id === current?.id);
   }, [q, showAll, current]);
-  const mcpUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://crm.arrowexim.com/api/mcp';
+  const mcpUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://orchidbird.com/api/mcp';
   const cl = MCP_CLIENTS.find((m) => m.id === client) ?? MCP_CLIENTS[0];
 
   return (

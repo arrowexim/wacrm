@@ -5,6 +5,7 @@
 // plan (what to make or buy next).
 
 import { useEffect, useState } from "react";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,8 @@ export function AnalyticsManager({ initialTab = "sales" }: { initialTab?: Analyt
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<AnalyticsTab>(initialTab);
+  // Production yield comes from ARROW EXIM's export desk.
+  const { prefs } = useMenuPrefs();
   useEffect(() => {
     fetch("/api/insights")
       .then(async (r) => {
@@ -70,7 +73,7 @@ export function AnalyticsManager({ initialTab = "sales" }: { initialTab?: Analyt
           ["bot", "Bot"],
           ["yield", "Yield & wastage"],
           ["plan", "Stock plan"],
-        ] as const).map(([k, l]) => (
+        ] as const).filter(([k]) => k !== "yield" || prefs.hair).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={chip(tab === k)}>
             {l}
           </button>

@@ -17,7 +17,7 @@ export const THREADS_TEXT_LIMIT = 500
 type Fetch = typeof fetch
 
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')
 }
 export const threadsRedirectUri = () => `${siteUrl()}/api/social/threads/callback`
 export const threadsMetaCallbackUrl = () => `${siteUrl()}/api/social/threads/meta-callback`

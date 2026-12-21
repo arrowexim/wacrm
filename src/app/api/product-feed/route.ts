@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { loadFeed } from '@/lib/channels/feed-data'
 import { newShareToken } from '@/lib/share'
 
-const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://crm.arrowexim.com').replace(/\/$/, '')
+const SITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://orchidbird.com').replace(/\/$/, '')
 
 /** Feed link, what's in it and what Google / Meta last read. */
 export async function GET() {
