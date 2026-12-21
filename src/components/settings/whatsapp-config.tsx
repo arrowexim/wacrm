@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { WhatsAppConnectButton } from './whatsapp-connect-button';
 import { WhatsAppShopCard } from './whatsapp-shop';
+import { WhatsAppProfileCards } from './whatsapp-profile';
 import { toast } from 'sonner';
 import {
   Eye,
@@ -751,6 +752,7 @@ export function WhatsAppConfig() {
         )}
 
         {/* WhatsApp shop: catalog, product cards and in-chat orders */}
+        {connectionStatus === 'connected' && <WhatsAppProfileCards />}
         {connectionStatus === 'connected' && <WhatsAppShopCard />}
 
         {/* Manual setup: for developers and own Meta apps */}
