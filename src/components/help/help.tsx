@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, CircleHelp, Lightbulb, Search, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleHelp, Lightbulb, Plug, Search, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { GUIDES, TOUR, guideFor, type Guide } from "@/lib/help/guides";
@@ -23,6 +23,7 @@ export function guideForPath(pathname: string): Guide | null {
 const colorOf = (id: string) => MODULES.find((m) => m.id === id)?.color ?? "#4f46e5";
 function GuideIcon({ id, className = "size-5" }: { id: string | null | undefined; className?: string }) {
   const m = MODULES.find((x) => x.id === id);
+  if (id === "mcp") return <Plug className={className} />;
   return m ? <m.icon className={className} /> : <CircleHelp className={className} />;
 }
 

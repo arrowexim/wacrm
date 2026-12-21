@@ -4,10 +4,24 @@
 // below), and connect OrchidBird to AI assistants through its MCP server.
 
 import { useMemo, useState } from 'react';
-import { Check, Copy, ExternalLink, Plug, Search, Sparkles } from 'lucide-react';
+import { Check, Copy, ExternalLink, MessageSquareText, Plug, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { AI_CONNECTORS, MCP_CLIENTS, connectorFor, type AiConnector } from '@/lib/ai/connectors';
 import type { AiProvider } from '@/lib/ai/types';
+
+const ASK = [
+  { group: 'Start here', items: ['Give me my OrchidBird overview.', 'What needs my attention today?'] },
+  { group: 'WhatsApp inbox', items: ['Which buyers wrote today and still wait for a reply?', 'Show the last messages from Ana and draft a reply, but don\'t send it yet.'] },
+  { group: 'Leads and tasks', items: ['List my hot leads from this week.', 'Make a task to call Ana tomorrow at 11 and note she wants 20 pieces.'] },
+  { group: 'Products and orders', items: ['Which products are below their stock alert?', 'Show unpaid invoices and orders not shipped yet.'] },
+  { group: 'Marketing', items: ['Draft a social post about our new arrivals for Instagram and Facebook.', 'How did my last email campaign do?'] },
+];
+
+const CAN = [
+  { title: 'Read', text: 'Chats, contacts, leads, tasks, products and stock, orders, invoices, quotations, campaigns and posts.' },
+  { title: 'Change inside OrchidBird', text: 'Save contacts, leads, tasks and notes, adjust stock, update quotations and invoice status, mark chats done.' },
+  { title: 'Reach buyers (asks you first)', text: 'Send WhatsApp messages and templates, start email campaigns, publish posts, switch ads on or off.' },
+];
 
 function Mark({ c, size = 'size-11' }: { c: { mark: string; color: string }; size?: string }) {
   return (
@@ -102,7 +116,7 @@ export function AiConnectorHub({ active, onPick, disabled }: {
         )}
       </div>
 
-      <div className="rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
+      <div id="mcp" className="scroll-mt-24 rounded-3xl border bg-card p-5 shadow-[var(--shadow-card)]">
         <div className="mb-1 flex items-center gap-2"><Plug className="size-4 text-primary" /><h3 className="font-semibold">Use OrchidBird inside your AI assistant</h3></div>
         <p className="mb-4 text-sm text-muted-foreground">Connect Claude, ChatGPT, Cursor or VS Code to your CRM through MCP. Ask them to read your inbox, update leads or check stock in plain words.</p>
         <div className="mb-4 flex items-center gap-2 rounded-2xl border bg-muted/40 px-3 py-2.5">
@@ -126,8 +140,49 @@ export function AiConnectorHub({ active, onPick, disabled }: {
                 <span className="pt-0.5">{s.replace('<server URL>', mcpUrl)}</span>
               </li>
             ))}
-            <li className="text-xs text-muted-foreground">The assistant only gets what your OrchidBird role allows. Actions that message buyers or spend money ask you first.</li>
+            <li className="flex gap-3 text-sm">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-800"><Check className="size-3.5" /></span>
+              <span className="pt-0.5">Check it works: in {cl.name}, ask <b>&ldquo;Give me my OrchidBird overview&rdquo;</b>. It should answer with your own numbers.</span>
+            </li>
           </ol>
+        </div>
+
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          {CAN.map((c) => (
+            <div key={c.title} className="rounded-2xl border bg-muted/30 p-3">
+              <div className="text-sm font-semibold">{c.title}</div>
+              <p className="m-0 mt-1 text-xs text-muted-foreground">{c.text}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5">
+          <div className="mb-2 flex items-center gap-2"><MessageSquareText className="size-4 text-primary" /><h4 className="m-0 text-sm font-semibold">Things to ask</h4><span className="text-xs text-muted-foreground">Tap to copy, then paste in your AI app.</span></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {ASK.map((a) => (
+              <div key={a.group}>
+                <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{a.group}</div>
+                <div className="flex flex-col gap-1.5">
+                  {a.items.map((t) => (
+                    <button key={t} type="button" onClick={() => void navigator.clipboard?.writeText(t).then(() => toast.success('Copied. Paste it in your AI app.'))}
+                      className="group flex items-start gap-2 rounded-xl border bg-background px-3 py-2 text-left text-sm hover:border-primary/40 hover:bg-primary/5">
+                      <span className="flex-1">&ldquo;{t}&rdquo;</span>
+                      <Copy className="mt-0.5 size-3.5 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+          <div>
+            <div className="font-semibold">Safe by design</div>
+            <p className="m-0 text-xs text-muted-foreground">The assistant works in the workspace you sign in to. Tools that message buyers, post publicly or spend money are marked as reaching real people, so your AI app shows you what will go out and asks before running them. To stop access, remove the connector in your AI app or delete its API key in Settings → API keys.</p>
+            <p className="m-0 mt-1 text-xs text-muted-foreground">Not connecting? Sign in to the right OrchidBird workspace when asked, and for Claude Code, Cursor or Gemini make sure the API key has the <code>mcp:full</code> scope.</p>
+          </div>
         </div>
       </div>
     </div>

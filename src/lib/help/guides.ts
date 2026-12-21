@@ -337,6 +337,33 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    id: 'mcp',
+    title: 'Use OrchidBird in Claude, ChatGPT and other AI apps (MCP)',
+    href: '/settings?tab=ai#mcp',
+    purpose: 'Connect OrchidBird to an AI assistant you already use, like Claude or ChatGPT, through MCP. Then ask it in plain words to check your inbox, find a buyer, update a lead, add a task or check stock, without opening OrchidBird.',
+    steps: [
+      'Open Settings → AI agents setup and scroll to "Use OrchidBird inside your AI assistant".',
+      'Copy the server URL (https://orchidbird.com/api/mcp).',
+      'Pick your app (Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini CLI) and follow its 2 or 3 steps.',
+      'Claude, ChatGPT and VS Code ask you to sign in to OrchidBird and press Allow. Claude Code, Cursor and Gemini CLI use an API key instead: make one with the mcp:full scope in Settings → API keys.',
+      'In your AI app, ask: "Give me my OrchidBird overview". If it answers with your numbers, you are connected.',
+    ],
+    options: [
+      { name: 'Read', what: 'Overview, WhatsApp chats and messages, contacts, leads, tasks, products and stock, raw lots, orders, invoices, quotations, email campaigns, social posts and ad campaigns.' },
+      { name: 'Write inside OrchidBird', what: 'Save or update contacts, leads, tasks and notes, log lead activity, change stock, update quotations and invoice status, mark chats done or assign them.' },
+      { name: 'Reach outside OrchidBird', what: 'Send a WhatsApp message or template, start an email campaign, post to social media, or turn an ad on or off. These tools are marked as reaching real people, so your AI app shows you what will go out and asks before it runs them.' },
+      { name: 'Who it acts as', what: 'The AI works in the workspace you signed in to (or the one the API key belongs to). Only connect it on accounts you control, and remove it when you no longer use it.' },
+      { name: 'Disconnect', what: 'Remove the connector in your AI app, or delete the API key in Settings → API keys. Access stops at once.' },
+    ],
+    tips: [
+      'Try: "Which buyers wrote on WhatsApp today and still wait for a reply?"',
+      'Try: "Make a task to call Ana tomorrow at 11 and add a note that she wants 20 pieces."',
+      'Try: "Which products are below their stock alert?"',
+      'Try: "Draft a WhatsApp reply to the last message from +91 98765 43210, but don\'t send it yet."',
+      'Not connecting? Check you signed in to the right OrchidBird workspace, and that an API key has the mcp:full scope.',
+    ],
+  },
+  {
     id: 'settings',
     title: 'Settings',
     href: '/settings',
