@@ -112,7 +112,8 @@ export async function PATCH(request: Request) {
         let ok = false
         try {
           const url = new URL(u.startsWith('http') ? u : `https://${u}`)
-          ok = url.protocol === 'https:' && !!url.hostname.includes('.') && url.href.length <= 300
+          // No user@ part: an email typed or autofilled here would parse as a URL.
+          ok = url.protocol === 'https:' && !url.username && !url.password && !!url.hostname.includes('.') && url.href.length <= 300
           if (ok) patch.shop_url = url.href.replace(/\/$/, '')
         } catch {
           ok = false

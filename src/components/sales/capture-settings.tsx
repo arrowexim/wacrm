@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Check, Code2, Copy, ExternalLink, Gift, Loader2, MessageCircle, RefreshCw, ShoppingCart } from "lucide-react";
+import { CalendarDays, Check, Code2, Copy, ExternalLink, Gift, Loader2, Camera, MessageCircle, PenLine, RefreshCw, ShoppingCart, Store } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { minutesToTime, timeToMinutes } from "@/lib/notifications/alert-rules";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
@@ -55,6 +56,7 @@ async function call(method: string, body?: unknown) {
 export function CaptureSettings() {
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
       setD(await call("GET"));
@@ -101,169 +103,214 @@ export function CaptureSettings() {
 
   const embed = `<iframe src="${d.links.form}" style="width:100%;max-width:560px;height:760px;border:0" title="Contact ${d.business ?? "us"}" loading="lazy"></iframe>`;
   const embedQuote = `<iframe src="${d.links.quote}" style="width:100%;max-width:560px;height:900px;border:0" title="Get a quote" loading="lazy"></iframe>`;
+  const badShop = !!d.shop_url && /@/.test(d.shop_url);
+
+  const ways: Way[] = [
+    { id: "website", icon: Code2, color: "#2563eb", title: "Add to your website", text: "Paste one code into Wix, Shopify or WordPress.", status: "ready" },
+    { id: "reply", icon: MessageCircle, color: "#16a34a", title: "Instant WhatsApp reply", text: "New leads get your message within a minute.", status: c.reply_enabled ? "on" : d.templates.length ? "off" : "setup" },
+    { id: "social", icon: Camera, color: "#db2777", title: "Instagram & Facebook", text: "DMs and Lead Ads forms become leads.", status: "link" },
+    { id: "booking", icon: CalendarDays, color: "#7c3aed", title: "Bookings", text: "Buyers book a call or visit in your hours.", status: c.booking_enabled ? "on" : "off" },
+    { id: "cart", icon: ShoppingCart, color: "#ea580c", title: "Cart recovery", text: "Win back buyers who left their basket.", status: c.cart_enabled ? "on" : "off" },
+    { id: "referral", icon: Gift, color: "#0891b2", title: "Referrals", text: "Happy buyers bring friends with their own link.", status: c.referral_reward ? "on" : "off" },
+    { id: "bot", icon: Store, color: "#0f766e", title: "Shop link for the bot", text: "The link your WhatsApp bot sends buyers.", status: badShop ? "fix" : d.shop_url ? "on" : "off" },
+    { id: "words", icon: PenLine, color: "#475569", title: "Form wording", text: "Title, intro, thank-you and questions asked.", status: "ready" },
+  ];
+  const cur = ways.find((w) => w.id === open);
 
   return (
-    <div className="flex flex-col gap-3">
-      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <h2 className="font-semibold">Your lead pages</h2>
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <Switch checked={c.enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ enabled: v }, v ? "Pages are live" : "Pages are off")} />
+    <div className="flex flex-col gap-5">
+      {/* Share links */}
+      <section className="relative overflow-hidden rounded-3xl border bg-card/70 p-5 shadow-sm backdrop-blur sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-violet-300/30 blur-3xl dark:bg-violet-500/15" />
+        <div className="relative flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-extrabold tracking-tight">Share your lead links</h2>
+            <p className="text-sm text-muted-foreground">Put them in your Instagram bio, WhatsApp status, emails and ads. Every enquiry lands in Leads.</p>
+          </div>
+          <label className="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-sm font-medium">
+            <Switch checked={c.enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ enabled: v }, v ? "Your links are live" : "Your links are off")} />
             {c.enabled ? "Live" : "Off"}
           </label>
         </div>
-        <LinkRow label="Enquiry form" url={d.links.form} />
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={c.quote_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ quote_enabled: v })} />
-          Get-a-quote page (buyers pick products and see prices)
-        </label>
-        {c.quote_enabled && <LinkRow label="Get-a-quote page" url={d.links.quote} />}
-        <TextSetting
-          label="Shop link the WhatsApp bot sends buyers"
-          placeholder="https://yourshop.com"
-          value={d.shop_url ?? null}
-          onSave={(v) => void patch({ shop_url: v ?? "" } as Partial<Cap>, v ? "The bot will send this shop link" : "The bot will send the get-a-quote page")}
-        />
-        <p className="-mt-2 text-xs text-muted-foreground">
-          When set, the bot sends your own website instead of the get-a-quote page, so buyers never see the app&apos;s address.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Share these links anywhere: Instagram bio, WhatsApp status, email signature, ads. Leads arrive here with the source &quot;Website form&quot; or
-          &quot;Get-a-quote page&quot;.
-        </p>
+        <div className="relative mt-4 grid gap-3 md:grid-cols-2">
+          <ShareTile title="Enquiry form" text="Name, WhatsApp and message." url={d.links.form} business={d.business} />
+          {c.quote_enabled ? (
+            <ShareTile title="Get-a-quote page" text="Buyers pick products and see prices." url={d.links.quote} business={d.business} />
+          ) : (
+            <button type="button" onClick={() => void patch({ quote_enabled: true }, "Get-a-quote page is on")} className="flex min-h-[124px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed bg-card p-4 text-sm hover:border-primary/50">
+              <span className="font-semibold">Turn on the get-a-quote page</span>
+              <span className="text-xs text-muted-foreground">Buyers pick products and see your prices</span>
+            </button>
+          )}
+          {c.booking_enabled && <ShareTile title="Booking page" text="Buyers book a call or a visit." url={d.links.booking} business={d.business} />}
+        </div>
       </section>
 
-      <details className="rounded-2xl border bg-card p-4">
-        <summary className="flex cursor-pointer items-center gap-2 font-semibold">
-          <Code2 className="size-4" /> Put it on your website
-        </summary>
-        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>Copy the code below.</li>
-          <li>
-            <b>Wix:</b> Add → Embed code → Embed HTML, paste, and size the box. <b>Shopify:</b> add a Custom Liquid section and paste. <b>WordPress:</b> add a
-            Custom HTML block and paste.
-          </li>
-          <li>Publish your site. You can also just link a button to the page address.</li>
-        </ol>
-        <CodeBox label="Enquiry form" code={embed} />
-        {c.quote_enabled && <CodeBox label="Get-a-quote page" code={embedQuote} />}
-      </details>
-
-      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <MessageCircle className="size-4 text-primary" />
-          <h2 className="font-semibold">Instant first reply on WhatsApp</h2>
-          <Switch className="ml-auto" checked={c.reply_enabled} disabled={busy || !d.templates.length} onCheckedChange={(v: boolean) => void patch({ reply_enabled: v }, v ? "Instant reply is on" : "Instant reply is off")} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          When someone sends the form or a quote request with a WhatsApp number, OrchidBird sends them your message within a minute. WhatsApp only allows an
-          approved template for a first message. If it has {"{{1}}"}, the buyer&apos;s first name goes there. When they reply, your AI agent takes over the
-          chat.
+      {badShop && (
+        <p className="m-0 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          The shop link your WhatsApp bot sends looks like an email address ({d.shop_url}), so buyers get a broken link.{" "}
+          <button type="button" className="font-semibold underline" onClick={() => setOpen("bot")}>Fix it</button>
         </p>
-        {d.templates.length ? (
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Template to send</span>
-            <select
-              value={c.reply_template ?? ""}
-              disabled={busy}
-              onChange={(e) => void patch({ reply_template: e.target.value })}
-              className="h-10 rounded-xl border bg-background px-3"
-            >
-              <option value="" disabled>
-                Choose an approved template
-              </option>
-              {d.templates.map((t) => (
-                <option key={`${t.name}|${t.language}`} value={t.name}>
-                  {t.name} ({t.language})
-                </option>
-              ))}
-            </select>
-            {c.reply_template && (
-              <span className="rounded-xl bg-muted p-2.5 text-xs text-muted-foreground">
-                {d.templates.find((t) => t.name === c.reply_template)?.body}
-              </span>
-            )}
-          </label>
-        ) : (
-          <p className="rounded-xl bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
-            You have no approved WhatsApp template yet. Make one in Settings → Templates (for example: &quot;Hi {"{{1}}"}, thanks for contacting us! Here is our
-            price list… Reply here with any question.&quot;) and wait for WhatsApp to approve it.
-          </p>
-        )}
-      </section>
+      )}
 
-      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="size-4 text-primary" />
-          <h2 className="font-semibold">Bookings</h2>
-          <Switch className="ml-auto" checked={c.booking_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ booking_enabled: v }, v ? "Booking page is live" : "Booking page is off")} />
+      {/* Ways to get leads */}
+      <div>
+        <h2 className="mb-3 text-lg font-extrabold tracking-tight">More ways to get leads</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {ways.map((w) => (
+            <button key={w.id} type="button" onClick={() => setOpen(w.id)} className="group flex flex-col gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_rgb(79_70_229_/_0.55)]">
+              <div className="flex items-center gap-2">
+                <span className="grid size-10 place-items-center rounded-xl" style={{ background: `${w.color}17`, color: w.color }}><w.icon className="size-5" /></span>
+                <StatusChip s={w.status} />
+              </div>
+              <div>
+                <p className="m-0 font-semibold">{w.title}</p>
+                <p className="m-0 text-[13px] leading-snug text-muted-foreground">{w.text}</p>
+              </div>
+              <span className="mt-auto text-sm font-semibold text-primary">{w.status === "setup" || w.status === "off" || w.status === "fix" ? "Set up →" : "Open →"}</span>
+            </button>
+          ))}
         </div>
-        <p className="text-sm text-muted-foreground">
-          Buyers book a video call or a visit in your open hours. You get an alert, a task at that time and a reminder about an hour before. The buyer can add it to
-          their calendar.
-        </p>
-        {c.booking_enabled && (
-          <>
-            <LinkRow label="Booking page" url={d.links.booking} />
-            <BookingRules c={c} onSave={(p) => void patch(p)} />
-          </>
-        )}
-      </section>
+      </div>
 
-      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <ShoppingCart className="size-4 text-primary" />
-          <h2 className="font-semibold">Cart recovery</h2>
-          <Switch className="ml-auto" checked={c.cart_enabled} disabled={busy} onCheckedChange={(v: boolean) => void patch({ cart_enabled: v }, v ? "Cart recovery is on" : "Cart recovery is off")} />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Carts left on your website checkout or a connected store (Wix) become hot leads, and a recovery flow of WhatsApp and email reminders, with
-          optional discount codes, runs until they pay.
-        </p>
-        <Link href="/store/orders/abandoned" className="inline-flex h-10 w-fit items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
-          Open Abandoned carts and the recovery flow
-        </Link>
-      </section>
+      <Dialog open={!!cur} onOpenChange={(v: boolean) => !v && setOpen(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          {cur && (
+            <>
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl" style={{ background: `${cur.color}17`, color: cur.color }}><cur.icon className="size-5" /></span>
+                <DialogTitle className="text-lg font-extrabold">{cur.title}</DialogTitle>
+              </div>
+              <div className="flex flex-col gap-3 text-sm">
+                {open === "website" && (
+                  <>
+                    <ol className="m-0 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+                      <li>Copy the code below.</li>
+                      <li><b>Wix:</b> Add → Embed code → Embed HTML, paste, and size the box. <b>Shopify:</b> add a Custom Liquid section and paste. <b>WordPress:</b> add a Custom HTML block and paste.</li>
+                      <li>Publish your site. You can also just link a button to the page address.</li>
+                    </ol>
+                    <CodeBox label="Enquiry form" code={embed} />
+                    {c.quote_enabled && <CodeBox label="Get-a-quote page" code={embedQuote} />}
+                  </>
+                )}
+                {open === "reply" && (
+                  <>
+                    <OnOff label="Send an instant first reply" on={c.reply_enabled} disabled={busy || !d.templates.length} onChange={(v) => void patch({ reply_enabled: v }, v ? "Instant reply is on" : "Instant reply is off")} />
+                    <p className="m-0 text-muted-foreground">When someone sends the form or a quote request with a WhatsApp number, they get your message within a minute. If the template has {"{{1}}"}, their first name goes there. When they reply, your AI agent takes over.</p>
+                    {d.templates.length ? (
+                      <label className="flex flex-col gap-1">
+                        <span className="font-medium">Template to send</span>
+                        <select value={c.reply_template ?? ""} disabled={busy} onChange={(e) => void patch({ reply_template: e.target.value })} className="h-10 rounded-xl border bg-background px-3">
+                          <option value="" disabled>Choose an approved template</option>
+                          {d.templates.map((t) => <option key={`${t.name}|${t.language}`} value={t.name}>{t.name} ({t.language})</option>)}
+                        </select>
+                        {c.reply_template && <span className="rounded-xl bg-muted p-2.5 text-xs text-muted-foreground">{d.templates.find((t) => t.name === c.reply_template)?.body}</span>}
+                      </label>
+                    ) : (
+                      <div className="flex flex-col gap-2 rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                        <span>WhatsApp only allows an approved template as a first message, and you don&apos;t have one yet. Example: &quot;Hi {"{{1}}"}, thanks for contacting us! Here is our price list… Reply here with any question.&quot;</span>
+                        <Link href="/settings?tab=templates" className="w-fit rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white">Make a template</Link>
+                      </div>
+                    )}
+                  </>
+                )}
+                {open === "social" && <SocialPagesCard />}
+                {open === "booking" && (
+                  <>
+                    <OnOff label="Booking page" on={c.booking_enabled} disabled={busy} onChange={(v) => void patch({ booking_enabled: v }, v ? "Booking page is live" : "Booking page is off")} />
+                    <p className="m-0 text-muted-foreground">Buyers book a video call or a visit in your open hours. You get an alert, a task at that time and a reminder an hour before.</p>
+                    {c.booking_enabled && (<><LinkRow label="Booking page" url={d.links.booking} /><BookingRules c={c} onSave={(p) => void patch(p)} /></>)}
+                  </>
+                )}
+                {open === "cart" && (
+                  <>
+                    <OnOff label="Recover abandoned carts" on={c.cart_enabled} disabled={busy} onChange={(v) => void patch({ cart_enabled: v }, v ? "Cart recovery is on" : "Cart recovery is off")} />
+                    <p className="m-0 text-muted-foreground">Carts left on your store checkout or a connected store become hot leads, and WhatsApp and email reminders (with optional discount codes) run until they pay.</p>
+                    <Link href="/store/orders/abandoned" className="inline-flex h-10 w-fit items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 font-semibold text-white">Open abandoned carts</Link>
+                  </>
+                )}
+                {open === "referral" && (
+                  <>
+                    <p className="m-0 text-muted-foreground">Give a happy buyer their own link from their lead page (Referral link). Friends who come through it are marked &quot;Referral from …&quot;, and when one buys you&apos;re told to give the reward.</p>
+                    <TextSetting label="Reward you give" placeholder="5% off your next order" value={c.referral_reward} onSave={(v) => void patch({ referral_reward: v })} />
+                  </>
+                )}
+                {open === "bot" && (
+                  <>
+                    <p className="m-0 text-muted-foreground">When set, your WhatsApp bot sends your own website instead of the get-a-quote page, so buyers never see the app&apos;s address.</p>
+                    <TextSetting label="Your shop address" placeholder="https://yourshop.com" value={d.shop_url ?? null} url onSave={(v) => void patch({ shop_url: v ?? "" } as Partial<Cap>, v ? "The bot will send this shop link" : "The bot will send the get-a-quote page")} />
+                  </>
+                )}
+                {open === "words" && (
+                  <>
+                    <TextSetting label="Form title" placeholder={`Contact ${d.business ?? "us"}`} value={c.title} onSave={(v) => void patch({ title: v })} />
+                    <TextSetting label="Text under the title" placeholder="Tell us what you need. We usually reply within a few minutes on WhatsApp." value={c.intro} onSave={(v) => void patch({ intro: v })} multiline />
+                    <TextSetting label="Thank-you message" placeholder="Thank you! We have your message and will reply shortly." value={c.thank_you} onSave={(v) => void patch({ thank_you: v })} />
+                    <OnOff label="Ask for company name" on={c.ask_company} onChange={(v) => void patch({ ask_company: v })} />
+                    <OnOff label="Ask for country" on={c.ask_country} onChange={(v) => void patch({ ask_country: v })} />
+                    <OnOff label="Get-a-quote page" on={c.quote_enabled} disabled={busy} onChange={(v) => void patch({ quote_enabled: v })} />
+                    <label className="flex items-center gap-2">
+                      <span className="w-32 flex-none font-medium">Quote currency</span>
+                      <select value={c.quote_currency} onChange={(e) => void patch({ quote_currency: e.target.value })} className="h-9 rounded-lg border bg-background px-2">
+                        {["USD", "EUR", "GBP", "INR", "AED", "AUD", "CAD", "NGN", "ZAR"].map((x) => <option key={x}>{x}</option>)}
+                      </select>
+                    </label>
+                    <button disabled={busy} onClick={() => { if (confirm("Make new links? The old links stop working, so you will need to update them everywhere.")) void run(() => call("POST"), "New links made. Update them on your website."); }} className="flex h-9 items-center justify-center gap-1.5 self-start rounded-xl border px-3 text-xs font-semibold">
+                      <RefreshCw className="size-3.5" /> Make new links (old ones stop working)
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
-      <SocialPagesCard />
+type WayStatus = "on" | "off" | "setup" | "ready" | "link" | "fix";
+interface Way { id: string; icon: typeof Code2; color: string; title: string; text: string; status: WayStatus }
 
-      <section className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <Gift className="size-4 text-primary" />
-          <h2 className="font-semibold">Referrals</h2>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Give a happy buyer their own link from their lead page (Referral link). Friends who come through it are marked &quot;Referral from …&quot;, and when one buys
-          you&apos;re told to give the reward.
-        </p>
-        <TextSetting label="Reward you give" placeholder="5% off your next order" value={c.referral_reward} onSave={(v) => void patch({ referral_reward: v })} />
-      </section>
+function StatusChip({ s }: { s: WayStatus }) {
+  const map: Record<WayStatus, [string, string]> = {
+    on: ["On", "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"],
+    off: ["Off", "bg-muted text-muted-foreground"],
+    setup: ["Needs setup", "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"],
+    fix: ["Fix", "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300"],
+    ready: ["Ready", "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"],
+    link: ["Connect", "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"],
+  };
+  const [label, cls] = map[s];
+  return <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>;
+}
 
-      <details className="rounded-2xl border bg-card p-4">
-        <summary className="cursor-pointer font-semibold">Words on the pages</summary>
-        <div className="mt-3 flex flex-col gap-3 text-sm">
-          <TextSetting label="Form title" placeholder={`Contact ${d.business ?? "us"}`} value={c.title} onSave={(v) => void patch({ title: v })} />
-          <TextSetting label="Text under the title" placeholder="Tell us what you need. We usually reply within a few minutes on WhatsApp." value={c.intro} onSave={(v) => void patch({ intro: v })} multiline />
-          <TextSetting label="Thank-you message" placeholder="Thank you! We have your message and will reply shortly." value={c.thank_you} onSave={(v) => void patch({ thank_you: v })} />
-          <label className="flex items-center gap-2">
-            <Switch checked={c.ask_company} onCheckedChange={(v: boolean) => void patch({ ask_company: v })} /> Ask for company name
-          </label>
-          <label className="flex items-center gap-2">
-            <Switch checked={c.ask_country} onCheckedChange={(v: boolean) => void patch({ ask_country: v })} /> Ask for country
-          </label>
-          <label className="flex items-center gap-2">
-            <span className="w-32 flex-none">Quote currency</span>
-            <select value={c.quote_currency} onChange={(e) => void patch({ quote_currency: e.target.value })} className="h-9 rounded-lg border bg-background px-2">
-              {["USD", "EUR", "GBP", "INR", "AED", "AUD", "CAD", "NGN", "ZAR"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <button disabled={busy} onClick={() => run(() => call("POST"), "New links made. Update them on your website.")} className="flex h-9 items-center justify-center gap-1.5 self-start rounded-xl border px-3 text-xs font-semibold">
-            <RefreshCw className="size-3.5" /> Make new links (old ones stop working)
-          </button>
-        </div>
-      </details>
+function OnOff({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2.5 font-medium">
+      {label}
+      <Switch checked={on} disabled={disabled} onCheckedChange={(v: boolean) => onChange(v)} />
+    </label>
+  );
+}
+
+function ShareTile({ title, text, url, business }: { title: string; text: string; url: string; business: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const wa = `https://wa.me/?text=${encodeURIComponent(`${business ? `${business}: ` : ""}${title.toLowerCase()} ${url}`)}`;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+      <div>
+        <p className="m-0 font-semibold">{title}</p>
+        <p className="m-0 text-xs text-muted-foreground">{text}</p>
+      </div>
+      <p className="m-0 truncate rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground" title={url}>{url.replace(/^https:\/\//, "")}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); toast.success("Link copied"); setTimeout(() => setCopied(false), 1500); }} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3 text-xs font-semibold text-white">
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy link"}
+        </button>
+        <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"><MessageCircle className="size-3.5" /> Share on WhatsApp</a>
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"><ExternalLink className="size-3.5" /> Open</a>
+      </div>
     </div>
   );
 }
@@ -316,10 +363,13 @@ function CodeBox({ label, code }: { label: string; code: string }) {
   );
 }
 
-function TextSetting({ label, placeholder, value, onSave, multiline }: { label: string; placeholder: string; value: string | null; onSave: (v: string) => void; multiline?: boolean }) {
+function TextSetting({ label, placeholder, value, onSave, multiline, url }: { label: string; placeholder: string; value: string | null; onSave: (v: string) => void; multiline?: boolean; url?: boolean }) {
   const common = {
     defaultValue: value ?? "",
     placeholder,
+    // Stop the browser filling in an email or name here.
+    autoComplete: "off",
+    ...(url ? { type: "url", inputMode: "url" as const, name: "shop-website" } : {}),
     onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       if ((e.target.value.trim() || null) !== (value ?? null)) onSave(e.target.value);
     },
