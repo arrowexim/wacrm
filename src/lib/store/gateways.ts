@@ -46,6 +46,10 @@ export interface GatewayInfo {
   secretLabel: string
   secretHint: string
   keysUrl: string
+  /** The company's own website, for its icon. */
+  site: string
+  /** A brand mark shipped with the app (public/pay), when there is one. */
+  logo?: string
   requiresPhone: boolean
   /** A third field some gateways need (Adyen live prefix). */
   extraLabel?: string
@@ -58,43 +62,43 @@ export interface GatewayInfo {
 
 export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
   airwallex: {
-    id: 'airwallex', name: 'Airwallex', checkoutLabel: 'Card, Apple Pay or Google Pay', tagline: 'Global cards, Apple Pay, Google Pay and local methods in 160+ currencies.',
+    id: 'airwallex', site: 'airwallex.com', name: 'Airwallex', checkoutLabel: 'Card, Apple Pay or Google Pay', tagline: 'Global cards, Apple Pay, Google Pay and local methods in 160+ currencies.',
     fees: "Airwallex's own fees apply.", region: 'Worldwide', color: '#612FFF', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
     keyIdLabel: 'Client ID', secretLabel: 'API key', secretHint: 'From Settings → Developer → API keys', keysUrl: 'https://www.airwallex.com/app/settings/developer', requiresPhone: false, envChoice: true, buyerCurrency: true,
   },
   checkoutcom: {
-    id: 'checkoutcom', name: 'Checkout.com', checkoutLabel: 'Card or local payment method', tagline: 'Cards, Apple Pay, Google Pay and local methods worldwide.',
+    id: 'checkoutcom', site: 'checkout.com', name: 'Checkout.com', checkoutLabel: 'Card or local payment method', tagline: 'Cards, Apple Pay, Google Pay and local methods worldwide.',
     fees: "Checkout.com's own fees apply.", region: 'Worldwide', color: '#186AFF', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
     keyIdLabel: 'Processing channel ID', secretLabel: 'Secret key', secretHint: 'sk_… (or sk_sbox_… to test)', keysUrl: 'https://dashboard.checkout.com/developers/keys', requiresPhone: false, buyerCurrency: true,
   },
   adyen: {
-    id: 'adyen', name: 'Adyen', checkoutLabel: 'Card or local payment method', tagline: 'Cards, wallets and 250+ local methods worldwide (Pay by Link).',
+    id: 'adyen', site: 'adyen.com', logo: '/pay/adyen.svg', name: 'Adyen', checkoutLabel: 'Card or local payment method', tagline: 'Cards, wallets and 250+ local methods worldwide (Pay by Link).',
     fees: "Adyen's own fees apply.", region: 'Worldwide', color: '#0ABF53', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
     keyIdLabel: 'Merchant account', secretLabel: 'API key', secretHint: 'From Developers → API credentials', keysUrl: 'https://ca-test.adyen.com/ca/ca/config/api_credentials_new.shtml', requiresPhone: false,
     extraLabel: 'Live URL prefix', extraHint: 'Leave empty to use the test platform', buyerCurrency: true,
   },
   square: {
-    id: 'square', name: 'Square', checkoutLabel: 'Card, Apple Pay or Google Pay (Square)', tagline: 'Cards, Apple Pay and Google Pay in the US, UK, Canada, Australia, Japan and Europe.',
+    id: 'square', site: 'squareup.com', logo: '/pay/square.svg', name: 'Square', checkoutLabel: 'Card, Apple Pay or Google Pay (Square)', tagline: 'Cards, Apple Pay and Google Pay in the US, UK, Canada, Australia, Japan and Europe.',
     fees: "Square's own fees apply.", region: 'US · UK · CA · AU · JP · EU', color: '#1A1A1A', currencies: ['USD', 'GBP', 'CAD', 'AUD', 'JPY', 'EUR'], defaultCurrency: 'USD',
     keyIdLabel: 'Location ID', secretLabel: 'Access token', secretHint: 'From Developer Console → Credentials', keysUrl: 'https://developer.squareup.com/apps', requiresPhone: false, envChoice: true, buyerCurrency: false,
   },
   cashfree: {
-    id: 'cashfree', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
+    id: 'cashfree', site: 'cashfree.com', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
     fees: "Cashfree's own fees apply.", region: 'India', color: '#6933D3', currencies: ['INR', 'USD'], defaultCurrency: 'INR',
     keyIdLabel: 'App ID', secretLabel: 'Secret key', secretHint: 'cfsk_ma_prod_… (or cfsk_ma_test_… to test)', keysUrl: 'https://merchant.cashfree.com/merchants/pg/developers/api-keys', requiresPhone: true, buyerCurrency: false,
   },
   mollie: {
-    id: 'mollie', name: 'Mollie', checkoutLabel: 'Card, iDEAL, Bancontact and more (Mollie)', tagline: 'Cards, iDEAL, Bancontact, Klarna and more. Best for Europe.',
+    id: 'mollie', site: 'mollie.com', name: 'Mollie', checkoutLabel: 'Card, iDEAL, Bancontact and more (Mollie)', tagline: 'Cards, iDEAL, Bancontact, Klarna and more. Best for Europe.',
     fees: "Mollie's own fees apply.", region: 'Europe', color: '#0A0A0A', currencies: ['EUR', 'GBP', 'USD', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN'], defaultCurrency: 'EUR',
     keyIdLabel: null, secretLabel: 'API key', secretHint: 'live_… (or test_… to test)', keysUrl: 'https://my.mollie.com/dashboard/developers/api-keys', requiresPhone: false, buyerCurrency: true,
   },
   flutterwave: {
-    id: 'flutterwave', name: 'Flutterwave', checkoutLabel: 'Card, mobile money and bank (Flutterwave)', tagline: 'Cards, mobile money and bank transfer across Africa.',
+    id: 'flutterwave', site: 'flutterwave.com', name: 'Flutterwave', checkoutLabel: 'Card, mobile money and bank (Flutterwave)', tagline: 'Cards, mobile money and bank transfer across Africa.',
     fees: "Flutterwave's own fees apply.", region: 'Africa', color: '#F5A623', currencies: ['USD', 'NGN', 'GHS', 'KES', 'ZAR', 'UGX', 'TZS', 'RWF', 'XAF', 'XOF', 'EUR', 'GBP'], defaultCurrency: 'USD',
     keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'FLWSECK-… (or FLWSECK_TEST-… to test)', keysUrl: 'https://app.flutterwave.com/dashboard/settings/apis/live', requiresPhone: false, buyerCurrency: true,
   },
   paystack: {
-    id: 'paystack', name: 'Paystack', checkoutLabel: 'Card, bank and mobile money (Paystack)', tagline: 'Cards, bank and mobile money in Nigeria, Ghana, Kenya and South Africa.',
+    id: 'paystack', site: 'paystack.com', name: 'Paystack', checkoutLabel: 'Card, bank and mobile money (Paystack)', tagline: 'Cards, bank and mobile money in Nigeria, Ghana, Kenya and South Africa.',
     fees: "Paystack's own fees apply.", region: 'Africa', color: '#0BA4DB', currencies: ['NGN', 'GHS', 'KES', 'ZAR', 'USD'], defaultCurrency: 'NGN',
     keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'sk_live_… (or sk_test_… to test)', keysUrl: 'https://dashboard.paystack.com/#/settings/developers', requiresPhone: false, buyerCurrency: false,
   },

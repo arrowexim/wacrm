@@ -195,12 +195,14 @@ function Toggle({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
   );
 }
 
-/** A gateway's mark: the brand's own icon when we have it, else its initial on its colour. */
-function Logo({ src, letter, color }: { src?: string; letter: string; color: string }) {
-  return src ? (
+/** A gateway's mark: its own logo when we ship one, else its website icon, else its initial on its colour. */
+function Logo({ src, site, letter, color }: { src?: string; site?: string; letter: string; color: string }) {
+  const [failed, setFailed] = useState(false);
+  const url = src ?? (site ? `https://www.google.com/s2/favicons?domain=${site}&sz=128` : null);
+  return url && !failed ? (
     <span className="grid size-11 flex-none place-items-center rounded-xl border bg-white p-2 shadow-sm">
-      {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
-      <img src={src} alt="" className="size-full object-contain" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- small brand mark */}
+      <img src={url} alt="" onError={() => setFailed(true)} className="size-full rounded object-contain" />
     </span>
   ) : (
     <span className="grid size-11 flex-none place-items-center rounded-xl text-base font-black text-white shadow-sm" style={{ background: color }} aria-hidden="true">{letter}</span>
@@ -293,8 +295,8 @@ function TestPayment({ method, name, test }: { method: string; name: string; tes
   );
 }
 
-function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint, test, region, method, countries, onCountries, children, onToggle, onDisconnect, busy }: {
-  name: string; logo: string; logoSrc?: string; color: string; blurb: string; fees: string; connected: boolean; on: boolean; hint?: string | null; test?: boolean | null; region?: string; method: string;
+function Provider({ name, logo, logoSrc, logoSite, color, blurb, fees, connected, on, hint, test, region, method, countries, onCountries, children, onToggle, onDisconnect, busy }: {
+  name: string; logo: string; logoSrc?: string; logoSite?: string; color: string; blurb: string; fees: string; connected: boolean; on: boolean; hint?: string | null; test?: boolean | null; region?: string; method: string;
   countries?: string; onCountries?: (v: string) => void;
   children: React.ReactNode; onToggle: (v: boolean) => void; onDisconnect: () => void; busy: boolean;
 }) {
@@ -302,7 +304,7 @@ function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint
   return (
     <section className="rounded-2xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center gap-3 p-4">
-        <Logo src={logoSrc} letter={logo} color={color} />
+        <Logo src={logoSrc} site={logoSite} letter={logo} color={color} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">{name}</span>
@@ -352,7 +354,7 @@ function GatewayCard({ id, st, busy, f, set, save, disconnect, countries }: {
   const env = f[kenv] ?? st.env ?? "live";
   const can = !!f[ksec]?.trim() && (!g.keyIdLabel || !!f[kid]?.trim());
   return (
-    <Provider method={id} name={g.name} logo={g.name[0]} color={g.color} region={g.region} blurb={g.tagline} fees={g.fees} connected={st.connected} on={st.on} hint={st.hint} test={st.test} busy={busy}
+    <Provider method={id} name={g.name} logo={g.name[0]} logoSrc={g.logo} logoSite={g.site} color={g.color} region={g.region} blurb={g.tagline} fees={g.fees} connected={st.connected} on={st.on} hint={st.hint} test={st.test} busy={busy}
       countries={countries} onCountries={(v) => save({ method: id, countries: v }, v === "all" ? `${g.name} shows in every country.` : `${g.name} shows in ${REGION_LABEL[id] ?? "its region"} only.`)}
       onToggle={(v) => save({ method: id, on: v }, v ? `${g.name} is on.` : `${g.name} is off.`)} onDisconnect={() => disconnect(id, g.name)}>
       <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
