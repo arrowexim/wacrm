@@ -12,6 +12,7 @@ import {
   ArrowLeft, BarChart3, Blocks, ExternalLink, FileText, Globe2, Home, Inbox, Link2, Menu, MessageCircle, Package, Percent, Search, Settings, ShoppingBag, Store, Tag, Users, X,
   type LucideIcon,
 } from "lucide-react";
+import { HelpButton } from "@/components/help/help";
 import { cn } from "@/lib/utils";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PlanBanner } from "@/components/layout/plan-banner";
@@ -229,6 +230,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                 View store <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
             )}
+            <HelpButton />
           </header>
           <main className="min-h-0 flex-1 overflow-y-auto">
             <div className="px-4 pt-4 empty:hidden">

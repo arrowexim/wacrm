@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ModeToggle } from "@/components/layout/mode-toggle";
 import { AskAiButton } from "@/components/ai/ask-ai";
+import { HelpButton } from "@/components/help/help";
 
 const pageTitles: Record<string, string> = {
   "/home": "apps",
@@ -87,7 +88,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           </span>
         )}
         <h1 className="truncate text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-          {mod ? ts(mod.labelKey as string) : t(titleKey as string)}
+          {mod ? ts(mod.labelKey as string) : pathname.startsWith("/help") ? "Help" : t(titleKey as string)}
         </h1>
       </div>
 
@@ -108,6 +109,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         <Link href="/home" aria-label="All apps" title="All apps" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <LayoutGrid className="size-5" />
         </Link>
+        <HelpButton />
         <AskAiButton />
         <ModeToggle />
 

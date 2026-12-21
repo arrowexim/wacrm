@@ -6,7 +6,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search, Settings } from "lucide-react";
+import { ArrowRight, CircleHelp, Search, Settings } from "lucide-react";
+import { GUIDES } from "@/lib/help/guides";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import { GROUPS, visibleModules, type Module } from "@/lib/navigation/modules";
@@ -76,12 +77,17 @@ export function CommandPalette() {
       icon: s === "overview" ? Settings : SECTION_META[s].icon,
       color: "#475569",
     }));
-    return [...apps, ...settings];
+    const help: Item[] = [
+      { id: "help", label: "Help Center", hint: "Guides for every page, and the tour", href: "/help", group: "Help", icon: CircleHelp, color: "#4f46e5" },
+      ...GUIDES.map((g) => ({ id: `help-${g.id}`, label: `How ${g.title} works`, hint: g.purpose, href: `/help#${g.id}`, group: "Help", icon: CircleHelp, color: "#4f46e5" })),
+    ];
+    return [...apps, ...settings, ...help];
   }, [prefs]);
 
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return items;
+    // Page guides show only when searching, so the empty list stays short.
+    if (!words.length) return items.filter((i) => !i.id.startsWith("help-"));
     return items
       .map((it) => {
         const label = it.label.toLowerCase();
