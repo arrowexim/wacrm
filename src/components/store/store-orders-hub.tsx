@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Inbox, MapPin, Package, User } from "lucide-react";
-import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
+import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { money, unify, useStoreData, type AnyOrder } from "./store-data";
 import { sourceLabel } from "./store-home";
 import { Pill, SearchBox, Tabs, csv, download, storeSend, tableStyles } from "./store-products";
@@ -76,10 +76,18 @@ export function StoreOrdersHub() {
         </div>
         {!rows ? (
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
+        ) : rows.length === 0 && (all?.length ?? 0) === 0 ? (
+          <StoreEmpty
+            icon={Inbox}
+            title="Your orders will show here"
+            text="Orders from your online store and connected marketplaces land here. Mark them paid, add tracking and fulfil them in one place."
+            action={{ label: "Set up payments", href: "/store/payments" }}
+            secondary={{ label: "Connect a marketplace", href: "/store/marketplaces" }}
+          />
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
             <Inbox className="size-8 text-[#8a80a0]" aria-hidden="true" />
-            <p className={cn("text-[13px]", muted)}>No orders here.</p>
+            <p className={cn("text-[13px]", muted)}>No orders here. Try another tab or search.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

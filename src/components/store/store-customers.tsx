@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
-import { StorePage, btn, card, td, th } from "./store-shell";
+import { StoreEmpty, StorePage, btn, card, td, th } from "./store-shell";
 import { tableStyles } from "./store-products";
 import { money, unify, useStoreData } from "./store-data";
 import { sourceLabel } from "./store-home";
@@ -46,7 +46,16 @@ export function StoreCustomers() {
         {!rows ? (
           <p className="p-6 text-sm text-[#6b6280] dark:text-[#a59cb8]">Loading…</p>
         ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 p-12 text-center"><Users className="size-8 text-[#6b6280] dark:text-[#a59cb8]" aria-hidden="true" /><p className="text-sm text-[#6b6280] dark:text-[#a59cb8]">No customers yet.</p></div>
+          q ? (
+            <div className="flex flex-col items-center gap-2 p-12 text-center"><Users className="size-8 text-[#6b6280] dark:text-[#a59cb8]" aria-hidden="true" /><p className="text-sm text-[#6b6280] dark:text-[#a59cb8]">No customers match.</p></div>
+          ) : (
+            <StoreEmpty
+              icon={Users}
+              title="No customers yet"
+              text="Everyone who buys from your store or marketplaces appears here, with what they bought, how much they spent and where they are."
+              action={{ label: "Share your store", href: "/store/catalogue" }}
+            />
+          )
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-sm">

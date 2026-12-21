@@ -278,3 +278,37 @@ export const inputCls = "min-h-9 w-full rounded-lg border border-black/15 bg-whi
 /** Table header and cells. */
 export const th = "px-3 py-2 text-left text-[12px] font-medium text-[#6b6280] dark:text-[#a59cb8]";
 export const td = "px-3 py-2.5 text-[13px]";
+
+/** A first-time empty state: what the page is for, and the one thing to do next. */
+export function StoreEmpty({
+  icon: Icon,
+  title,
+  text,
+  action,
+  secondary,
+}: {
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  title: string;
+  text: string;
+  action?: { label: string; href: string };
+  secondary?: { label: string; href: string };
+}) {
+  return (
+    <div className="flex flex-col items-center px-6 py-14 text-center">
+      <div className="relative mb-5 grid size-20 place-items-center">
+        <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#4f46e5]/15 via-[#a855f7]/15 to-[#ec4899]/15 blur-md" aria-hidden="true" />
+        <div className="relative grid size-16 place-items-center rounded-2xl border border-black/5 bg-white shadow-sm dark:border-white/10 dark:bg-[#221a35]">
+          <Icon className="size-7 text-[#4f46e5] dark:text-[#a5b4fc]" aria-hidden={true} />
+        </div>
+      </div>
+      <h2 className="text-base font-bold tracking-tight">{title}</h2>
+      <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#6b6280] dark:text-[#a59cb8]">{text}</p>
+      {(action || secondary) && (
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {action && <Link href={action.href} className={btnPrimary}>{action.label}</Link>}
+          {secondary && <Link href={secondary.href} className={btn}>{secondary.label}</Link>}
+        </div>
+      )}
+    </div>
+  );
+}

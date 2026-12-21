@@ -4,7 +4,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Boxes, Check, Circle, Globe, LayoutTemplate, ShoppingBag, Store, Tag, Wallet } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
+import { Boxes, Check, Circle, Globe, LayoutTemplate, ShoppingBag, Store, Tag, Wallet } from "lucide-react";
 import { StorePage, btnPrimary, card } from "./store-shell";
 import { isLow, money, unify, useStoreData } from "./store-data";
 import { cn } from "@/lib/utils";
@@ -52,14 +53,16 @@ export function StoreHome() {
 
   const steps = setup
     ? [
-        { done: (products?.length ?? 0) > 0, label: "Add your products", href: "/store/products", icon: Tag },
-        { done: setup.theme, label: "Choose and edit a theme", href: "/store/themes", icon: LayoutTemplate },
-        { done: setup.payments, label: "Turn on checkout with PayPal", href: "/store/payments", icon: Wallet },
-        { done: setup.domain, label: "Connect your own domain", href: "/store/domains", icon: Globe },
-        { done: channels.length > 0, label: "Connect a marketplace", href: "/store/marketplaces", icon: Store },
+        { done: (products?.length ?? 0) > 0, label: "Add your products", text: "Add photos, a price and options like size or colour. Products show on your store, catalogue link and in WhatsApp replies.", cta: "Add product", href: "/store/products/new", icon: Tag },
+        { done: setup.theme, label: "Choose and edit a theme", text: "Pick a look from the theme library, then change the colours, logo and photos in the editor. No code needed.", cta: "Choose a theme", href: "/store/themes", icon: LayoutTemplate },
+        { done: setup.payments, label: "Set up payments", text: "Take payment by card (Stripe), Razorpay, PayPal, bank or UPI transfer, or cash on delivery. Turn on the ones you want.", cta: "Set up payments", href: "/store/payments", icon: Wallet },
+        { done: setup.domain, label: "Connect your own domain", text: "Use your own web address, like yourshop.com, so buyers trust and remember your store.", cta: "Connect domain", href: "/store/domains", icon: Globe },
+        { done: channels.length > 0, label: "Connect a marketplace", text: "Bring orders from Etsy, eBay, Amazon, Walmart, Shopify or WooCommerce into one list.", cta: "Connect", href: "/store/marketplaces", icon: Store },
       ]
     : [];
   const left = steps.filter((s) => !s.done).length;
+  const [open, setOpen] = useState<string | null>(null);
+  const active = open ?? steps.find((x) => !x.done)?.label ?? null;
 
   return (
     <StorePage
@@ -71,6 +74,45 @@ export function StoreHome() {
         </Link>
       }
     >
+      {setup && left > 0 && (
+        <section aria-labelledby="setup" className={cn(card, "overflow-hidden")}>
+          <div className="flex flex-wrap items-center gap-4 border-b border-black/5 bg-gradient-to-r from-[#4f46e5]/[0.06] via-[#a855f7]/[0.06] to-[#ec4899]/[0.06] px-5 py-4 dark:border-white/10">
+            <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#4f46e5] via-[#a855f7] to-[#ec4899] text-white shadow-sm" aria-hidden="true"><Sparkles className="size-5" /></span>
+            <div className="min-w-0 flex-1">
+              <h2 id="setup" className="text-base font-bold tracking-tight">Setup guide</h2>
+              <p className="text-[13px] text-[#6b6280] dark:text-[#a59cb8]">A few steps and your store is ready to sell. {steps.length - left} of {steps.length} done.</p>
+            </div>
+            <div className="h-2 w-40 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10" aria-hidden="true">
+              <div className="h-full rounded-full bg-gradient-to-r from-[#4f46e5] to-[#ec4899]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
+            </div>
+          </div>
+          <ul className="divide-y divide-black/5 dark:divide-white/10">
+            {steps.map((s) => {
+              const isOpen = active === s.label;
+              return (
+                <li key={s.label}>
+                  <button type="button" onClick={() => setOpen(isOpen ? "" : s.label)} aria-expanded={isOpen} className="flex min-h-12 w-full items-center gap-3 px-5 text-left text-sm hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]">
+                    {s.done ? (
+                      <span className="grid size-5 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-3" aria-label="Done" /></span>
+                    ) : (
+                      <Circle className="size-5 text-[#b4abc6] dark:text-[#6b6280]" aria-label="To do" />
+                    )}
+                    <span className={cn("flex-1 font-medium", s.done && "text-[#6b6280] line-through dark:text-[#a59cb8]")}>{s.label}</span>
+                    <ChevronDown className={cn("size-4 text-[#6b6280] transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
+                  </button>
+                  {isOpen && (
+                    <div className="flex flex-wrap items-center gap-4 px-5 pb-4 pl-[52px]">
+                      <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#6b6280] dark:text-[#a59cb8]">{s.text}</p>
+                      <Link href={s.href} className={btnPrimary}><s.icon className="size-4" aria-hidden="true" />{s.done ? "Open" : s.cta}</Link>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "Sales, 30 days", value: stats ? money(stats.usd) : "…", note: "Paid orders in USD" },
@@ -121,26 +163,6 @@ export function StoreHome() {
         </section>
 
         <div className="flex flex-col gap-4">
-          {setup && left > 0 && (
-            <section aria-labelledby="setup" className={cn(card, "p-5")}>
-              <h2 id="setup" className="text-sm font-semibold">Set up your store</h2>
-              <p className="mt-1 text-xs text-[#6b6280] dark:text-[#a59cb8]">{steps.length - left} of {steps.length} done</p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#f4f0f9] dark:bg-[#221a35]" aria-hidden="true">
-                <div className="h-full rounded-full bg-[#4f46e5] dark:bg-[#818cf8]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
-              </div>
-              <ul className="mt-3 flex flex-col gap-1">
-                {steps.map((s) => (
-                  <li key={s.label}>
-                    <Link href={s.href} className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm hover:bg-[#f8f6fb] dark:hover:bg-[#1d1530]">
-                      {s.done ? <Check className="size-4 text-emerald-600" aria-label="Done" /> : <Circle className="size-4 text-[#6b6280] dark:text-[#a59cb8]" aria-label="To do" />}
-                      <span className={cn("flex-1", s.done && "text-[#6b6280] dark:text-[#a59cb8] line-through")}>{s.label}</span>
-                      {!s.done && <ArrowRight className="size-3.5 text-[#6b6280] dark:text-[#a59cb8]" aria-hidden="true" />}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <section aria-labelledby="stock" className={cn(card, "p-5")}>
             <div className="flex items-center justify-between">
               <h2 id="stock" className="text-sm font-semibold">Running low</h2>

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, ExternalLink, ImageOff, Plus, Search, Tag } from "lucide-react";
-import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
+import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { isLow, money, useStoreData, type Product, type Variant } from "./store-data";
 import { AddOptions, MoveForm, NewProduct } from "@/components/inventory/products-manager";
 import { cn } from "@/lib/utils";
@@ -208,10 +208,18 @@ export function StoreProducts() {
         )}
         {!rows ? (
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
+        ) : rows.length === 0 && (products?.length ?? 0) === 0 ? (
+          <StoreEmpty
+            icon={Tag}
+            title="Add your first product"
+            text="Add what you sell with photos, prices and options like size or colour. It shows on your online store, your catalogue link and in WhatsApp replies."
+            action={{ label: "Add product", href: "/store/products/new" }}
+            secondary={{ label: "Pick a theme", href: "/store/themes" }}
+          />
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
             <Tag className="size-8 text-[#8a80a0]" aria-hidden="true" />
-            <p className={cn("text-[13px]", muted)}>No products match.</p>
+            <p className={cn("text-[13px]", muted)}>No products match. Try another search or filter.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
