@@ -4,16 +4,29 @@ import { cleanCustomers, cleanShipping, cleanTax, DEFAULT_SHIPPING, DEFAULT_TAX,
 
 const base = () => quoteOrder({ items: [{ product: 'straight_1b', length: 16, qty: 2 }], shipping: 'express' })
 
+// What migration 118 writes into every store that existed before it.
+const LEGACY = cleanShipping({
+  zones: [{ id: 'world', name: 'Worldwide', countries: ['*'], rates: [{ id: 'express', name: 'Express (DHL / FedEx)', kind: 'flat', price: 59, per_kg: 0, min_subtotal: null, max_subtotal: null, free_over: null, days: '5-7 days' }] }],
+  processing: '3-4 working days', fee_pct: 7, fee_label: 'Payment fee', volume_discounts: true,
+})
+
 describe('store settings: defaults', () => {
-  it('match the old checkout exactly ($59 express + 7% fee)', () => {
-    const q = base()
-    const f = finalizeQuote(q, { shipping: DEFAULT_SHIPPING, tax: DEFAULT_TAX }, { country: 'US' })
-    expect(f.shipping).toBe(59)
-    expect(f.fee).toBe(q.fee)
-    expect(f.total).toBe(q.total)
+  it('give a new store free standard shipping, no fee and no bulk discount', () => {
+    const f = finalizeQuote(base(), { shipping: DEFAULT_SHIPPING, tax: DEFAULT_TAX }, { country: 'US' })
+    expect(f.shipping).toBe(0)
+    expect(f.fee).toBe(0)
+    expect(DEFAULT_SHIPPING.volume_discounts).toBe(false)
     expect(f.tax).toBe(0)
     expect(f.dutiesMode).toBe('ddu')
     expect(cleanShipping({})).toEqual(DEFAULT_SHIPPING)
+  })
+  it('keep stores from before migration 118 on the old checkout exactly ($59 express + 7% fee)', () => {
+    const q = base()
+    const f = finalizeQuote(q, { shipping: LEGACY, tax: DEFAULT_TAX }, { country: 'US' })
+    expect(LEGACY.volume_discounts).toBe(true)
+    expect(f.shipping).toBe(59)
+    expect(f.fee).toBe(q.fee)
+    expect(f.total).toBe(q.total)
   })
 })
 
@@ -54,7 +67,7 @@ describe('taxes and duties', () => {
     const t = cleanTax({ enabled: true, on_shipping: true, regions: [{ country: 'US', rate: 5, name: 'Sales tax' }, { country: 'us', state: 'CA', rate: 10, name: 'CA tax' }] })
     const q = base()
     const goods = q.subtotal - q.discount
-    const f = finalizeQuote(q, { shipping: DEFAULT_SHIPPING, tax: t }, { country: 'US', state: 'ca' })
+    const f = finalizeQuote(q, { shipping: LEGACY, tax: t }, { country: 'US', state: 'ca' })
     expect(f.taxName).toBe('CA tax')
     expect(f.tax).toBe(Math.round((goods + 59) * 10) / 100)
     expect(f.total).toBeCloseTo((goods + 59 + f.tax) * 1.07, 1)
@@ -62,7 +75,7 @@ describe('taxes and duties', () => {
   it('works out tax already inside prices without adding it', () => {
     const t = cleanTax({ enabled: true, prices_include: true, regions: [{ country: 'GB', rate: 20, name: 'VAT' }] })
     const q = base()
-    const f = finalizeQuote(q, { shipping: DEFAULT_SHIPPING, tax: t }, { country: 'GB' })
+    const f = finalizeQuote(q, { shipping: LEGACY, tax: t }, { country: 'GB' })
     expect(f.taxIncluded).toBe(true)
     expect(f.tax).toBeCloseTo((q.subtotal - q.discount) / 6, 1)
     expect(f.total).toBe(q.total)

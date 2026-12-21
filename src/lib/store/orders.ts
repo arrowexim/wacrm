@@ -6,28 +6,71 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { capturePaypalOrder, getPaypalOrder, type PaypalCreds } from './paypal'
+import { getRazorpayLink, getStripeSession, type RazorpayCreds } from './providers'
+
+export type PayMethod = 'paypal' | 'stripe' | 'razorpay' | 'cod' | 'manual'
+
+export const METHOD_LABEL: Record<PayMethod, string> = {
+  paypal: 'PayPal',
+  stripe: 'Card',
+  razorpay: 'UPI, cards and net banking',
+  cod: 'Cash on delivery',
+  manual: 'Bank or UPI transfer',
+}
 
 export interface PaymentSettings {
+  /** Checkout is open and at least one way to pay is ready. */
   enabled: boolean
+  /** Ready ways to pay, in the order buyers see them. */
+  methods: PayMethod[]
+  /** PayPal keys (also used to settle older PayPal orders when PayPal is off). */
   creds: PaypalCreds | null
+  stripe: string | null
+  razorpay: RazorpayCreds | null
+  cod: { note: string } | null
+  manual: { title: string; details: string } | null
+}
+
+const dec = (v: string | null | undefined) => {
+  if (!v) return null
+  try {
+    return decrypt(v)
+  } catch {
+    return null
+  }
 }
 
 export async function loadPayments(db: SupabaseClient, accountId: string): Promise<PaymentSettings> {
-  const { data, error } = await db
+  const none: PaymentSettings = { enabled: false, methods: [], creds: null, stripe: null, razorpay: null, cod: null, manual: null }
+  let { data, error } = await db
     .from('store_payments')
-    .select('checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env')
+    .select('checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env, paypal_on, stripe_on, stripe_secret_enc, razorpay_on, razorpay_key_id, razorpay_secret_enc, cod_on, cod_note, manual_on, manual_title, manual_details')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (error || !data) return { enabled: false, creds: null }
-  let creds: PaypalCreds | null = null
-  if (data.paypal_client_id && data.paypal_secret_enc) {
-    try {
-      creds = { clientId: data.paypal_client_id, secret: decrypt(data.paypal_secret_enc), env: data.paypal_env === 'sandbox' ? 'sandbox' : 'live' }
-    } catch {
-      creds = null
-    }
+  // Before migration 118: PayPal only.
+  if (error) ({ data, error } = await db.from('store_payments').select('checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env').eq('account_id', accountId).maybeSingle())
+  if (error || !data) return none
+  const d = data as Record<string, unknown>
+  const paypalSecret = d.paypal_client_id ? dec(d.paypal_secret_enc as string) : null
+  const creds: PaypalCreds | null = paypalSecret ? { clientId: d.paypal_client_id as string, secret: paypalSecret, env: d.paypal_env === 'sandbox' ? 'sandbox' : 'live' } : null
+  const stripe = dec(d.stripe_secret_enc as string)
+  const rzSecret = d.razorpay_key_id ? dec(d.razorpay_secret_enc as string) : null
+  const razorpay = rzSecret ? { keyId: d.razorpay_key_id as string, secret: rzSecret } : null
+  const out: PaymentSettings = {
+    ...none,
+    creds,
+    stripe,
+    razorpay,
+    cod: d.cod_on === true ? { note: (d.cod_note as string | null) ?? '' } : null,
+    manual: d.manual_on === true && d.manual_details ? { title: (d.manual_title as string | null) || 'Bank or UPI transfer', details: d.manual_details as string } : null,
   }
-  return { enabled: Boolean(data.checkout_enabled && creds), creds }
+  if (creds && d.paypal_on !== false) out.methods.push('paypal')
+  if (stripe && d.stripe_on === true) out.methods.push('stripe')
+  if (razorpay && d.razorpay_on === true) out.methods.push('razorpay')
+  if (out.cod) out.methods.push('cod')
+  if (out.manual) out.methods.push('manual')
+  out.enabled = Boolean(d.checkout_enabled) && out.methods.length > 0
+  return out
 }
 
 /** Shipping, taxes and customer-account settings (defaults before migration 114 or when unset). */
@@ -57,51 +100,99 @@ export interface StoreOrderRow {
   buyer_email: string | null
   country: string | null
   provider_order_id: string | null
+  provider?: string | null
+  charged_amount?: number | null
+  charged_currency?: string | null
   discount_code?: string | null
 }
 
 const BASE = 'id, account_id, number, status, total, buyer_name, buyer_email, country, provider_order_id'
-const SELECT = `${BASE}, discount_code`
+const SELECT = `${BASE}, discount_code, provider, charged_amount, charged_currency`
+
+async function markPaid(db: SupabaseClient, order: StoreOrderRow, captureId: string, how: string): Promise<'paid'> {
+  const now = new Date().toISOString()
+  const { data: won } = await db
+    .from('store_orders')
+    .update({ status: 'paid', provider_capture_id: captureId.slice(0, 200), paid_at: now, updated_at: now })
+    .eq('id', order.id)
+    .in('status', ['pending', 'awaiting_payment'])
+    .select('id')
+  if (won?.length) {
+    if (order.discount_code) await db.rpc('use_store_discount', { p_account: order.account_id, p_code: order.discount_code }).then(() => undefined, () => undefined)
+    await alertOwner({
+      accountId: order.account_id,
+      kind: 'payment',
+      priority: 'high',
+      title: `Website order ${order.number} paid: $${Number(order.total).toFixed(2)}`,
+      message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid ${how}. Pack and ship it from Online store → Orders.`,
+      click: '/store/orders?view=unfulfilled',
+    }).catch(() => undefined)
+  }
+  return 'paid'
+}
+
+async function mismatch(db: SupabaseClient, order: StoreOrderRow, captureId: string | null, what: string): Promise<'failed'> {
+  await db.from('store_orders').update({ status: 'failed', ...(captureId ? { provider_capture_id: captureId } : {}), note: what.slice(0, 1000), updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'pending')
+  return 'failed'
+}
+
+/** What the provider should have charged for this order (its own currency when it differs). */
+const expected = (o: StoreOrderRow) => ({ amount: Number(o.charged_amount ?? o.total), currency: (o.charged_currency ?? 'USD').toUpperCase() })
 
 /**
- * Settle one pending order: capture it if the buyer approved, mark it paid
- * only when PayPal captured the full total. Returns the order's status.
+ * Settle one pending online order: ask the provider whether it was paid,
+ * capture it (PayPal) if the buyer approved, and mark it paid only when
+ * the full amount came in. Returns the order's status.
  */
-export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, creds: PaypalCreds, opts: { capture: boolean }): Promise<string> {
+export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, pay: PaymentSettings, opts: { capture: boolean }): Promise<string> {
   if (order.status !== 'pending' || !order.provider_order_id) return order.status
+  const provider = order.provider ?? 'paypal'
+  const want = expected(order)
+  if (provider === 'stripe') {
+    if (!pay.stripe) return 'pending'
+    const st = await getStripeSession(pay.stripe, order.provider_order_id)
+    if (!st.paid) return 'pending'
+    if (st.amount === null || Math.abs(st.amount - want.amount) > 0.009 || st.currency !== want.currency) {
+      return mismatch(db, order, order.provider_order_id, `Stripe took ${st.currency ?? ''} ${st.amount ?? '?'} but the order is ${want.currency} ${want.amount}. Check Stripe before shipping.`)
+    }
+    return markPaid(db, order, order.provider_order_id, 'by card (Stripe)')
+  }
+  if (provider === 'razorpay') {
+    if (!pay.razorpay) return 'pending'
+    const st = await getRazorpayLink(pay.razorpay, order.provider_order_id)
+    if (st.cancelled) {
+      await db.from('store_orders').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'pending')
+      return 'cancelled'
+    }
+    if (!st.paid) return 'pending'
+    if (st.amount === null || Math.abs(st.amount - want.amount) > 0.009 || (st.currency ?? '').toUpperCase() !== want.currency) {
+      return mismatch(db, order, order.provider_order_id, `Razorpay took ${st.currency ?? ''} ${st.amount ?? '?'} but the order is ${want.currency} ${want.amount}. Check Razorpay before shipping.`)
+    }
+    return markPaid(db, order, order.provider_order_id, 'with Razorpay')
+  }
+  // PayPal
+  const creds = pay.creds
+  if (!creds) return 'pending'
   const look = await getPaypalOrder(creds, order.provider_order_id)
   let res = look
   if (look.status === 'APPROVED' && opts.capture) res = await capturePaypalOrder(creds, order.provider_order_id)
-  const now = new Date().toISOString()
   if (res.status === 'COMPLETED' && res.captureId) {
     if (res.amount === null || Math.abs(res.amount - Number(order.total)) > 0.009) {
-      await db.from('store_orders').update({ status: 'failed', provider_capture_id: res.captureId, note: `PayPal captured ${res.amount ?? '?'} but the order total is ${order.total}. Check PayPal before shipping.`, updated_at: now }).eq('id', order.id).eq('status', 'pending')
-      return 'failed'
+      return mismatch(db, order, res.captureId, `PayPal captured ${res.amount ?? '?'} but the order total is ${order.total}. Check PayPal before shipping.`)
     }
-    const { data: won } = await db
-      .from('store_orders')
-      .update({ status: 'paid', provider_capture_id: res.captureId, paid_at: now, updated_at: now })
-      .eq('id', order.id)
-      .eq('status', 'pending')
-      .select('id')
-    if (won?.length) {
-      if (order.discount_code) await db.rpc('use_store_discount', { p_account: order.account_id, p_code: order.discount_code }).then(() => undefined, () => undefined)
-      await alertOwner({
-        accountId: order.account_id,
-        kind: 'payment',
-        priority: 'high',
-        title: `Website order ${order.number} paid: $${Number(order.total).toFixed(2)}`,
-        message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid with PayPal. Pack and ship it from Online store → Orders.`,
-        click: '/store/orders?view=unfulfilled',
-      }).catch(() => undefined)
-    }
-    return 'paid'
+    return markPaid(db, order, res.captureId, 'with PayPal')
   }
   if (res.status === 'VOIDED') {
-    await db.from('store_orders').update({ status: 'cancelled', updated_at: now }).eq('id', order.id).eq('status', 'pending')
+    await db.from('store_orders').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'pending')
     return 'cancelled'
   }
   return 'pending'
+}
+
+/** Cash on delivery or a transfer: the merchant confirms the money came in. */
+export async function markOrderPaidByHand(db: SupabaseClient, order: StoreOrderRow): Promise<string> {
+  if (order.status !== 'awaiting_payment') return order.status
+  return markPaid(db, order, `manual-${Date.now()}`, order.provider === 'cod' ? 'cash on delivery' : 'by transfer')
 }
 
 /** Scheduler: settle orders the buyer approved but never came back from. Pending orders older than 3 days are closed. */
@@ -116,10 +207,8 @@ export async function settlePendingOrders(db: SupabaseClient): Promise<{ paid: n
   const creds = new Map<string, PaymentSettings>()
   for (const o of (data ?? []) as unknown as StoreOrderRow[]) {
     if (!creds.has(o.account_id)) creds.set(o.account_id, await loadPayments(db, o.account_id))
-    const c = creds.get(o.account_id)!.creds
-    if (!c) continue
     try {
-      if ((await settleOrder(db, o, c, { capture: true })) === 'paid') out.paid++
+      if ((await settleOrder(db, o, creds.get(o.account_id)!, { capture: true })) === 'paid') out.paid++
     } catch (e) {
       console.warn('[store orders] settle failed', o.number, e)
     }

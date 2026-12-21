@@ -8,8 +8,10 @@ import { useCallback, useEffect, useState } from "react";
 export interface WebOrder {
   id: string;
   number: string;
-  status: "pending" | "paid" | "cancelled" | "failed" | "refunded";
+  status: "pending" | "awaiting_payment" | "paid" | "cancelled" | "failed" | "refunded";
   fulfillment: "unfulfilled" | "packed" | "shipped" | "delivered";
+  /** How the buyer chose to pay. */
+  provider?: "paypal" | "stripe" | "razorpay" | "cod" | "manual" | null;
   total: number;
   buyer_name: string | null;
   buyer_email: string | null;
@@ -117,9 +119,10 @@ export function unify(web: WebOrder[], market: MarketOrder[], channels: Channel[
       total: Number(o.total),
       currency: "USD",
       paid: o.status === "paid",
-      payment: o.status,
+      payment: o.status === "awaiting_payment" ? (o.provider === "cod" ? "cash on delivery" : "awaiting transfer") : o.status,
       fulfillment: o.fulfillment,
-      open: o.status === "paid" && (o.fulfillment === "unfulfilled" || o.fulfillment === "packed"),
+      // Cash-on-delivery orders are shipped before they are paid.
+      open: (o.status === "paid" || (o.status === "awaiting_payment" && o.provider === "cod")) && (o.fulfillment === "unfulfilled" || o.fulfillment === "packed"),
       items: o.lines.map((l) => `${l.qty} × ${l.description}`).join(", "),
       webId: o.id,
       id: o.id,

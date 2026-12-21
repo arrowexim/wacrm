@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { findOrder, loadPayments, settleOrder } from '@/lib/store/orders'
+import { findOrder, loadPayments, markOrderPaidByHand, settleOrder } from '@/lib/store/orders'
 
-// Update a website order: fulfillment and tracking, or check a pending
-// payment with PayPal again ({ action: 'check' }).
+// Update a website order: fulfillment and tracking, check a pending online
+// payment with its provider again ({ action: 'check' }), or confirm that a
+// cash-on-delivery or transfer order was paid ({ action: 'mark-paid' }, admins).
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   let ctx
   try {
@@ -19,19 +20,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
 
   if (b?.action === 'check') {
-    const { creds } = await loadPayments(db, ctx.accountId)
-    if (!creds) return NextResponse.json({ error: 'PayPal is not connected.' }, { status: 409 })
+    const pay = await loadPayments(db, ctx.accountId)
     try {
-      return NextResponse.json({ status: await settleOrder(db, order, creds, { capture: true }) })
+      return NextResponse.json({ status: await settleOrder(db, order, pay, { capture: true }) })
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : 'PayPal check failed' }, { status: 502 })
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Payment check failed' }, { status: 502 })
     }
+  }
+
+  if (b?.action === 'mark-paid') {
+    if (ctx.role !== 'admin' && ctx.role !== 'owner') return NextResponse.json({ error: 'Only an admin can mark an order paid.' }, { status: 403 })
+    if (order.status !== 'awaiting_payment') return NextResponse.json({ error: 'Only cash-on-delivery and transfer orders are marked paid by hand.' }, { status: 400 })
+    return NextResponse.json({ status: await markOrderPaidByHand(db, order) })
   }
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
   if (typeof b?.fulfillment === 'string') {
     if (!/^(unfulfilled|packed|shipped|delivered)$/.test(b.fulfillment)) return NextResponse.json({ error: 'Bad fulfillment' }, { status: 400 })
-    if (order.status !== 'paid' && b.fulfillment !== 'unfulfilled') return NextResponse.json({ error: 'Only paid orders can be packed or shipped.' }, { status: 400 })
+    const cod = order.status === 'awaiting_payment' && order.provider === 'cod'
+    if (order.status !== 'paid' && !cod && b.fulfillment !== 'unfulfilled') return NextResponse.json({ error: 'Only paid (or cash-on-delivery) orders can be packed or shipped.' }, { status: 400 })
     patch.fulfillment = b.fulfillment
   }
   if (typeof b?.tracking === 'string') patch.tracking = b.tracking.trim().slice(0, 200) || null

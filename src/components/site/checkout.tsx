@@ -1,12 +1,18 @@
 "use client";
 
 // Checkout panel for the storefront basket: shipping, buyer details and
-// the server's price breakdown, then off to PayPal to pay. The buyer's
+// the server's price breakdown, a choice of how to pay (PayPal, card,
+// UPI, cash on delivery, transfer: whatever the store turned on), then off
+// to the provider's page or straight to the order confirmation. The buyer's
 // details are remembered on this device, so the next order is one tap.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COUNTRY_CODES } from "@/lib/store/checkout";
 import { useStoreI18n } from "./i18n";
+
+interface PayOption { id: string; label: string; note: string }
+
+const PAY_ICON: Record<string, string> = { paypal: "🅿️", stripe: "💳", razorpay: "⚡", cod: "💵", manual: "🏦" };
 
 interface Quote {
   lines: { description: string; qty: number; unitPrice: number; lineTotal: number }[];
@@ -79,6 +85,8 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
   const [codeInput, setCodeInput] = useState("");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [methods, setMethods] = useState<PayOption[]>([]);
+  const [method, setMethod] = useState<string>("");
   const dialog = useRef<HTMLDivElement>(null);
   const body = useMemo(() => lines.map(({ key, qty }) => ({ key, qty })), [lines]);
   const api = `/api/public/store/${token}/checkout`;
@@ -108,6 +116,10 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
         } else {
           setQuote(d.quote);
           setCodeError(d.codeError ?? null);
+          if (Array.isArray(d.methods)) {
+            setMethods(d.methods);
+            setMethod((m) => (d.methods.some((x: PayOption) => x.id === m) ? m : d.methods[0]?.id ?? ""));
+          }
           setAccount(d.account ?? null);
           setError(null);
         }
@@ -163,7 +175,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, rate: quote?.shippingRateId ?? rate, buyer, code: codeError ? "" : code }) });
+      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, rate: quote?.shippingRateId ?? rate, buyer, code: codeError ? "" : code, method }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.url) {
         setError(d.error || t("Something went wrong. Please try again."));
@@ -362,6 +374,22 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
         {quote && <p className="m-0 text-xs text-[#5a5270]">{t("You pay in US dollars")}: ${quote.total.toFixed(2)}</p>}
         {quote?.tax && quote.taxIncluded ? <p className="m-0 text-xs text-[#5a5270]">{t("Includes")} {quote.taxName || t("tax")} {quote.taxRate}%: {money(quote.tax)}</p> : null}
         {quote?.dutiesNote ? <p className="m-0 text-xs text-[#5a5270]">{t(quote.dutiesNote)}</p> : null}
+        {methods.length > 0 && !mustSignIn && (
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1 text-sm font-semibold">{t("Payment")}</legend>
+            {methods.map((m) => (
+              <label key={m.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2 text-sm transition ${method === m.id ? "border-[#1b1722] bg-[#f7f5fb] ring-1 ring-[#1b1722]" : "border-[#e5e0ee] hover:border-[#c9c0dc]"}`}>
+                <input type="radio" name="pay-method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="size-4 accent-[#1b1722]" />
+                <span aria-hidden className="text-lg">{PAY_ICON[m.id] ?? "💳"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{t(m.label)}</span>
+                  {m.note && <span className="block text-xs text-[#5a5270]">{t(m.note)}</span>}
+                </span>
+              </label>
+            ))}
+            <p className="m-0 flex items-center gap-1.5 text-xs text-[#5a5270]">🔒 {t("Payments are processed securely. We never see your card details.")}</p>
+          </fieldset>
+        )}
         {error && <p role="alert" className="m-0 rounded-xl bg-[#fde8e8] p-3 text-sm text-[#8a1c1c]">{error}</p>}
 
         {mustSignIn ? (
@@ -373,9 +401,17 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
           type="button"
           disabled={!ready || busy}
           onClick={pay}
-          className="min-h-[52px] rounded-2xl bg-[#ffc439] text-base font-bold text-[#111] disabled:opacity-50"
+          className={`min-h-[52px] rounded-2xl text-base font-bold disabled:opacity-50 ${!method || method === "paypal" ? "bg-[#ffc439] text-[#111]" : "bg-[#1b1722] text-white"}`}
         >
-          {busy ? t("Opening PayPal…") : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
+          {busy
+            ? t("Please wait…")
+            : method === "cod" || method === "manual"
+              ? t("Place order")
+              : method === "stripe"
+                ? t("Pay by card")
+                : method === "razorpay"
+                  ? t("Pay with UPI or card")
+                  : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
         </button>
         )}
       </div>

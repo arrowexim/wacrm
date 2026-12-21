@@ -89,7 +89,7 @@ export function storeMeta(data: StoreData | null, title?: string, description?: 
 }
 
 /** The store behind a link for checkout: who sells, and whether this visitor may buy. */
-export async function checkoutLink(token: string): Promise<{ accountId: string; title: string; locked: boolean } | null> {
+export async function checkoutLink(token: string): Promise<{ accountId: string; title: string; locked: boolean; rates: { code: string; rate: number }[] } | null> {
   const link = await readLink(token)
   if (!link?.enabled) return null
   const prefs = ((link.store_content ?? {}) as { prefs?: { password_hash?: string; password_on?: boolean; title?: string } }).prefs
@@ -103,7 +103,15 @@ export async function checkoutLink(token: string): Promise<{ accountId: string; 
     const { data } = await supabaseAdmin().from('accounts').select('name').eq('id', link.account_id).maybeSingle()
     title = (data?.name as string | undefined) || 'Store'
   }
-  return { accountId: link.account_id, title: title.slice(0, 120), locked }
+  // The store's own exchange rates (Markets), for providers that charge in another currency.
+  const cur = ((link.store_content ?? {}) as { markets?: { currencies?: unknown } }).markets?.currencies
+  const rates = Array.isArray(cur)
+    ? cur.flatMap((c) => {
+        const o = (c ?? {}) as { code?: unknown; rate?: unknown }
+        return typeof o.code === 'string' && typeof o.rate === 'number' && o.rate > 0 ? [{ code: o.code.toUpperCase(), rate: o.rate }] : []
+      })
+    : []
+  return { accountId: link.account_id, title: title.slice(0, 120), locked, rates }
 }
 
 /** Link prefix for a store's pages: "" when the buyer is on the store's own domain. */

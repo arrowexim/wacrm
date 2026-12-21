@@ -15,6 +15,7 @@ import { Pill, SearchBox, Tabs, csv, download, storeSend, tableStyles } from "./
 import { cn } from "@/lib/utils";
 
 type View = "all" | "unfulfilled" | "unpaid" | "done";
+const PAID_BY: Record<string, string> = { paypal: "PayPal", stripe: "card (Stripe)", razorpay: "Razorpay", cod: "cash on delivery", manual: "bank / UPI transfer" };
 const when = (s: string, time = false) => (s ? new Date(s).toLocaleString(undefined, time ? { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }) : "");
 const label = (s: string) => s.toLowerCase().replace(/_/g, " ");
 
@@ -137,6 +138,14 @@ export function StoreOrderPage({ id }: { id: string }) {
 
   const number = w?.number ?? o?.number ?? "";
   const ship = w?.ship_to;
+  async function markPaid() {
+    if (!w || !confirm(`Mark order ${w.number} as paid? Do this only when the money is in your account.`)) return;
+    if (await storeSend(`/api/site/orders/${w.id}`, { action: "mark-paid" })) {
+      toast.success("Marked as paid");
+      void reload();
+    }
+  }
+
   async function saveWeb() {
     if (!w) return;
     const body: Record<string, unknown> = {};
@@ -178,7 +187,7 @@ export function StoreOrderPage({ id }: { id: string }) {
                     </li>
                   ))}
             </ul>
-            {w && w.status === "paid" && (
+            {w && (w.status === "paid" || (w.status === "awaiting_payment" && w.provider === "cod")) && (
               <div className="flex flex-wrap items-end gap-2 border-t border-black/5 p-4 dark:border-white/10">
                 <label className="flex flex-col gap-1 text-[13px] font-medium">
                   Fulfilment
@@ -200,7 +209,12 @@ export function StoreOrderPage({ id }: { id: string }) {
           </section>
 
           <section className={cn(card, "p-4")}>
-            <div className="mb-3 flex items-center gap-2"><Pill tone={o?.paid ? "grey" : "yellow"}>{o?.paid ? "Paid" : label(o?.payment ?? "")}</Pill></div>
+            <div className="mb-3 flex items-center gap-2">
+              <Pill tone={o?.paid ? "grey" : "yellow"}>{o?.paid ? "Paid" : label(o?.payment ?? "")}</Pill>
+              {w?.status === "awaiting_payment" && (
+                <button type="button" className={cn(btnPrimary, "ml-auto")} onClick={markPaid}>Mark as paid</button>
+              )}
+            </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[13px]">
               {w ? (
                 <>
@@ -211,7 +225,7 @@ export function StoreOrderPage({ id }: { id: string }) {
                   {Number(w.duties ?? 0) > 0 && <><dt>Import duties</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.duties))}</dd></>}
                   <dt>Payment fee</dt><dd className="m-0 text-right tabular-nums">{money(Number(w.fee ?? 0))}</dd>
                   <dt className="font-semibold">Total</dt><dd className="m-0 text-right font-semibold tabular-nums">{money(Number(w.total))}</dd>
-                  <dt className={muted}>Paid by PayPal</dt><dd className={cn("m-0 text-right tabular-nums", muted)}>{w.status === "paid" ? money(Number(w.total)) : "—"}</dd>
+                  <dt className={muted}>{w.status === "paid" ? `Paid by ${PAID_BY[w.provider ?? "paypal"]}` : `Payment: ${PAID_BY[w.provider ?? "paypal"]}`}</dt><dd className={cn("m-0 text-right tabular-nums", muted)}>{w.status === "paid" ? money(Number(w.total)) : "—"}</dd>
                 </>
               ) : (
                 <>
@@ -255,7 +269,7 @@ export function StoreAbandoned() {
   async function check(id: string) {
     const d = await storeSend(`/api/site/orders/${id}`, { action: "check" });
     if (d) {
-      toast.success(d.status === "paid" ? "PayPal confirmed the payment." : `PayPal says: ${d.status}`);
+      toast.success(d.status === "paid" ? "Payment confirmed." : `Payment status: ${d.status}`);
       void reload();
     }
   }

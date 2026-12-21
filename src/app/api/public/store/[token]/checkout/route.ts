@@ -6,7 +6,9 @@ import { quoteOrder, QuoteError } from '@/lib/sales/pricing'
 import { resolveCatalogItems } from '@/lib/sales/catalog'
 import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/store/checkout'
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
-import { loadPayments, loadStoreSettings, publicOrigin } from '@/lib/store/orders'
+import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMethod } from '@/lib/store/orders'
+import { alertOwner } from '@/lib/sales/owner-alert'
+import { chargeIn, createRazorpayLink, createStripeSession } from '@/lib/store/providers'
 import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
 import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
 import { cookies } from 'next/headers'
@@ -41,7 +43,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   const db = supabaseAdmin()
   const payments = await loadPayments(db, link.accountId)
-  if (!payments.enabled || !payments.creds) return NextResponse.json({ error: 'Online payment is not open on this store yet. Send your order on WhatsApp instead.' }, { status: 409 })
+  if (!payments.enabled) return NextResponse.json({ error: 'Online payment is not open on this store yet. Send your order on WhatsApp instead.' }, { status: 409 })
+  const methods = payments.methods.map((id) => ({
+    id,
+    label: id === 'manual' ? payments.manual!.title : METHOD_LABEL[id],
+    note: id === 'cod' ? payments.cod!.note : id === 'manual' ? 'You will see the payment details after you place the order.' : '',
+  }))
 
   const settings = await loadStoreSettings(db, link.accountId)
   const jar = await cookies()
@@ -52,6 +59,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
     })
     quote = quoteOrder(order)
+    // The bulk discount is a store's own choice (off unless turned on).
+    if (!settings.shipping.volume_discounts) quote = { ...quote, discountPct: 0, discount: 0 }
   } catch (e) {
     if (e instanceof CheckoutError || e instanceof QuoteError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
@@ -71,11 +80,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     return NextResponse.json({
       quote: final,
       codeError,
+      methods,
       account: settings.customers.mode === 'off' ? null : { mode: settings.customers.mode, signedIn: Boolean(customer), welcome: settings.customers.welcome, customer: customer ? { email: customer.email, name: customer.name, phone: customer.phone, address: customer.address } : null },
     })
   }
   if (code && codeError) return NextResponse.json({ error: codeError }, { status: 400 })
   if (settings.customers.mode === 'required' && !customer) return NextResponse.json({ error: 'Please sign in to your account to place an order.', signIn: true }, { status: 401 })
+
+  const method = (typeof body?.method === 'string' && (payments.methods as string[]).includes(body.method) ? body.method : payments.methods[0]) as PayMethod
 
   let buyer
   try {
@@ -108,6 +120,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       ship_to: buyer.shipTo,
       note: buyer.note,
       store_token: token,
+      provider: method,
+      ...(method === 'cod' || method === 'manual' ? { status: 'awaiting_payment' } : {}),
       ...(final.code ? { discount_code: final.code } : {}),
   }
   const extra = { tax: final.tax, tax_included: final.taxIncluded, duties: final.duties, ...(customer ? { customer_id: customer.id } : {}) }
@@ -126,23 +140,64 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     await db.from('store_customers').update({ name: buyer.name, phone: buyer.phone, address: buyer.shipTo }).eq('id', customer.id)
   }
   const base = `${publicOrigin(request)}/c/${token}/checkout`
+  const back = `${base}/return?o=${row.id}`
+
+  // Cash on delivery or a transfer: the order is placed; the merchant confirms payment later.
+  if (method === 'cod' || method === 'manual') {
+    await alertOwner({
+      accountId: link.accountId,
+      kind: 'order',
+      priority: 'high',
+      title: `New website order ${number}: $${final.total.toFixed(2)} (${METHOD_LABEL[method]})`,
+      message: `${buyer.name}${buyer.shipTo.country ? ` (${buyer.shipTo.country})` : ''} ordered and will pay ${method === 'cod' ? 'cash on delivery' : 'by transfer'}. Mark it paid in Online store → Orders when the money arrives.`,
+      click: '/store/orders',
+    }).catch(() => undefined)
+    return NextResponse.json({ url: back, number })
+  }
+
+  const fail = async (who: string, e: unknown) => {
+    console.error(`[checkout] ${who} failed`, e)
+    await db.from('store_orders').update({ status: 'failed', note: (e instanceof Error ? e.message : String(e)).slice(0, 1000), updated_at: new Date().toISOString() }).eq('id', row.id)
+    return NextResponse.json({ error: `${who} could not start the payment. Please try again, or send your order on WhatsApp.` }, { status: 502 })
+  }
+
+  if (method === 'stripe') {
+    try {
+      const s = await createStripeSession(payments.stripe!, { total: final.total, currency: 'USD', reference: number, brand: link.title, email: buyer.email, successUrl: back, cancelUrl: `${back}&cancel=1` })
+      await db.from('store_orders').update({ provider_order_id: s.id, charged_currency: 'USD', charged_amount: final.total, updated_at: new Date().toISOString() }).eq('id', row.id)
+      return NextResponse.json({ url: s.url, number })
+    } catch (e) {
+      return fail('Stripe', e)
+    }
+  }
+
+  if (method === 'razorpay') {
+    try {
+      // Razorpay works best in rupees: charge INR when the store has an INR rate in Markets.
+      const charge = chargeIn(final.total, link.rates.some((r) => r.code === 'INR') ? 'INR' : 'USD', link.rates)
+      const l = await createRazorpayLink(payments.razorpay!, { total: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, callbackUrl: back })
+      await db.from('store_orders').update({ provider_order_id: l.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
+      return NextResponse.json({ url: l.url, number })
+    } catch (e) {
+      return fail('Razorpay', e)
+    }
+  }
+
   try {
     const paypal = await createPaypalOrder(
-      payments.creds,
+      payments.creds!,
       buildPaypalOrder(final, {
         reference: number,
         brand: link.title,
         shipTo: buyer.shipTo,
-        returnUrl: `${base}/return?o=${row.id}`,
-        cancelUrl: `${base}/return?o=${row.id}&cancel=1`,
+        returnUrl: back,
+        cancelUrl: `${back}&cancel=1`,
       }),
       `store-${row.id}`,
     )
     await db.from('store_orders').update({ provider_order_id: paypal.id, updated_at: new Date().toISOString() }).eq('id', row.id)
     return NextResponse.json({ url: paypal.approveUrl, number })
   } catch (e) {
-    console.error('[checkout] paypal failed', e)
-    await db.from('store_orders').update({ status: 'failed', note: (e instanceof Error ? e.message : String(e)).slice(0, 1000), updated_at: new Date().toISOString() }).eq('id', row.id)
-    return NextResponse.json({ error: 'PayPal could not start the payment. Please try again, or send your order on WhatsApp.' }, { status: 502 })
+    return fail('PayPal', e)
   }
 }

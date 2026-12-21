@@ -185,6 +185,10 @@ export function StoreShipping() {
           <label className="flex flex-col gap-1 text-[13px] font-medium">Fee name<input value={s.fee_label} onChange={(e) => setS({ ...s, fee_label: e.target.value })} className={inputCls} /></label>
         </div>
         <p className={cn("m-0 text-[12px]", muted)}>Set the payment fee to 0 to stop charging it.</p>
+        <label className="flex items-start gap-2 text-[13px]">
+          <input type="checkbox" checked={!!s.volume_discounts} onChange={(e) => setS({ ...s, volume_discounts: e.target.checked })} className="mt-0.5 size-4" />
+          <span><span className="font-medium">Bulk discount</span><span className={cn("block text-[12px]", muted)}>3% off at 10 pieces, 6% at 25, 10% at 50 and 15% at 100, on any mix of products.</span></span>
+        </label>
       </Section>
 
       <Section icon={MapPin} title="Test a checkout" sub="What a buyer sees, with the settings above (before saving too).">

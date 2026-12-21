@@ -57,21 +57,28 @@ export interface ShippingSettings {
   /** Payment / handling fee, % of the order. */
   fee_pct: number
   fee_label: string
+  /** Bulk discount by pieces in the basket (3% at 10, up to 15% at 100). Off for new stores. */
+  volume_discounts: boolean
 }
 
+// A new store's starting point: free standard shipping worldwide, no fee,
+// no bulk discount. The merchant sets real rates in Settings → Shipping.
+// (Stores that existed before migration 118 had their old settings written
+// out in full, so this never changes what they charge.)
 export const DEFAULT_SHIPPING: ShippingSettings = {
   zones: [
     {
       id: 'world',
       name: 'Worldwide',
       countries: ['*'],
-      rates: [{ id: 'express', name: 'Express (DHL / FedEx)', kind: 'flat', price: 59, per_kg: 0, min_subtotal: null, max_subtotal: null, free_over: null, days: '5-7 days' }],
+      rates: [{ id: 'standard', name: 'Standard shipping', kind: 'free', price: 0, per_kg: 0, min_subtotal: null, max_subtotal: null, free_over: null, days: '5-10 days' }],
     },
   ],
-  processing: '3-4 working days',
+  processing: '1-2 working days',
   pickup: { enabled: false, name: 'Pick up from our store', address: '', note: '' },
-  fee_pct: 7,
+  fee_pct: 0,
   fee_label: 'Payment fee',
+  volume_discounts: false,
 }
 
 export function cleanShipping(raw: unknown): ShippingSettings {
@@ -110,6 +117,7 @@ function pickRest(r: Record<string, unknown>): Partial<ShippingSettings> {
   const out: Partial<ShippingSettings> = {}
   if (typeof r.processing === 'string') out.processing = str(r.processing, 60)
   if (r.fee_pct !== undefined) out.fee_pct = num(r.fee_pct, 0, 20, DEFAULT_SHIPPING.fee_pct)
+  if (typeof r.volume_discounts === 'boolean') out.volume_discounts = r.volume_discounts
   if (typeof r.fee_label === 'string') out.fee_label = str(r.fee_label, 40) || DEFAULT_SHIPPING.fee_label
   if (r.pickup && typeof r.pickup === 'object') {
     const p = r.pickup as Record<string, unknown>
