@@ -607,7 +607,8 @@ export function WhatsAppConfig() {
           onConnected={() => { if (accountId) void fetchConfig(accountId); }}
         />
 
-        {/* Connection Status */}
+        {/* Connection Status (only once something is set up; before that the connect card says it all) */}
+        {(config || showManual || connectionStatus === 'connected') && (
         <Alert className="bg-card border-border">
           <div className="flex items-center gap-2">
             {connectionStatus === 'connected' ? (
@@ -643,6 +644,7 @@ export function WhatsAppConfig() {
           )}
           {connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
         </Alert>
+        )}
 
         {/* Registration Status — the "is it actually live?" check.
             Credentials being valid is necessary but not sufficient;
@@ -993,8 +995,34 @@ export function WhatsAppConfig() {
         </>)}
       </div>
 
-      {/* Setup Instructions Sidebar */}
+      {/* Sidebar: what you need (one-click), or the developer steps (manual setup) */}
       <div>
+        {!(config || showManual) ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-foreground text-base">Before you start</CardTitle>
+              <CardDescription className="text-muted-foreground">It takes about 2 minutes. No codes to copy.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <ul className="m-0 list-none space-y-3 p-0">
+                {[
+                  ['Your Facebook login', 'You sign in on Facebook’s own page. We never see your password.'],
+                  ['A phone number for WhatsApp', 'The number on your WhatsApp Business app, or a new number that can get a code by SMS or call.'],
+                  ['Your business name', 'As you want buyers to see it on WhatsApp.'],
+                ].map(([a, b]) => (
+                  <li key={a} className="flex gap-3">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                    <span><span className="block font-medium text-foreground">{a}</span><span className="text-muted-foreground">{b}</span></span>
+                  </li>
+                ))}
+              </ul>
+              <div className="rounded-xl bg-muted/60 p-3 text-muted-foreground">
+                <p className="m-0 font-medium text-foreground">After you connect</p>
+                <p className="m-0 mt-1">Every WhatsApp chat lands in your WhatsApp inbox, and your AI agent can reply. Make a message template in Settings → Templates so you can message buyers first.</p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
         <Card>
           <CardHeader>
             <CardTitle className="text-foreground text-base">{t('setupInstructions')}</CardTitle>
@@ -1086,6 +1114,7 @@ export function WhatsAppConfig() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
     </div>
     </section>

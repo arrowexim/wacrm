@@ -1888,7 +1888,7 @@
     },
     "whatsapp": {
       "title": "WhatsApp connection",
-      "description": "Connect your Meta WhatsApp Business API. Credentials, webhook, and setup steps all live here.",
+      "description": "Connect your WhatsApp Business number in about 2 minutes. Every chat then lands in your WhatsApp inbox.",
       "tokenCorrupted": "Stored token can't be decrypted",
       "resetting": "Resetting...",
       "resetConfig": "Reset Configuration",
