@@ -4,7 +4,8 @@
 // and internal notes only the team sees (never sent to WhatsApp).
 
 import { useCallback, useEffect, useState } from "react";
-import { AlarmClock, Loader2, StickyNote, Trash2 } from "lucide-react";
+import { AlarmClock, Loader2, Phone, StickyNote, Trash2 } from "lucide-react";
+import { useCalls } from "@/components/calls/call-dock";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -163,5 +164,28 @@ export function NotesButton({ conversationId, names }: { conversationId: string;
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+/** Call the buyer on WhatsApp, or ask for permission to call first. */
+export function CallMenu({ conversationId, who }: { conversationId: string; who: string }) {
+  const { callChat, busy } = useCalls();
+  async function ask() {
+    const r = await fetch("/api/whatsapp/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "permission", conversation_id: conversationId }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return toast.error(d.error || "Could not ask.");
+    toast.success("Asked the buyer. When they allow it, you can call them.");
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger title="WhatsApp call" aria-label="WhatsApp call" disabled={busy} className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50">
+        <Phone className="h-3.5 w-3.5" />
+        <span className="hidden lg:inline">Call</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="border-border bg-popover">
+        <DropdownMenuItem onClick={() => void callChat(conversationId, who)} className="text-sm">Call {who} now</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void ask()} className="text-sm">Ask permission to call</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

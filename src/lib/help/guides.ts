@@ -78,6 +78,12 @@ export const GUIDES: Guide[] = [
       'Assign the chat to a teammate, or let the AI agent answer.',
     ],
     options: [
+      { name: '+ → Send products', what: 'Send product cards from your WhatsApp catalog: one, up to 30, or the whole catalog. Buyers add to cart and the order lands in Stores → Orders. Set it up in Settings → WhatsApp → WhatsApp shop.' },
+      { name: '+ → Send a form', what: 'Send a form the buyer fills in inside WhatsApp (quote, booking, feedback, delivery details). Make forms in Settings → WhatsApp → Forms.' },
+      { name: 'Attach → Saved media', what: 'Price lists, catalogues and photos saved once, sent in two taps.' },
+      { name: 'Notes (chat header)', what: 'Notes only your team sees, never sent to the buyer.' },
+      { name: 'Snooze (chat header)', what: 'Hide a chat until later; it comes back sooner if the buyer writes. See them under the Snoozed filter.' },
+      { name: 'Call (chat header)', what: 'Call the buyer on WhatsApp, or ask their permission first. Incoming calls ring at the bottom right; turn calling on in Settings → WhatsApp → WhatsApp calling.' },
       { name: 'Filters (All, Unread, Waiting for reply, Unassigned)', what: 'Show only the chats you need to act on.' },
       { name: 'Templates', what: 'Approved WhatsApp messages. Needed to message someone who has not written to you in the last 24 hours.' },
       { name: 'Quick replies', what: 'Saved answers you send with one tap.' },

@@ -23,6 +23,7 @@ import {
   ShoppingBag,
   Store,
   FolderOpen,
+  ClipboardList,
   Plus,
   MessageSquareDashed,
   Zap,
@@ -59,6 +60,7 @@ import {
 import { validateInteractivePayload, type AnyInteractivePayload } from "@/lib/whatsapp/interactive";
 import { ProductPicker } from "./product-picker";
 import { MediaLibrary } from "./media-library";
+import { FormPicker } from "./form-picker";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
 
@@ -153,6 +155,7 @@ export function MessageComposer({
   const [text, setText] = useState("");
   const [productsOpen, setProductsOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [formsOpen, setFormsOpen] = useState(false);
   const insertOrderForm = async () => {
     try {
       const r = await fetch(`/api/leads/order-link?conversationId=${encodeURIComponent(conversationId)}`);
@@ -760,6 +763,10 @@ export function MessageComposer({
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setFormsOpen(true)}>
+                <ClipboardList className="mr-2 h-4 w-4" />
+                Send a form
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setProductsOpen(true)}>
                 <Store className="mr-2 h-4 w-4" />
                 Send products
@@ -904,6 +911,7 @@ export function MessageComposer({
           setDraft({ kind: it.kind, mediaUrl: it.url, path: "", filename: it.name, caption: "" });
         }}
       />
+      <FormPicker open={formsOpen} onOpenChange={setFormsOpen} onSend={(p) => onSendInteractive(p, replyTo?.id)} />
       <ProductPicker open={productsOpen} onOpenChange={setProductsOpen} onSend={(p) => onSendInteractive(p, replyTo?.id)} />
       <QuickReplyPicker
         open={quickReplyOpen}

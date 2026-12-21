@@ -104,6 +104,20 @@ export interface InteractiveCatalogPayload {
 /** What the inbox shows for a shop message (never sent to WhatsApp). */
 export interface ShopPreviewItem { name: string; image?: string | null; price?: string | null }
 
+/** A WhatsApp Form (Meta Flow) the buyer opens and fills in inside the chat. */
+export interface InteractiveFormPayload {
+  kind: 'form'
+  body: string
+  header?: undefined
+  footer?: string
+  form_id: string
+  flow_id: string
+  /** Button text, up to 30 characters. */
+  cta: string
+  /** Form title, for the inbox only. */
+  title?: string
+}
+
 export const SHOP_LIMITS = { maxProducts: 30, maxSections: 10, sectionTitleMax: 24 } as const
 
 /** Reply buttons or a list: what the flow and automation builders make. */
@@ -114,8 +128,11 @@ export type InteractiveMessagePayload =
 /** WhatsApp shop messages, sent from the inbox. */
 export type ShopMessagePayload = InteractiveProductPayload | InteractiveProductListPayload | InteractiveCatalogPayload
 
+/** Anything that is not reply buttons or a list. */
+export type RichMessagePayload = ShopMessagePayload | InteractiveFormPayload
+
 /** Anything the inbox can send as an interactive message. */
-export type AnyInteractivePayload = InteractiveMessagePayload | ShopMessagePayload
+export type AnyInteractivePayload = InteractiveMessagePayload | RichMessagePayload
 
 export type InteractiveValidation =
   | { ok: true }
@@ -293,6 +310,12 @@ export function validateInteractivePayload(
     return ok()
   }
   if (p.kind === 'catalog') return ok()
+  if (p.kind === 'form') {
+    const x = p as InteractiveFormPayload
+    if (!idOk(x.flow_id) || !idOk(x.form_id)) return fail('Publish the form first.')
+    if (typeof x.cta !== 'string' || !x.cta.trim() || x.cta.length > 30) return fail('The form button needs a label of up to 30 characters.')
+    return ok()
+  }
 
   return fail('Interactive message must be reply buttons or a list.')
 }
@@ -309,5 +332,6 @@ export function interactivePayloadPreviewText(
   if (payload.kind === 'product') return '[product]'
   if (payload.kind === 'product_list') return '[products]'
   if (payload.kind === 'catalog') return '[catalog]'
+  if (payload.kind === 'form') return '[form]'
   return payload.kind === 'buttons' ? '[buttons]' : '[list]'
 }

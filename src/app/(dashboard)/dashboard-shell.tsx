@@ -13,6 +13,7 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { WelcomeTour } from "@/components/help/help";
+import { CallProvider } from "@/components/calls/call-dock";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -89,7 +90,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <DashboardShellInner>{children}</DashboardShellInner>
+      <CallProvider>
+        <DashboardShellInner>{children}</DashboardShellInner>
+      </CallProvider>
     </AuthProvider>
   );
 }

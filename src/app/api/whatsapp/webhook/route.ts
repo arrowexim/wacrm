@@ -2,6 +2,9 @@ import { UNSUPPORTED_TEXT } from '@/lib/whatsapp/unsupported'
 import { orderLines, orderSummary, type WaOrder } from '@/lib/whatsapp/shop'
 import { createWhatsAppOrder } from '@/lib/whatsapp/shop-orders'
 import { wakeSnoozedConversation } from '@/lib/conversations/reopen'
+import { answersText, parseAnswers } from '@/lib/whatsapp/forms'
+import { saveFormResponse } from '@/lib/whatsapp/form-responses'
+import { callLogText, callUpdate, type CallEvent } from '@/lib/whatsapp/calling'
 import { NextResponse, after } from 'next/server'
 import { captureWhatsAppLead } from '@/lib/leads'
 import { markLeadReply } from '@/lib/leads/lead-ops'
@@ -89,9 +92,11 @@ interface WhatsAppMessage {
    * to advance the per-contact run.
    */
   interactive?: {
-    type: 'button_reply' | 'list_reply'
+    type: 'button_reply' | 'list_reply' | 'nfm_reply'
     button_reply?: { id: string; title: string }
     list_reply?: { id: string; title: string; description?: string }
+    /** A WhatsApp Form (Flow) the buyer filled in. */
+    nfm_reply?: { name?: string; body?: string; response_json?: string }
   }
   /**
    * Set when the customer taps a QUICK_REPLY button on a *template*
@@ -147,6 +152,8 @@ interface WhatsAppWebhookEntry {
         parent_user_id?: string
       }>
       messages?: WhatsAppMessage[]
+      /** WhatsApp Business Calling events (migration 123). */
+      calls?: CallEvent[]
       /**
        * `smb_message_echoes` (coexistence): messages the business sent
        * itself from the WhatsApp Business app on its phone. `to` is the
@@ -377,6 +384,11 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       // Replies the business typed in the WhatsApp Business app on its
       // phone. Saved as the team's own messages so the inbox shows them
       // and the AI stays quiet while a person is talking to the buyer.
+      if (value.calls?.length) {
+        await handleCalls(value.metadata?.phone_number_id, value.calls)
+        continue
+      }
+
       if (value.message_echoes?.length) {
         await handleMessageEchoes(value.metadata?.phone_number_id, value.message_echoes)
         continue
@@ -458,6 +470,51 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         )
       }
     }
+  }
+}
+
+/**
+ * WhatsApp calls: log each call, ring the inbox (the row is on realtime),
+ * and write a line in the chat when it ends. Never throws.
+ */
+async function handleCalls(phoneNumberId: string | undefined, calls: CallEvent[]) {
+  try {
+    const accountId = await resolveAccountForPhoneNumber(phoneNumberId)
+    if (!accountId) return
+    const { data: cfg } = await supabaseAdmin().from('whatsapp_config').select('user_id').eq('account_id', accountId).maybeSingle()
+    const ownerId = (cfg?.user_id as string | undefined) ?? null
+    for (const e of calls) {
+      if (!e?.id) continue
+      const db = supabaseAdmin()
+      const { data: existing } = await db.from('whatsapp_calls').select('id, direction, contact_id, conversation_id').eq('account_id', accountId).eq('call_id', e.id).maybeSingle()
+      const inbound = existing ? existing.direction === 'inbound' : (e.direction ?? '').toUpperCase() !== 'BUSINESS_INITIATED'
+      let contactId = (existing?.contact_id as string | null) ?? null
+      let conversationId = (existing?.conversation_id as string | null) ?? null
+      if (!existing && inbound && e.from && ownerId) {
+        const identity = resolveInboundIdentity({ from: e.from } as WhatsAppMessage)
+        if (hasUsableIdentity(identity)) {
+          const c = await findOrCreateContact(accountId, ownerId, identity)
+          if (c) {
+            contactId = c.contact.id
+            const conv = await findOrCreateConversation(accountId, ownerId, c.contact.id)
+            conversationId = conv?.conversation?.id ?? null
+          }
+        }
+      }
+      const patch = callUpdate(e, inbound)
+      if (existing) await db.from('whatsapp_calls').update(patch).eq('id', existing.id)
+      else await db.from('whatsapp_calls').insert({ account_id: accountId, call_id: e.id, direction: inbound ? 'inbound' : 'outbound', from_phone: e.from ?? null, contact_id: contactId, conversation_id: conversationId, ...patch })
+      if ((e.event ?? '').toLowerCase() === 'terminate' && conversationId) {
+        const text = callLogText(String(patch.status), inbound, (patch.duration_seconds as number | undefined) ?? null)
+        await db.from('messages').upsert(
+          { conversation_id: conversationId, sender_type: inbound ? 'customer' : 'agent', content_type: 'text', content_text: text, message_id: `call:${e.id}`, status: inbound ? 'delivered' : 'sent' },
+          { onConflict: 'conversation_id,message_id', ignoreDuplicates: true },
+        )
+        await db.from('conversations').update({ last_message_text: text, last_message_at: new Date().toISOString() }).eq('id', conversationId)
+      }
+    }
+  } catch (err) {
+    console.warn('[calls] webhook failed', err)
   }
 }
 
@@ -910,6 +967,20 @@ async function processMessage(
   // trigger installed in migration 003).
   await flagBroadcastReplyIfAny(accountId, contactRecord.id)
 
+  // A filled-in WhatsApp Form: keep the answers.
+  if (message.type === 'interactive' && message.interactive?.nfm_reply) {
+    const { token, answers } = parseAnswers(message.interactive.nfm_reply.response_json)
+    await saveFormResponse(supabaseAdmin(), {
+      accountId,
+      token,
+      answers,
+      messageId: message.id,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      contactName: (contactRecord as { name?: string | null }).name ?? null,
+    })
+  }
+
   // A cart from the WhatsApp catalog becomes a store order waiting for payment.
   if (message.type === 'order' && message.order) {
     await createWhatsAppOrder(supabaseAdmin(), {
@@ -988,7 +1059,7 @@ async function processMessage(
         },
       })
   // A cart is an order, not a question: no bot or AI reply to it.
-  const contentConsumed = flowConsumed || automationConsumed || message.type === 'order'
+  const contentConsumed = flowConsumed || automationConsumed || message.type === 'order' || !!message.interactive?.nfm_reply
 
   const automationTriggers: (
     | 'new_contact_created'
@@ -1278,6 +1349,11 @@ async function parseMessageContent(
       // Use the human-readable title as contentText so the inbox bubble
       // renders the tap legibly ("Existing customer"), and stash the
       // stable id separately so the Flows engine can route on it.
+      if (message.interactive?.nfm_reply) {
+        // A WhatsApp Form came back: show the answers; they are saved after the message (saveFormResponse).
+        const { answers } = parseAnswers(message.interactive.nfm_reply.response_json)
+        return { ...empty, contentText: answersText(answers) }
+      }
       const reply =
         message.interactive?.button_reply ?? message.interactive?.list_reply
       if (reply?.id) {

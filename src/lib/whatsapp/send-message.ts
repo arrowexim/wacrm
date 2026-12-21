@@ -35,6 +35,7 @@ import {
   interactivePayloadPreviewText,
   type AnyInteractivePayload,
 } from '@/lib/whatsapp/interactive';
+import { formToken } from '@/lib/whatsapp/forms';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
 import {
@@ -374,6 +375,19 @@ export async function sendMessageToConversation(
     }
     if (messageType === 'interactive') {
       const p = interactivePayload!;
+      if (p.kind === 'form') {
+        const interactive: Record<string, unknown> = {
+          type: 'flow',
+          body: { text: p.body },
+          ...(p.footer ? { footer: { text: p.footer } } : {}),
+          action: {
+            name: 'flow',
+            parameters: { flow_message_version: '3', flow_token: formToken(p.form_id), flow_id: p.flow_id, flow_cta: p.cta.slice(0, 30), flow_action: 'navigate', flow_action_payload: { screen: 'FORM' } },
+          },
+        };
+        const result = await sendShopMessage({ phoneNumberId: config.phone_number_id, accessToken, to: phone, interactive, contextMessageId });
+        return result.messageId;
+      }
       if (p.kind === 'product' || p.kind === 'product_list' || p.kind === 'catalog') {
         const interactive: Record<string, unknown> =
           p.kind === 'product'

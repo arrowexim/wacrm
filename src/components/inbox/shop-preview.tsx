@@ -3,14 +3,27 @@
 // How a WhatsApp shop message looks in the inbox: the product cards the
 // buyer sees, or the "View catalog" message.
 
-import { ShoppingBag, Store } from "lucide-react";
-import type { ShopMessagePayload } from "@/lib/whatsapp/interactive";
+import { ClipboardList, ShoppingBag, Store } from "lucide-react";
+import type { RichMessagePayload, ShopMessagePayload } from "@/lib/whatsapp/interactive";
 
-export function isShopPayload(p: { kind: string }): p is ShopMessagePayload {
-  return p.kind === "product" || p.kind === "product_list" || p.kind === "catalog";
+export function isShopPayload(p: { kind: string }): p is RichMessagePayload {
+  return p.kind === "product" || p.kind === "product_list" || p.kind === "catalog" || p.kind === "form";
 }
 
-export function ShopPreview({ payload }: { payload: ShopMessagePayload }) {
+export function ShopPreview({ payload }: { payload: RichMessagePayload }) {
+  if (payload.kind === "form") {
+    return (
+      <div className="flex min-w-[220px] max-w-[300px] flex-col gap-2">
+        {payload.body && <p className="m-0 whitespace-pre-wrap text-sm">{payload.body}</p>}
+        <div className="flex items-center justify-center gap-1.5 border-t pt-2 text-sm font-medium text-primary"><ClipboardList className="h-4 w-4" aria-hidden="true" />{payload.cta}</div>
+        <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Form{payload.title ? ` · ${payload.title}` : ""}</span>
+      </div>
+    );
+  }
+  return <ProductsPreview payload={payload} />;
+}
+
+function ProductsPreview({ payload }: { payload: ShopMessagePayload }) {
   const items = payload.preview ?? [];
   return (
     <div className="flex min-w-[220px] max-w-[300px] flex-col gap-2">
