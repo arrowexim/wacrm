@@ -290,7 +290,7 @@ export function StoreEmpty({
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   title: string;
   text: string;
-  action?: { label: string; href: string };
+  action?: { label: string; href?: string; onClick?: () => void };
   secondary?: { label: string; href: string };
 }) {
   return (
@@ -305,7 +305,7 @@ export function StoreEmpty({
       <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#6b6280] dark:text-[#a59cb8]">{text}</p>
       {(action || secondary) && (
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {action && <Link href={action.href} className={btnPrimary}>{action.label}</Link>}
+          {action && (action.href ? <Link href={action.href} className={btnPrimary}>{action.label}</Link> : <button type="button" onClick={action.onClick} className={btnPrimary}>{action.label}</button>)}
           {secondary && <Link href={secondary.href} className={btn}>{secondary.label}</Link>}
         </div>
       )}

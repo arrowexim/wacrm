@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { BookOpen, ChevronRight, CreditCard, FileText, Globe, Image as ImageIcon, Languages, ListTree, Percent, Plug, Receipt, Search, Settings2, Store, Truck, UserRound, Wallet, type LucideIcon } from "lucide-react";
-import { StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
+import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { money, unify, useStoreData } from "./store-data";
 import { sourceLabel } from "./store-home";
 import { Pill, Tabs, storeSend, tableStyles } from "./store-products";
@@ -86,7 +86,7 @@ export function StoreDiscounts() {
             <label className="flex flex-col gap-1 text-[13px] font-medium">Total uses<input inputMode="numeric" value={f.usage_limit} onChange={(e) => setF({ ...f, usage_limit: e.target.value })} placeholder="No limit" className={inputCls} /></label>
             <label className="flex flex-col gap-1 text-[13px] font-medium">Ends on<input type="date" value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} className={inputCls} /></label>
           </div>
-          <p className={cn("text-[12px]", muted)}>The code comes off the goods after the volume discount. Shipping isn&apos;t discounted.</p>
+          <p className={cn("text-[12px]", muted)}>The code comes off the goods (after any bulk discount). Shipping isn&apos;t discounted.</p>
           <div className="flex gap-2">
             <button type="button" className={btnPrimary} disabled={!f.code.trim() || !f.value} onClick={create}>Save discount</button>
             <button type="button" className={btn} onClick={() => setAdding(false)}>Cancel</button>
@@ -97,10 +97,12 @@ export function StoreDiscounts() {
         {!list ? (
           <p className={cn("p-6 text-[13px]", muted)}>Loading…</p>
         ) : list.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 p-12 text-center">
-            <Percent className="size-8 text-[#8a80a0]" aria-hidden="true" />
-            <p className={cn("text-[13px]", muted)}>No discount codes yet.</p>
-          </div>
+          <StoreEmpty
+            icon={Percent}
+            title="Make your first discount code"
+            text="Create a code like WELCOME10 for a percent or amount off. Set a minimum order, an end date or a use limit, then share it with buyers."
+            action={adding ? undefined : { label: "Create discount", onClick: () => setAdding(true) }}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px]">
