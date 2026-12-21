@@ -139,7 +139,7 @@ function ChatLinkCard({ phone, name }: { phone: string; name: string | null }) {
         <CardDescription>Put these on your website, Instagram bio, packaging, business card or shop counter. Buyers tap or scan and a chat with you opens.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5 text-sm md:grid-cols-[1fr_200px]">
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <label className="flex flex-col gap-1 text-xs font-medium">First message the buyer sends (they can change it)
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} className={`${field} h-10`} /></label>
           <div className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2">
@@ -238,7 +238,7 @@ function ChatWidgetCard({ phone, name }: { phone: string; name: string | null })
         <CardDescription>A green WhatsApp button in the corner of your website. Visitors tap it, see your greeting and start a chat with one tap. Works on Wix, Shopify, WordPress or any site.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5 text-sm md:grid-cols-[1fr_260px]">
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs font-medium">Name at the top
               <input value={w.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} className={`${field} h-10`} /></label>

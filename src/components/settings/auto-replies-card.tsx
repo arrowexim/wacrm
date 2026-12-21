@@ -46,7 +46,7 @@ function Message({ value, onChange, disabled, label }: { value: string; onChange
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        rows={2}
+        rows={3}
         maxLength={AUTO_REPLY_LIMIT}
         className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
       />
