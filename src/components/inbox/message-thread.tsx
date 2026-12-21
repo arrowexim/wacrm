@@ -1112,7 +1112,7 @@ export function MessageThread({
 
           <CallMenu conversationId={conversation.id} who={conversation.contact?.name || conversation.contact?.phone || "the buyer"} />
           <SnoozeMenu conversationId={conversation.id} snoozedUntil={conversation.snoozed_until} />
-          <NotesButton conversationId={conversation.id} names={new Map(profiles.map((p) => [p.user_id, p.full_name]))} />
+          <NotesButton contactId={conversation.contact_id} names={new Map(profiles.map((p) => [p.user_id, p.full_name]))} />
 
           {/* Status dropdown */}
           <DropdownMenu>

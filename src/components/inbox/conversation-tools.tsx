@@ -1,7 +1,7 @@
 "use client";
 
 // Chat header tools, like WATI's team inbox: snooze a chat until later,
-// and internal notes only the team sees (never sent to WhatsApp).
+// and the contact's internal notes (shared with the side panel; never sent to WhatsApp).
 
 import { useCallback, useEffect, useState } from "react";
 import { AlarmClock, Loader2, Phone, StickyNote, Trash2 } from "lucide-react";
@@ -76,9 +76,16 @@ export function SnoozeMenu({ conversationId, snoozedUntil, onChange }: { convers
   );
 }
 
-interface Note { id: string; body: string; created_at: string; author_id: string | null }
+interface Note { id: string; note_text: string; created_at: string; user_id: string | null }
 
-export function NotesButton({ conversationId, names }: { conversationId: string; names: Map<string, string> }) {
+/** Fired when a contact's notes change, so the chat header and the side panel stay in step. */
+export const NOTES_CHANGED = "orchidbird:contact-notes-changed";
+export function announceNotesChanged(contactId: string) {
+  window.dispatchEvent(new CustomEvent(NOTES_CHANGED, { detail: contactId }));
+}
+
+/** The contact's notes: one list, shared with the side panel, the contact page and the AI tools. */
+export function NotesButton({ contactId, names }: { contactId: string | null | undefined; names: Map<string, string> }) {
   const { user, accountId } = useAuth();
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -86,42 +93,42 @@ export function NotesButton({ conversationId, names }: { conversationId: string;
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await createClient().from("conversation_notes").select("id, body, created_at, author_id").eq("conversation_id", conversationId).order("created_at");
-    if (error) {
-      setNotes([]);
-      if (/conversation_notes/.test(error.message)) toast.error("Notes need migration 122.");
-      return;
-    }
-    setNotes((data ?? []) as Note[]);
-  }, [conversationId]);
+    if (!contactId) return setNotes([]);
+    const { data, error } = await createClient().from("contact_notes").select("id, note_text, created_at, user_id").eq("contact_id", contactId).order("created_at", { ascending: false });
+    setNotes(error ? [] : ((data ?? []) as Note[]));
+  }, [contactId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reload for the selected chat
     setNotes(null);
     void load();
-  }, [load]);
+    const onChange = (e: Event) => { if ((e as CustomEvent<string>).detail === contactId) void load(); };
+    window.addEventListener(NOTES_CHANGED, onChange);
+    return () => window.removeEventListener(NOTES_CHANGED, onChange);
+  }, [load, contactId]);
 
   async function add() {
     const body = text.trim();
-    if (!body || !user || !accountId) return;
+    if (!body || !user || !accountId || !contactId) return;
     setBusy(true);
-    const { error } = await createClient().from("conversation_notes").insert({ account_id: accountId, conversation_id: conversationId, author_id: user.id, body: body.slice(0, 4000) });
+    const { error } = await createClient().from("contact_notes").insert({ account_id: accountId, contact_id: contactId, user_id: user.id, note_text: body.slice(0, 4000) });
     setBusy(false);
     if (error) return toast.error("Could not save the note.");
     setText("");
-    await load();
+    announceNotesChanged(contactId);
   }
   async function remove(id: string) {
-    const { error } = await createClient().from("conversation_notes").delete().eq("id", id);
+    if (!contactId) return;
+    const { error } = await createClient().from("contact_notes").delete().eq("id", id);
     if (error) return toast.error("Could not delete the note.");
-    await load();
+    announceNotesChanged(contactId);
   }
 
   const count = notes?.length ?? 0;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} title="Team notes" aria-label="Team notes"
-        className={cn("relative inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-muted", count ? "text-amber-700" : "text-muted-foreground")}>
+      <button type="button" onClick={() => setOpen(true)} disabled={!contactId} title="Notes" aria-label="Notes"
+        className={cn("relative inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs hover:bg-muted disabled:opacity-50", count ? "text-amber-700" : "text-muted-foreground")}>
         <StickyNote className="h-3.5 w-3.5" />
         <span className="hidden lg:inline">Notes</span>
         {count > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">{count}</span>}
@@ -129,8 +136,8 @@ export function NotesButton({ conversationId, names }: { conversationId: string;
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="border-b p-4">
-            <SheetTitle className="flex items-center gap-2"><StickyNote className="h-5 w-5 text-amber-600" />Team notes</SheetTitle>
-            <SheetDescription>Only your team sees these. They are never sent to the buyer.</SheetDescription>
+            <SheetTitle className="flex items-center gap-2"><StickyNote className="h-5 w-5 text-amber-600" />Notes</SheetTitle>
+            <SheetDescription>Only your team sees these. They are never sent to the buyer. The same notes show in the side panel and on the contact page.</SheetDescription>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto p-4">
             {!notes ? (
@@ -141,10 +148,10 @@ export function NotesButton({ conversationId, names }: { conversationId: string;
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 {notes.map((n) => (
                   <li key={n.id} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/30">
-                    <p className="m-0 whitespace-pre-wrap">{n.body}</p>
+                    <p className="m-0 whitespace-pre-wrap">{n.note_text}</p>
                     <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="flex-1">{(n.author_id && names.get(n.author_id)) || "Teammate"} · {new Date(n.created_at).toLocaleString()}</span>
-                      {n.author_id === user?.id && (
+                      <span className="flex-1">{(n.user_id && names.get(n.user_id)) || "Teammate"} · {new Date(n.created_at).toLocaleString()}</span>
+                      {n.user_id === user?.id && (
                         <button type="button" onClick={() => void remove(n.id)} aria-label="Delete note" className="rounded p-1 hover:bg-amber-100"><Trash2 className="h-3.5 w-3.5" /></button>
                       )}
                     </div>

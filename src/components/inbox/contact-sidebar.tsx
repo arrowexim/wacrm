@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { canSendMessages } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag } from "@/types";
+import { NOTES_CHANGED, announceNotesChanged } from "./conversation-tools";
 import {
   Phone,
   Mail,
@@ -101,6 +102,19 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     fetchContactData();
   }, [fetchContactData]);
 
+  // Notes added from the chat header's Notes button show here too.
+  useEffect(() => {
+    const id = contact?.id;
+    if (!id) return;
+    const onChange = async (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== id) return;
+      const { data } = await createClient().from("contact_notes").select("*").eq("contact_id", id).order("created_at", { ascending: false });
+      if (data) setNotes(data);
+    };
+    window.addEventListener(NOTES_CHANGED, onChange);
+    return () => window.removeEventListener(NOTES_CHANGED, onChange);
+  }, [contact?.id]);
+
   const handleToggleTag = useCallback(async (tagId: string) => {
     if (!contact || savingTags) return;
     const assignedTag = tags.find((tag) => tag.id === tagId);
@@ -157,6 +171,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     if (!error && data) {
       setNotes((prev) => [data, ...prev]);
       setNewNote("");
+      announceNotesChanged(contact.id);
     }
     setAddingNote(false);
   }, [contact, newNote, accountId]);
