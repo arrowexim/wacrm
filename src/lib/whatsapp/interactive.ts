@@ -68,9 +68,54 @@ export interface InteractiveListPayload {
   sections: InteractiveListSection[]
 }
 
+/** One product from the WhatsApp catalog, shown as a card the buyer can add to cart. */
+export interface InteractiveProductPayload {
+  kind: 'product'
+  body: string
+  footer?: string
+  header?: undefined
+  catalog_id: string
+  retailer_id: string
+  preview?: ShopPreviewItem[]
+}
+
+/** Up to 30 catalog products in up to 10 sections; WhatsApp needs a text header. */
+export interface InteractiveProductListPayload {
+  kind: 'product_list'
+  header: string
+  body: string
+  footer?: string
+  catalog_id: string
+  sections: { title: string; retailer_ids: string[] }[]
+  preview?: ShopPreviewItem[]
+}
+
+/** The whole WhatsApp catalog behind a "View catalog" button. */
+export interface InteractiveCatalogPayload {
+  kind: 'catalog'
+  body: string
+  footer?: string
+  header?: undefined
+  /** Product whose photo is the message thumbnail. */
+  thumbnail_retailer_id?: string
+  preview?: ShopPreviewItem[]
+}
+
+/** What the inbox shows for a shop message (never sent to WhatsApp). */
+export interface ShopPreviewItem { name: string; image?: string | null; price?: string | null }
+
+export const SHOP_LIMITS = { maxProducts: 30, maxSections: 10, sectionTitleMax: 24 } as const
+
+/** Reply buttons or a list: what the flow and automation builders make. */
 export type InteractiveMessagePayload =
   | InteractiveButtonsPayload
   | InteractiveListPayload
+
+/** WhatsApp shop messages, sent from the inbox. */
+export type ShopMessagePayload = InteractiveProductPayload | InteractiveProductListPayload | InteractiveCatalogPayload
+
+/** Anything the inbox can send as an interactive message. */
+export type AnyInteractivePayload = InteractiveMessagePayload | ShopMessagePayload
 
 export type InteractiveValidation =
   | { ok: true }
@@ -115,7 +160,7 @@ export function validateInteractivePayload(
   if (!payload || typeof payload !== 'object') {
     return fail('Interactive message payload is required.')
   }
-  const p = payload as Partial<InteractiveMessagePayload>
+  const p = payload as Partial<AnyInteractivePayload> & { header?: string }
 
   if (typeof p.body !== 'string' || p.body.trim() === '') {
     return fail('Interactive message body text is required.')
@@ -223,6 +268,32 @@ export function validateInteractivePayload(
     return ok()
   }
 
+  const idOk = (v: unknown) => typeof v === 'string' && v.trim() !== '' && v.length <= 100
+  if (p.kind === 'product') {
+    const x = p as InteractiveProductPayload
+    if (!idOk(x.catalog_id)) return fail('Connect a WhatsApp catalog first.')
+    if (!idOk(x.retailer_id)) return fail('Pick a product to send.')
+    return ok()
+  }
+  if (p.kind === 'product_list') {
+    const x = p as InteractiveProductListPayload
+    if (!idOk(x.catalog_id)) return fail('Connect a WhatsApp catalog first.')
+    if (typeof x.header !== 'string' || x.header.trim() === '') return fail('A product list needs a header.')
+    if (!Array.isArray(x.sections) || x.sections.length < 1) return fail('Pick at least one product.')
+    if (x.sections.length > SHOP_LIMITS.maxSections) return fail(`A product list allows at most ${SHOP_LIMITS.maxSections} sections.`)
+    let total = 0
+    for (const sec of x.sections) {
+      if (!sec || typeof sec.title !== 'string' || sec.title.trim() === '') return fail('Every product section needs a title.')
+      if (sec.title.length > SHOP_LIMITS.sectionTitleMax) return fail(`Section title "${sec.title}" is longer than ${SHOP_LIMITS.sectionTitleMax} characters.`)
+      if (!Array.isArray(sec.retailer_ids) || sec.retailer_ids.length < 1) return fail('Every product section needs products.')
+      for (const r of sec.retailer_ids) if (!idOk(r)) return fail('A product in the list has no id.')
+      total += sec.retailer_ids.length
+    }
+    if (total > SHOP_LIMITS.maxProducts) return fail(`A product list allows at most ${SHOP_LIMITS.maxProducts} products.`)
+    return ok()
+  }
+  if (p.kind === 'catalog') return ok()
+
   return fail('Interactive message must be reply buttons or a list.')
 }
 
@@ -231,9 +302,12 @@ export function validateInteractivePayload(
  * and quick-reply list rows — the body, trimmed, or a sensible fallback.
  */
 export function interactivePayloadPreviewText(
-  payload: InteractiveMessagePayload,
+  payload: AnyInteractivePayload,
 ): string {
   const body = payload.body?.trim()
   if (body) return body
+  if (payload.kind === 'product') return '[product]'
+  if (payload.kind === 'product_list') return '[products]'
+  if (payload.kind === 'catalog') return '[catalog]'
   return payload.kind === 'buttons' ? '[buttons]' : '[list]'
 }

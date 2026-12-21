@@ -1,4 +1,6 @@
 import { UNSUPPORTED_TEXT } from '@/lib/whatsapp/unsupported'
+import { orderLines, orderSummary, type WaOrder } from '@/lib/whatsapp/shop'
+import { createWhatsAppOrder } from '@/lib/whatsapp/shop-orders'
 import { NextResponse, after } from 'next/server'
 import { captureWhatsAppLead } from '@/lib/leads'
 import { markLeadReply } from '@/lib/leads/lead-ops'
@@ -99,6 +101,8 @@ interface WhatsAppMessage {
    * payload and mirrors the label into it).
    */
   button?: { text?: string; payload?: string }
+  /** A cart the buyer sent from the WhatsApp catalog. */
+  order?: WaOrder
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
   /**
@@ -904,6 +908,16 @@ async function processMessage(
   // trigger installed in migration 003).
   await flagBroadcastReplyIfAny(accountId, contactRecord.id)
 
+  // A cart from the WhatsApp catalog becomes a store order waiting for payment.
+  if (message.type === 'order' && message.order) {
+    await createWhatsAppOrder(supabaseAdmin(), {
+      accountId,
+      messageId: message.id,
+      order: message.order,
+      contact: { id: contactRecord.id, name: (contactRecord as { name?: string | null }).name ?? null, phone: (contactRecord as { phone?: string | null }).phone ?? null },
+    })
+  }
+
   // ============================================================
   // Flow runner dispatch.
   //
@@ -971,7 +985,8 @@ async function processMessage(
           interactive_reply_id: interactiveReplyId ?? undefined,
         },
       })
-  const contentConsumed = flowConsumed || automationConsumed
+  // A cart is an order, not a question: no bot or AI reply to it.
+  const contentConsumed = flowConsumed || automationConsumed || message.type === 'order'
 
   const automationTriggers: (
     | 'new_contact_created'
@@ -1271,6 +1286,17 @@ async function parseMessageContent(
         }
       }
       return { ...empty, contentText: '[Interactive reply]' }
+    }
+
+    case 'order': {
+      // A cart sent from the WhatsApp catalog. The store order itself is
+      // made after the message is saved (see createWhatsAppOrder).
+      const ord = message.order
+      if (ord?.product_items?.length) {
+        const { lines, total, currency } = orderLines(ord, new Map())
+        return { ...empty, contentText: `${orderSummary(lines, total, currency)}${ord.text ? `\n${ord.text}` : ''}` }
+      }
+      return { ...empty, contentText: '🛒 Order' }
     }
 
     case 'button': {

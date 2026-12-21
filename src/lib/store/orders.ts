@@ -230,7 +230,7 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, pay:
 /** Cash on delivery or a transfer: the merchant confirms the money came in. */
 export async function markOrderPaidByHand(db: SupabaseClient, order: StoreOrderRow): Promise<string> {
   if (order.status !== 'awaiting_payment') return order.status
-  return markPaid(db, order, `manual-${Date.now()}`, order.provider === 'cod' ? 'cash on delivery' : 'by transfer')
+  return markPaid(db, order, `manual-${Date.now()}`, order.provider === 'cod' ? 'cash on delivery' : order.provider === 'whatsapp' ? 'for a WhatsApp order' : 'by transfer')
 }
 
 /** Scheduler: settle orders the buyer approved but never came back from. Pending orders older than 3 days are closed. */

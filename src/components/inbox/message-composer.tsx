@@ -21,6 +21,7 @@ import {
   Sparkles,
   Languages,
   ShoppingBag,
+  Store,
   Plus,
   MessageSquareDashed,
   Zap,
@@ -54,7 +55,8 @@ import {
   InteractiveBuilder,
   blankButtonsPayload,
 } from "@/components/interactive/interactive-builder";
-import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
+import { validateInteractivePayload, type AnyInteractivePayload } from "@/lib/whatsapp/interactive";
+import { ProductPicker } from "./product-picker";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
 
@@ -116,7 +118,7 @@ interface MessageComposerProps {
   sessionExpired: boolean;
   onSend: (text: string, replyToId?: string) => void;
   onSendMedia: (payload: SendMediaPayload) => void;
-  onSendInteractive: (payload: InteractiveMessagePayload, replyToId?: string) => void;
+  onSendInteractive: (payload: AnyInteractivePayload, replyToId?: string) => void;
   onOpenTemplates: () => void;
   replyTo?: ReplyDraft | null;
   onClearReply?: () => void;
@@ -147,6 +149,7 @@ export function MessageComposer({
   const tGate = useTranslations("GatedButton");
 
   const [text, setText] = useState("");
+  const [productsOpen, setProductsOpen] = useState(false);
   const insertOrderForm = async () => {
     try {
       const r = await fetch(`/api/leads/order-link?conversationId=${encodeURIComponent(conversationId)}`);
@@ -750,6 +753,10 @@ export function MessageComposer({
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setProductsOpen(true)}>
+                <Store className="mr-2 h-4 w-4" />
+                Send products
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void insertOrderForm()}>
                 <ShoppingBag className="mr-2 h-4 w-4" />
                 Order form link
@@ -881,6 +888,7 @@ export function MessageComposer({
       </Dialog>
 
       {/* Quick-reply picker. */}
+      <ProductPicker open={productsOpen} onOpenChange={setProductsOpen} onSend={(p) => onSendInteractive(p, replyTo?.id)} />
       <QuickReplyPicker
         open={quickReplyOpen}
         onOpenChange={setQuickReplyOpen}

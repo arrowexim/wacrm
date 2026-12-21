@@ -1,5 +1,7 @@
 "use client";
 
+import { ShopPreview, isShopPayload } from "./shop-preview";
+import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
 import { cn } from "@/lib/utils";
 import type {
   Message,
@@ -68,7 +70,7 @@ interface MessageBubbleProps {
 function LocalizedInteractivePreview({
   payload,
 }: {
-  payload: NonNullable<Message["interactive_payload"]>;
+  payload: InteractiveMessagePayload;
 }) {
   const t = useTranslations("Interactive");
   return (
@@ -335,8 +337,11 @@ function MessageContent({
       //  - OUTBOUND with NO payload (legacy bot/Flow sends from before
       //    migration 035 backfilled the column): show the body text plainly —
       //    it is our own message, NOT a customer tap.
+      if (message.interactive_payload && isShopPayload(message.interactive_payload)) {
+        return <ShopPreview payload={message.interactive_payload} />;
+      }
       if (message.interactive_payload) {
-        return <LocalizedInteractivePreview payload={message.interactive_payload} />;
+        return <LocalizedInteractivePreview payload={message.interactive_payload as InteractiveMessagePayload} />;
       }
       if (message.sender_type === "customer") {
         return (

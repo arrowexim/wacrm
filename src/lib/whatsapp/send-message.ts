@@ -27,12 +27,13 @@ import {
   sendMediaMessage,
   sendInteractiveButtons,
   sendInteractiveList,
+  sendShopMessage,
   type MediaKind,
 } from '@/lib/whatsapp/meta-api';
 import {
   validateInteractivePayload,
   interactivePayloadPreviewText,
-  type InteractiveMessagePayload,
+  type AnyInteractivePayload,
 } from '@/lib/whatsapp/interactive';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
@@ -87,7 +88,7 @@ export interface SendMessageParams {
   /** Structured template params (header/body/buttons). */
   templateMessageParams?: unknown;
   /** Structured payload for `messageType === 'interactive'`. */
-  interactivePayload?: InteractiveMessagePayload | null;
+  interactivePayload?: AnyInteractivePayload | null;
   replyToMessageId?: string | null;
   senderId?: string | null;
 }
@@ -119,7 +120,7 @@ export function validateSendMessageParams(params: {
   contentText?: string | null;
   mediaUrl?: string | null;
   templateName?: string | null;
-  interactivePayload?: InteractiveMessagePayload | null;
+  interactivePayload?: AnyInteractivePayload | null;
 }): void {
   const { messageType, contentText, mediaUrl, templateName, interactivePayload } =
     params;
@@ -373,6 +374,22 @@ export async function sendMessageToConversation(
     }
     if (messageType === 'interactive') {
       const p = interactivePayload!;
+      if (p.kind === 'product' || p.kind === 'product_list' || p.kind === 'catalog') {
+        const interactive: Record<string, unknown> =
+          p.kind === 'product'
+            ? { type: 'product', body: { text: p.body }, ...(p.footer ? { footer: { text: p.footer } } : {}), action: { catalog_id: p.catalog_id, product_retailer_id: p.retailer_id } }
+            : p.kind === 'product_list'
+              ? {
+                  type: 'product_list',
+                  header: { type: 'text', text: p.header },
+                  body: { text: p.body },
+                  ...(p.footer ? { footer: { text: p.footer } } : {}),
+                  action: { catalog_id: p.catalog_id, sections: p.sections.map((sec) => ({ title: sec.title, product_items: sec.retailer_ids.map((id) => ({ product_retailer_id: id })) })) },
+                }
+              : { type: 'catalog_message', body: { text: p.body }, ...(p.footer ? { footer: { text: p.footer } } : {}), action: { name: 'catalog_message', ...(p.thumbnail_retailer_id ? { parameters: { thumbnail_product_retailer_id: p.thumbnail_retailer_id } } : {}) } };
+        const result = await sendShopMessage({ phoneNumberId: config.phone_number_id, accessToken, to: phone, interactive, contextMessageId });
+        return result.messageId;
+      }
       if (p.kind === 'buttons') {
         const result = await sendInteractiveButtons({
           phoneNumberId: config.phone_number_id,

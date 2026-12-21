@@ -15,7 +15,7 @@ import { getT } from '@/lib/i18n/translate'
 const ti = getT('Validation.interactive')
 
 const META_API_VERSION = 'v21.0'
-const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`
+export const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`
 
 export interface MetaSendResult {
   messageId: string
@@ -1259,4 +1259,37 @@ export async function downloadMedia(
     response.headers.get('content-type') || 'application/octet-stream'
   const buffer = Buffer.from(await response.arrayBuffer())
   return { buffer, contentType }
+}
+
+
+// ============================================================
+// WhatsApp shop: catalog product messages
+// ============================================================
+
+export interface SendShopMessageArgs {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  /** The `interactive` object: product, product_list or catalog_message. */
+  interactive: Record<string, unknown>
+  contextMessageId?: string
+}
+
+/** Send a product, product list or catalog message (catalog products only). */
+export async function sendShopMessage(args: SendShopMessageArgs): Promise<MetaSendResult> {
+  const body: Record<string, unknown> = {
+    messaging_product: 'whatsapp',
+    ...recipientFields(args.to),
+    type: 'interactive',
+    interactive: args.interactive,
+  }
+  if (args.contextMessageId) body.context = { message_id: args.contextMessageId }
+  const response = await fetch(`${META_API_BASE}/${args.phoneNumberId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${args.accessToken}` },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) await throwMetaError(response, `Meta API error: ${response.status}`)
+  const data = await response.json()
+  return { messageId: data.messages[0].id }
 }
