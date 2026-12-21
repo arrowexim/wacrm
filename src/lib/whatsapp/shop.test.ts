@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { catalogRequests, orderLines, orderSummary, type ShopProduct } from './shop'
+import { describe, expect, it, vi } from 'vitest'
+import { catalogRequests, findOrCreateCatalog, orderLines, orderSummary, type ShopProduct } from './shop'
 import { validateInteractivePayload } from './interactive'
 
 const p = (x: Partial<ShopProduct>): ShopProduct => ({ id: 'p1', name: 'Wool Throw', description: 'Soft', image_url: 'https://x.test/a.jpg', price: 129, price_currency: 'USD', category: 'Textiles', active: true, variants: [], ...x })
@@ -36,5 +36,35 @@ describe('shop messages', () => {
     expect(validateInteractivePayload({ kind: 'product_list', header: '', body: 'Hi', catalog_id: '1', sections: [{ title: 'A', retailer_ids: ['x'] }] }).ok).toBe(false)
     expect(validateInteractivePayload({ kind: 'product_list', header: 'Ours', body: 'Hi', catalog_id: '1', sections: [{ title: 'A', retailer_ids: Array.from({ length: 31 }, (_, i) => `r${i}`) }] }).ok).toBe(false)
     expect(validateInteractivePayload({ kind: 'catalog', body: 'Browse' }).ok).toBe(true)
+  })
+})
+
+describe('findOrCreateCatalog', () => {
+  const base = { catalogId: null, phoneNumberId: 'p1', wabaId: 'w1', token: 't', syncedAt: null, note: null }
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+
+  it('reuses a catalog already linked to the WhatsApp account', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ data: [{ id: '111222333' }] }))
+    await expect(findOrCreateCatalog(base, 'Shop')).resolves.toEqual({ id: '111222333', created: false })
+    expect(f).toHaveBeenCalledTimes(1)
+    f.mockRestore()
+  })
+
+  it('makes one in the owning business when none is linked', async () => {
+    const calls: string[] = []
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      calls.push(u)
+      if (u.includes('/w1/product_catalogs')) return json({ data: [] })
+      if (u.includes('/w1?')) return json({ owner_business_info: { id: 'b9' } })
+      return json({ id: '999888777' })
+    })
+    await expect(findOrCreateCatalog(base, 'Shop')).resolves.toEqual({ id: '999888777', created: true })
+    expect(calls[2]).toContain('/b9/owned_product_catalogs')
+    f.mockRestore()
+  })
+
+  it('needs the WhatsApp account id', async () => {
+    await expect(findOrCreateCatalog({ ...base, wabaId: null }, 'Shop')).rejects.toThrow(/Reconnect WhatsApp/)
   })
 })

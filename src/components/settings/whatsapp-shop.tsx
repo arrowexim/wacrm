@@ -70,17 +70,25 @@ export function WhatsAppShopCard() {
           <p className="m-0 text-muted-foreground">Connect WhatsApp above first.</p>
         ) : !s.catalogId ? (
           <>
-            <ol className="m-0 list-decimal space-y-1.5 pl-5 text-muted-foreground">
-              <li>Open <a href="https://business.facebook.com/commerce" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Commerce Manager</a> with the same Facebook business as your WhatsApp number, and click <b>Add catalog</b> → <b>E-commerce</b> → <b>Upload product info</b>. Leave it empty; OrchidBird fills it.</li>
-              <li>Open the catalog → <b>Settings</b> and copy the <b>Catalog ID</b> (a long number).</li>
-              <li>Paste it here and press Link. OrchidBird links it to your WhatsApp number and turns on the cart.</li>
-            </ol>
-            <div className="flex flex-wrap gap-2">
-              <input value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Catalog ID, e.g. 1234567890123456" className={`${field} max-w-sm`} />
-              <button type="button" disabled={!!busy || id.length < 5} onClick={() => call("PUT", { catalog_id: id }, "Catalog linked. Now copy your products in.", "link")} className="h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 font-semibold text-white disabled:opacity-50">
-                {busy === "link" ? "Checking with Meta…" : "Link catalog"}
+            <div className="flex flex-col gap-2 rounded-2xl border bg-muted/30 p-4">
+              <p className="m-0 text-muted-foreground">One tap: OrchidBird makes a catalog in your Meta business, links it to your WhatsApp number, turns on the cart and copies your products in.</p>
+              <button type="button" disabled={!!busy} onClick={() => call("POST", { action: "create" }, "Your WhatsApp shop is ready.", "create")} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 font-semibold text-white disabled:opacity-50">
+                {busy === "create" ? <Loader2 className="size-4 animate-spin" /> : <ShoppingBag className="size-4" />}
+                {busy === "create" ? "Setting up your shop…" : "Create my WhatsApp shop"}
               </button>
             </div>
+            <details className="rounded-xl border px-3 py-2">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground">I already have a catalog in Commerce Manager</summary>
+              <div className="mt-2 flex flex-col gap-2">
+                <p className="m-0 text-xs text-muted-foreground">Open the catalog in <a href="https://business.facebook.com/commerce" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Commerce Manager</a> → <b>Settings</b>, copy the <b>Catalog ID</b> and paste it here.</p>
+                <div className="flex flex-wrap gap-2">
+                  <input value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Catalog ID, e.g. 1234567890123456" className={`${field} max-w-sm`} />
+                  <button type="button" disabled={!!busy || id.length < 5} onClick={() => call("PUT", { catalog_id: id }, "Catalog linked. Now copy your products in.", "link")} className="h-10 rounded-xl border px-4 font-semibold disabled:opacity-50">
+                    {busy === "link" ? "Checking with Meta…" : "Link catalog"}
+                  </button>
+                </div>
+              </div>
+            </details>
           </>
         ) : (
           <>

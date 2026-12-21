@@ -72,6 +72,28 @@ export async function checkCatalog(token: string, catalogId: string): Promise<{ 
   return { name: j.name ?? 'Catalog', products: typeof j.product_count === 'number' ? j.product_count : null }
 }
 
+/**
+ * The catalog for this WhatsApp account, made if there is none: a catalog
+ * already linked to the WhatsApp account is reused; otherwise a new
+ * e-commerce catalog is made in the business that owns it. Needs the
+ * catalog_management permission on the token.
+ */
+export async function findOrCreateCatalog(c: ShopConfig, name: string): Promise<{ id: string; created: boolean }> {
+  if (!c.wabaId) throw new ShopError('Your WhatsApp account ID is missing. Reconnect WhatsApp above, then try again.')
+  const linked = await graph<{ data?: { id: string }[] }>(c.token, `${c.wabaId}/product_catalogs`).catch(() => ({ data: [] as { id: string }[] }))
+  if (linked.data?.[0]?.id) return { id: linked.data[0].id, created: false }
+  const waba = await graph<{ owner_business_info?: { id?: string }; on_behalf_of_business_info?: { id?: string } }>(c.token, c.wabaId, {
+    query: { fields: 'owner_business_info,on_behalf_of_business_info' },
+  })
+  const businessId = waba.on_behalf_of_business_info?.id || waba.owner_business_info?.id
+  if (!businessId) throw new ShopError('Meta did not say which business owns your WhatsApp account.')
+  const made = await graph<{ id?: string }>(c.token, `${businessId}/owned_product_catalogs`, {
+    body: { name: name.slice(0, 100), vertical: 'commerce' },
+  })
+  if (!made.id) throw new ShopError('Meta did not make the catalog.')
+  return { id: made.id, created: true }
+}
+
 /** Link the catalog to the WhatsApp account and turn on the cart and catalog button. */
 export async function linkCatalog(c: ShopConfig, catalogId: string, opts: { cart: boolean; visible: boolean }): Promise<string[]> {
   const notes: string[] = []

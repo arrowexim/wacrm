@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
-import { catalogRequests, checkCatalog, commerceSettings, linkCatalog, loadShop, pushCatalog, ShopError, type ShopProduct } from '@/lib/whatsapp/shop'
+import { catalogRequests, checkCatalog, commerceSettings, findOrCreateCatalog, linkCatalog, loadShop, pushCatalog, ShopError, type ShopProduct } from '@/lib/whatsapp/shop'
 
 // WhatsApp shop settings.
 //   GET                          the catalog, cart settings and products that can be sent
 //   PUT  { catalog_id, cart?, visible? }   link a Meta catalog and turn on the cart
+//   POST { action: 'create' }    one button: make (or reuse) a catalog, link it, copy products in
 //   POST { action: 'sync' }      copy products into the catalog
 //   DELETE                       stop using the catalog here (the catalog itself is kept)
 
@@ -108,14 +109,24 @@ export async function POST(request: Request) {
     const limit = checkRateLimit(`shop-sync:${userId}`, RATE_LIMITS.send)
     if (!limit.success) return rateLimitResponse(limit)
     const b = (await request.json().catch(() => null)) as { action?: string } | null
-    if (b?.action !== 'sync') return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
+    if (b?.action !== 'sync' && b?.action !== 'create') return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
     const shop = await loadShop(supabaseAdmin(), accountId)
-    if (!shop?.catalogId) return NextResponse.json({ error: 'Link a catalog first.' }, { status: 400 })
+    if (!shop) return NextResponse.json({ error: 'Connect WhatsApp first.' }, { status: 400 })
     const { token, brand } = await storeLink(accountId)
+    let created = false
+    if (b.action === 'create') {
+      const made = await findOrCreateCatalog(shop, `${brand} WhatsApp shop`)
+      created = made.created
+      await linkCatalog(shop, made.id, { cart: true, visible: true })
+      const { error } = await supabaseAdmin().from('whatsapp_config').update({ catalog_id: made.id }).eq('account_id', accountId)
+      if (error) return NextResponse.json({ error: 'Could not save. Run migration 121 first.' }, { status: 500 })
+      shop.catalogId = made.id
+    }
+    if (!shop.catalogId) return NextResponse.json({ error: 'Link a catalog first.' }, { status: 400 })
     const { requests, skipped } = catalogRequests(await products(accountId), { productUrl: (id) => `${APP}/c/${token ?? 'store'}/products/${id}`, brand })
     const sent = await pushCatalog(shop.token, shop.catalogId, requests)
     const updated = requests.filter((r) => r.method === 'UPDATE').length
-    const note = `${updated} item${updated === 1 ? '' : 's'} sent to the catalog${skipped.length ? `; ${skipped.length} skipped (no photo or price)` : ''}. Meta takes a few minutes to show them.`
+    const note = `${created ? 'Your WhatsApp catalog is ready. ' : ''}${updated} item${updated === 1 ? '' : 's'} sent to the catalog${skipped.length ? `; ${skipped.length} skipped (no photo or price)` : ''}. Meta takes a few minutes to show them.`
     await supabaseAdmin().from('whatsapp_config').update({ catalog_synced_at: new Date().toISOString(), catalog_sync_note: note }).eq('account_id', accountId)
     return NextResponse.json({ ok: true, sent, updated, skipped, note })
   } catch (e) {
