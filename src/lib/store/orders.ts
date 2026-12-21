@@ -7,8 +7,9 @@ import { decrypt } from '@/lib/whatsapp/encryption'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { capturePaypalOrder, getPaypalOrder, type PaypalCreds } from './paypal'
 import { getRazorpayLink, getStripeSession, type RazorpayCreds } from './providers'
+import { GATEWAYS, GATEWAY_IDS, getGatewayPayment, isGateway, type GatewayCreds, type GatewayId } from './gateways'
 
-export type PayMethod = 'paypal' | 'stripe' | 'razorpay' | 'cod' | 'manual'
+export type PayMethod = 'paypal' | 'stripe' | 'razorpay' | 'cod' | 'manual' | GatewayId
 
 export const METHOD_LABEL: Record<PayMethod, string> = {
   paypal: 'PayPal',
@@ -16,7 +17,13 @@ export const METHOD_LABEL: Record<PayMethod, string> = {
   razorpay: 'UPI, cards and net banking',
   cod: 'Cash on delivery',
   manual: 'Bank or UPI transfer',
+  cashfree: GATEWAYS.cashfree.checkoutLabel,
+  mollie: GATEWAYS.mollie.checkoutLabel,
+  flutterwave: GATEWAYS.flutterwave.checkoutLabel,
+  paystack: GATEWAYS.paystack.checkoutLabel,
 }
+
+export interface GatewaySetting { creds: GatewayCreds; currency: string }
 
 export interface PaymentSettings {
   /** Checkout is open and at least one way to pay is ready. */
@@ -29,6 +36,8 @@ export interface PaymentSettings {
   razorpay: RazorpayCreds | null
   cod: { note: string } | null
   manual: { title: string; details: string } | null
+  /** Cashfree, Mollie, Flutterwave, Paystack: ready ones only (keys saved). */
+  gateways: Partial<Record<GatewayId, GatewaySetting & { on: boolean }>>
 }
 
 const dec = (v: string | null | undefined) => {
@@ -41,12 +50,15 @@ const dec = (v: string | null | undefined) => {
 }
 
 export async function loadPayments(db: SupabaseClient, accountId: string): Promise<PaymentSettings> {
-  const none: PaymentSettings = { enabled: false, methods: [], creds: null, stripe: null, razorpay: null, cod: null, manual: null }
+  const none: PaymentSettings = { enabled: false, methods: [], creds: null, stripe: null, razorpay: null, cod: null, manual: null, gateways: {} }
+  const PAY_COLS = 'checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env, paypal_on, stripe_on, stripe_secret_enc, razorpay_on, razorpay_key_id, razorpay_secret_enc, cod_on, cod_note, manual_on, manual_title, manual_details'
   let { data, error } = await db
     .from('store_payments')
-    .select('checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env, paypal_on, stripe_on, stripe_secret_enc, razorpay_on, razorpay_key_id, razorpay_secret_enc, cod_on, cod_note, manual_on, manual_title, manual_details')
+    .select(`${PAY_COLS}, gateways`)
     .eq('account_id', accountId)
     .maybeSingle()
+  // Before migration 120: no more gateways.
+  if (error) ({ data, error } = await db.from('store_payments').select(PAY_COLS).eq('account_id', accountId).maybeSingle())
   // Before migration 118: PayPal only.
   if (error) ({ data, error } = await db.from('store_payments').select('checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env').eq('account_id', accountId).maybeSingle())
   if (error || !data) return none
@@ -67,6 +79,15 @@ export async function loadPayments(db: SupabaseClient, accountId: string): Promi
   if (creds && d.paypal_on !== false) out.methods.push('paypal')
   if (stripe && d.stripe_on === true) out.methods.push('stripe')
   if (razorpay && d.razorpay_on === true) out.methods.push('razorpay')
+  const gw = (d.gateways && typeof d.gateways === 'object' ? d.gateways : {}) as Record<string, { on?: boolean; key_id?: string | null; secret_enc?: string; currency?: string }>
+  for (const id of GATEWAY_IDS) {
+    const g = gw[id]
+    const secret = g?.secret_enc ? dec(g.secret_enc) : null
+    if (!secret) continue
+    const currency = g?.currency && GATEWAYS[id].currencies.includes(g.currency) ? g.currency : GATEWAYS[id].defaultCurrency
+    out.gateways[id] = { creds: { keyId: g?.key_id ?? null, secret }, currency, on: g?.on === true }
+    if (g?.on === true) out.methods.push(id)
+  }
   if (out.cod) out.methods.push('cod')
   if (out.manual) out.methods.push('manual')
   out.enabled = Boolean(d.checkout_enabled) && out.methods.length > 0
@@ -169,6 +190,21 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, pay:
       return mismatch(db, order, order.provider_order_id, `Razorpay took ${st.currency ?? ''} ${st.amount ?? '?'} but the order is ${want.currency} ${want.amount}. Check Razorpay before shipping.`)
     }
     return markPaid(db, order, order.provider_order_id, 'with Razorpay')
+  }
+  if (isGateway(provider)) {
+    const g = pay.gateways[provider]
+    if (!g) return 'pending'
+    const st = await getGatewayPayment(provider, g.creds, order.provider_order_id)
+    if (st.cancelled) {
+      await db.from('store_orders').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', order.id).eq('status', 'pending')
+      return 'cancelled'
+    }
+    if (!st.paid) return 'pending'
+    const name = GATEWAYS[provider].name
+    if (st.amount === null || st.amount + 0.009 < want.amount || (st.currency ?? '').toUpperCase() !== want.currency) {
+      return mismatch(db, order, order.provider_order_id, `${name} took ${st.currency ?? ''} ${st.amount ?? '?'} but the order is ${want.currency} ${want.amount}. Check ${name} before shipping.`)
+    }
+    return markPaid(db, order, order.provider_order_id, `with ${name}`)
   }
   // PayPal
   const creds = pay.creds

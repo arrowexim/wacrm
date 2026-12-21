@@ -4,6 +4,8 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { encrypt } from '@/lib/whatsapp/encryption'
 import { paypalAccessToken } from '@/lib/store/paypal'
 import { checkRazorpayKeys, checkStripeKey } from '@/lib/store/providers'
+import { checkGateway, GATEWAYS, GATEWAY_IDS, isGateway, isTestKey } from '@/lib/store/gateways'
+import { decrypt } from '@/lib/whatsapp/encryption'
 
 // Website checkout settings: which ways to pay are on, and each provider's
 // own keys. Secrets are checked with the provider, stored encrypted and
@@ -14,6 +16,7 @@ import { checkRazorpayKeys, checkStripeKey } from '@/lib/store/providers'
 //   PUT { method: 'razorpay', key_id?, secret?, on? }
 //   PUT { method: 'cod', on, note? }
 //   PUT { method: 'manual', on, title?, details? }
+//   PUT { method: 'cashfree'|'mollie'|'flutterwave'|'paystack', key_id?, secret?, currency?, on? }
 //   PUT { enabled }                       checkout on or off
 //   DELETE ?method=paypal|stripe|razorpay forget that provider's keys
 
@@ -22,8 +25,10 @@ const COLS =
   'checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env, paypal_on, stripe_on, stripe_secret_enc, razorpay_on, razorpay_key_id, razorpay_secret_enc, cod_on, cod_note, manual_on, manual_title, manual_details, updated_at'
 type Row = Record<string, unknown>
 
-async function load(accountId: string): Promise<{ row: Row | null; error: string | null; legacy: boolean }> {
+async function load(accountId: string): Promise<{ row: Row | null; error: string | null; legacy: boolean; has120?: boolean }> {
   const db = supabaseAdmin()
+  const g = await db.from('store_payments').select(`${COLS}, gateways`).eq('account_id', accountId).maybeSingle()
+  if (!g.error) return { row: (g.data as Row | null) ?? null, error: null, legacy: false, has120: true }
   const r = await db.from('store_payments').select(COLS).eq('account_id', accountId).maybeSingle()
   if (!r.error) return { row: (r.data as Row | null) ?? null, error: null, legacy: false }
   // Before migration 118: PayPal only.
@@ -39,13 +44,33 @@ function ready(r: Row | null) {
     razorpay: Boolean(r?.razorpay_key_id && r?.razorpay_secret_enc) && r?.razorpay_on === true,
     cod: r?.cod_on === true,
     manual: r?.manual_on === true && Boolean(r?.manual_details),
+    ...Object.fromEntries(GATEWAY_IDS.map((id) => [id, Boolean(gws(r)[id]?.secret_enc) && gws(r)[id]?.on === true])),
+  }
+}
+
+type Gw = { on?: boolean; key_id?: string | null; secret_enc?: string | null; currency?: string }
+const gws = (r: Row | null) => ((r?.gateways && typeof r.gateways === 'object' ? r.gateways : {}) as Record<string, Gw>)
+const testFlag = (id: (typeof GATEWAY_IDS)[number], enc: string | null | undefined) => {
+  if (!enc) return null
+  try {
+    return isTestKey(id, decrypt(enc))
+  } catch {
+    return null
+  }
+}
+const secretTest = (enc: unknown, re: RegExp) => {
+  if (typeof enc !== 'string' || !enc) return null
+  try {
+    return re.test(decrypt(enc))
+  } catch {
+    return null
   }
 }
 
 export async function GET() {
   try {
     const { accountId } = await requireRole('admin')
-    const { row: d, error, legacy } = await load(accountId)
+    const { row: d, error, legacy, has120 } = await load(accountId)
     if (error) return NextResponse.json({ error, missing: true }, { status: 409 })
     const on = ready(d)
     return NextResponse.json({
@@ -57,9 +82,16 @@ export async function GET() {
       client_id_hint: hint(d?.paypal_client_id as string),
       has_secret: !!d?.paypal_secret_enc,
       updated_at: d?.updated_at ?? null,
-      paypal: { connected: Boolean(d?.paypal_client_id && d?.paypal_secret_enc), on: d?.paypal_on !== false, hint: hint(d?.paypal_client_id as string), env: (d?.paypal_env as string) ?? 'live' },
-      stripe: { connected: !!d?.stripe_secret_enc, on: d?.stripe_on === true },
-      razorpay: { connected: Boolean(d?.razorpay_key_id && d?.razorpay_secret_enc), on: d?.razorpay_on === true, hint: hint(d?.razorpay_key_id as string) },
+      paypal: { connected: Boolean(d?.paypal_client_id && d?.paypal_secret_enc), on: d?.paypal_on !== false, hint: hint(d?.paypal_client_id as string), env: (d?.paypal_env as string) ?? 'live', test: d?.paypal_env === 'sandbox' },
+      needs120: !legacy && !has120,
+      stripe: { connected: !!d?.stripe_secret_enc, on: d?.stripe_on === true, test: secretTest(d?.stripe_secret_enc, /^[sr]k_test_/) },
+      razorpay: { connected: Boolean(d?.razorpay_key_id && d?.razorpay_secret_enc), on: d?.razorpay_on === true, hint: hint(d?.razorpay_key_id as string), test: typeof d?.razorpay_key_id === 'string' ? d.razorpay_key_id.startsWith('rzp_test_') : null },
+      gateways: Object.fromEntries(
+        GATEWAY_IDS.map((id) => {
+          const g = gws(d)[id] ?? {}
+          return [id, { connected: !!g.secret_enc, on: g.on === true, hint: hint(g.key_id ?? null), currency: g.currency && GATEWAYS[id].currencies.includes(g.currency) ? g.currency : GATEWAYS[id].defaultCurrency, test: testFlag(id, g.secret_enc) }]
+        }),
+      ),
       cod: { on: d?.cod_on === true, note: (d?.cod_note as string) ?? '' },
       manual: { on: d?.manual_on === true, title: (d?.manual_title as string) ?? '', details: (d?.manual_details as string) ?? '' },
     })
@@ -78,7 +110,7 @@ export async function PUT(request: Request) {
     return toErrorResponse(err)
   }
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  const { row: cur, error: loadError, legacy } = await load(ctx.accountId)
+  const { row: cur, error: loadError, legacy, has120 } = await load(ctx.accountId)
   if (loadError) return NextResponse.json({ error: loadError }, { status: 409 })
   const method = typeof b?.method === 'string' ? b.method : null
   if (legacy && method && method !== 'paypal') return NextResponse.json({ error: 'Run migration 118 in Supabase to add more ways to pay.' }, { status: 409 })
@@ -134,6 +166,30 @@ export async function PUT(request: Request) {
         if (b.on && !details) return bad('Write your bank or UPI details first, so buyers know where to pay.')
         patch.manual_on = b.on
       }
+    } else if (isGateway(method)) {
+      if (!has120) return bad('Run migration 120 in Supabase to add this way to pay.')
+      const info = GATEWAYS[method]
+      const all = { ...gws(cur) }
+      const g: Gw = { ...(all[method] ?? {}) }
+      const keyId = text(b?.key_id, 100) || g.key_id || null
+      const secret = text(b?.secret, 300)
+      if (text(b?.key_id, 100) || secret) {
+        if (!secret || (info.keyIdLabel && !keyId)) return bad(`Paste your ${info.name} ${info.keyIdLabel ? `${info.keyIdLabel} and ` : ''}${info.secretLabel.toLowerCase()}.`)
+        await checkGateway(method, { keyId, secret })
+        g.key_id = info.keyIdLabel ? keyId : null
+        g.secret_enc = encrypt(secret)
+        g.on = true
+      }
+      if (typeof b?.currency === 'string') {
+        if (!info.currencies.includes(b.currency)) return bad(`${info.name} here takes ${info.currencies.join(', ')}.`)
+        g.currency = b.currency
+      }
+      if (typeof b?.on === 'boolean') {
+        if (b.on && !g.secret_enc) return bad(`Paste your ${info.name} keys first.`)
+        g.on = b.on
+      }
+      all[method] = g
+      patch.gateways = all
     } else if (method) {
       return bad('Unknown payment method.')
     }
@@ -153,7 +209,7 @@ export async function PUT(request: Request) {
   const { error } = await supabaseAdmin()
     .from('store_payments')
     .upsert({ account_id: ctx.accountId, ...patch, updated_by: ctx.userId, updated_at: new Date().toISOString() })
-  if (error) return NextResponse.json({ error: /column|store_payments/.test(error.message) ? 'Run migration 118 first.' : 'Could not save.' }, { status: 500 })
+  if (error) return NextResponse.json({ error: /column|store_payments/.test(error.message) ? (/gateways/.test(error.message) ? 'Run migration 120 first.' : 'Run migration 118 first.') : 'Could not save.' }, { status: 500 })
   return NextResponse.json({ ok: true })
 }
 
@@ -162,6 +218,15 @@ export async function DELETE(request: Request) {
   try {
     const { accountId } = await requireRole('admin')
     const m = new URL(request.url).searchParams.get('method') ?? 'paypal'
+    if (isGateway(m)) {
+      const { row } = await load(accountId)
+      const all = { ...gws(row) }
+      delete all[m]
+      await supabaseAdmin().from('store_payments').update({ gateways: all, updated_at: new Date().toISOString() }).eq('account_id', accountId)
+      const after = await load(accountId)
+      if (after.row?.checkout_enabled && !Object.values(ready(after.row)).some(Boolean)) await supabaseAdmin().from('store_payments').update({ checkout_enabled: false }).eq('account_id', accountId)
+      return NextResponse.json({ ok: true })
+    }
     const patch: Row =
       m === 'stripe'
         ? { stripe_secret_enc: null, stripe_on: false }

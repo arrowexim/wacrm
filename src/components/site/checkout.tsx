@@ -12,6 +12,18 @@ import { useStoreI18n } from "./i18n";
 
 interface PayOption { id: string; label: string; note: string }
 
+const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || "https://orchidbird.com").replace(/\/+$/, "");
+const CARDS = ["visa", "mastercard", "americanexpress"];
+/** Brand marks shown beside each way to pay. */
+const PAY_MARKS: Record<string, string[]> = {
+  stripe: [...CARDS, "applepay", "googlepay"],
+  razorpay: ["razorpay", "visa", "mastercard"],
+  paypal: ["paypal", "visa", "mastercard"],
+  cashfree: ["visa", "mastercard"],
+  mollie: CARDS,
+  flutterwave: ["visa", "mastercard"],
+  paystack: ["visa", "mastercard"],
+};
 const PAY_ICON: Record<string, string> = { paypal: "🅿️", stripe: "💳", razorpay: "⚡", cod: "💵", manual: "🏦" };
 
 interface Quote {
@@ -385,6 +397,14 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
                   <span className="block font-medium">{t(m.label)}</span>
                   {m.note && <span className="block text-xs text-[#5a5270]">{t(m.note)}</span>}
                 </span>
+                {PAY_MARKS[m.id] && (
+                  <span aria-hidden className="hidden flex-none items-center gap-1 sm:flex">
+                    {PAY_MARKS[m.id].map((f) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- small static brand mark
+                      <img key={f} src={`${APP_ORIGIN}/pay/${f}.svg`} alt="" className="h-5 w-8 rounded border border-[#e5e0ee] bg-white object-contain p-0.5" />
+                    ))}
+                  </span>
+                )}
               </label>
             ))}
             <p className="m-0 flex items-center gap-1.5 text-xs text-[#5a5270]">🔒 {t("Payments are processed securely. We never see your card details.")}</p>
@@ -409,9 +429,11 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
               ? t("Place order")
               : method === "stripe"
                 ? t("Pay by card")
-                : method === "razorpay"
+                : method === "razorpay" || method === "cashfree"
                   ? t("Pay with UPI or card")
-                  : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
+                  : method === "mollie" || method === "flutterwave" || method === "paystack"
+                    ? t("Continue to payment")
+                    : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
         </button>
         )}
       </div>

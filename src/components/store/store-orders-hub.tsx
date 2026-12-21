@@ -15,7 +15,7 @@ import { Pill, SearchBox, Tabs, csv, download, storeSend, tableStyles } from "./
 import { cn } from "@/lib/utils";
 
 type View = "all" | "unfulfilled" | "unpaid" | "done";
-const PAID_BY: Record<string, string> = { paypal: "PayPal", stripe: "card (Stripe)", razorpay: "Razorpay", cod: "cash on delivery", manual: "bank / UPI transfer" };
+const PAID_BY: Record<string, string> = { paypal: "PayPal", stripe: "card (Stripe)", razorpay: "Razorpay", cod: "cash on delivery", manual: "bank / UPI transfer", cashfree: "Cashfree", mollie: "Mollie", flutterwave: "Flutterwave", paystack: "Paystack" };
 const when = (s: string, time = false) => (s ? new Date(s).toLocaleString(undefined, time ? { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }) : "");
 const label = (s: string) => s.toLowerCase().replace(/_/g, " ");
 

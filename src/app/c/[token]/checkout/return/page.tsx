@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { checkoutLink, storeBase } from '@/lib/site/public'
 import { findOrder, loadPayments, settleOrder } from '@/lib/store/orders'
+import { GATEWAYS, isGateway } from '@/lib/store/gateways'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Your order', robots: { index: false } }
@@ -23,7 +24,7 @@ export default async function CheckoutReturn({ params, searchParams }: P) {
   const pay = await loadPayments(db, link.accountId)
   let status = order.status
   let problem = false
-  const who = order.provider === 'stripe' ? 'Stripe' : order.provider === 'razorpay' ? 'Razorpay' : 'PayPal'
+  const who = order.provider === 'stripe' ? 'Stripe' : order.provider === 'razorpay' ? 'Razorpay' : isGateway(order.provider) ? GATEWAYS[order.provider].name : 'PayPal'
   if (status === 'pending') {
     try {
       status = await settleOrder(db, order, pay, { capture: sp.cancel !== '1' })

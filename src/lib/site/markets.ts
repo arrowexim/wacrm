@@ -110,7 +110,7 @@ export function cleanMarkets(input: unknown): Markets {
 
 /** Fixed words the storefront shows, so they can be translated too. */
 export const UI_STRINGS = [
-  'Payment', 'Payments are processed securely. We never see your card details.', 'Please wait…', 'Place order', 'Pay by card', 'Pay with UPI or card',
+  'Payment', 'Payments are processed securely. We never see your card details.', 'Please wait…', 'Place order', 'Pay by card', 'Pay with UPI or card', 'Continue to payment',
   'PayPal', 'Card', 'UPI, cards and net banking', 'Cash on delivery', 'Bank or UPI transfer', 'You will see the payment details after you place the order.',
   'All products',
   'All',

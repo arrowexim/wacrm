@@ -10,6 +10,7 @@ import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMe
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { chargeIn, createRazorpayLink, createStripeSession } from '@/lib/store/providers'
+import { createGatewayPayment, GATEWAYS, isGateway } from '@/lib/store/gateways'
 import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
 import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
 import { cookies } from 'next/headers'
@@ -48,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const methods = payments.methods.map((id) => ({
     id,
     label: id === 'manual' ? payments.manual!.title : METHOD_LABEL[id],
-    note: id === 'cod' ? payments.cod!.note : id === 'manual' ? 'You will see the payment details after you place the order.' : '',
+    note: id === 'cod' ? payments.cod!.note : id === 'manual' ? 'You will see the payment details after you place the order.' : isGateway(id) && GATEWAYS[id].requiresPhone ? 'Needs a phone number.' : '',
   }))
 
   const settings = await loadStoreSettings(db, link.accountId)
@@ -96,6 +97,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   } catch (e) {
     if (e instanceof CheckoutError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
+  }
+  if (isGateway(method) && GATEWAYS[method].requiresPhone && (buyer.phone ?? '').replace(/[^\d]/g, '').length < 10) {
+    return NextResponse.json({ error: `Please add your phone number to pay with ${GATEWAYS[method].name}.` }, { status: 400 })
   }
   const final: FinalQuote = finalizeQuote(quote, settings, { country: buyer.shipTo.country, state: buyer.shipTo.state, rateId })
   if (final.shipError || !final.shippingRateId) return NextResponse.json({ error: final.shipError ?? 'Pick a delivery option.' }, { status: 400 })
@@ -181,6 +185,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       return NextResponse.json({ url: l.url, number })
     } catch (e) {
       return fail('Razorpay', e)
+    }
+  }
+
+  if (isGateway(method)) {
+    const g = payments.gateways[method]!
+    const name = GATEWAYS[method].name
+    try {
+      const charge = chargeIn(final.total, g.currency, link.rates)
+      const p = await createGatewayPayment(method, g.creds, { amount: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, returnUrl: back })
+      await db.from('store_orders').update({ provider_order_id: p.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
+      return NextResponse.json({ url: p.url, number })
+    } catch (e) {
+      return fail(name, e)
     }
   }
 

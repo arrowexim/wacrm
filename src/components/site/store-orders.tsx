@@ -4,6 +4,7 @@
 // the PayPal connection that turns checkout on.
 
 import { useCallback, useEffect, useState } from "react";
+import { GATEWAYS, GATEWAY_IDS, type GatewayId } from "@/lib/store/gateways";
 
 interface Order {
   id: string;
@@ -160,9 +161,11 @@ interface PaySettings {
   enabled: boolean;
   needs118?: boolean;
   missing?: boolean;
-  paypal: { connected: boolean; on: boolean; hint: string | null; env: string };
-  stripe: { connected: boolean; on: boolean };
-  razorpay: { connected: boolean; on: boolean; hint: string | null };
+  needs120?: boolean;
+  paypal: { connected: boolean; on: boolean; hint: string | null; env: string; test?: boolean | null };
+  stripe: { connected: boolean; on: boolean; test?: boolean | null };
+  razorpay: { connected: boolean; on: boolean; hint: string | null; test?: boolean | null };
+  gateways?: Record<GatewayId, { connected: boolean; on: boolean; hint: string | null; currency: string; test: boolean | null }>;
   cod: { on: boolean; note: string };
   manual: { on: boolean; title: string; details: string };
 }
@@ -188,17 +191,117 @@ function Toggle({ on, disabled, onChange, label }: { on: boolean; disabled?: boo
   );
 }
 
-function Provider({ name, logo, color, blurb, fees, connected, on, hint, children, onToggle, onDisconnect, busy }: {
-  name: string; logo: string; color: string; blurb: string; fees: string; connected: boolean; on: boolean; hint?: string | null;
+/** A gateway's mark: the brand's own icon when we have it, else its initial on its colour. */
+function Logo({ src, letter, color }: { src?: string; letter: string; color: string }) {
+  return src ? (
+    <span className="grid size-11 flex-none place-items-center rounded-xl border bg-white p-2 shadow-sm">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
+      <img src={src} alt="" className="size-full object-contain" />
+    </span>
+  ) : (
+    <span className="grid size-11 flex-none place-items-center rounded-xl text-base font-black text-white shadow-sm" style={{ background: color }} aria-hidden="true">{letter}</span>
+  );
+}
+
+const TEST_TIPS: Record<string, string> = {
+  stripe: "Use card 4242 4242 4242 4242, any future date and any CVC.",
+  razorpay: "Pick UPI and use success@razorpay, or a test card from Razorpay's docs.",
+  paypal: "Sign in with a Sandbox personal account from developer.paypal.com → Sandbox accounts.",
+  cashfree: "Use a test card or UPI ID from Cashfree's test data page.",
+  mollie: "Pick any method and choose Paid on Mollie's test screen.",
+  flutterwave: "Use a test card from Flutterwave's testing helpers page.",
+  paystack: "Use card 4084 0840 8408 4081, any future date, CVV 408.",
+};
+
+/** Send a small payment through a gateway and check that it arrived. */
+function TestPayment({ method, name, test }: { method: string; name: string; test: boolean | null | undefined }) {
+  const [step, setStep] = useState<"idle" | "confirm" | "open" | "checking">("idle");
+  const [pay, setPay] = useState<{ id: string; amount: number; currency: string } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function start() {
+    setResult(null);
+    setStep("checking");
+    const r = await fetch("/api/site/payments/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ method }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) {
+      setStep("idle");
+      return setResult({ ok: false, text: d.error || `${name} did not open a test payment.` });
+    }
+    setPay({ id: d.id, amount: d.amount, currency: d.currency });
+    setStep("open");
+    window.open(d.url, "_blank", "noopener");
+  }
+  const check = useCallback(async () => {
+    if (!pay) return;
+    setStep("checking");
+    const r = await fetch(`/api/site/payments/test?method=${method}&id=${encodeURIComponent(pay.id)}`);
+    const d = await r.json().catch(() => ({}));
+    setStep("open");
+    if (!r.ok) return setResult({ ok: false, text: d.error || "Could not check the payment." });
+    if (d.paid) {
+      setResult({ ok: true, text: `It works. ${name} received ${d.currency ?? pay.currency} ${Number(d.amount ?? pay.amount).toFixed(2)} and OrchidBird read it back.${test ? "" : ` Refund it in your ${name} dashboard.`}` });
+      setStep("idle");
+      setPay(null);
+    } else if (d.cancelled) {
+      setResult({ ok: false, text: "That test payment was cancelled or expired. Send a new one." });
+      setStep("idle");
+      setPay(null);
+    } else setResult({ ok: false, text: "Not paid yet. Finish the payment in the other tab, then check again." });
+  }, [pay, method, name, test]);
+
+  useEffect(() => {
+    if (step !== "open") return;
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [step, check]);
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-dashed p-3">
+      <div className="text-sm font-semibold">Test it</div>
+      <p className="m-0 text-xs text-muted-foreground">
+        {test
+          ? `Your keys are in test mode, so no real money moves. ${TEST_TIPS[method] ?? ""}`
+          : test === false
+            ? `Your keys are live: a test is a real payment of a small amount (about 1 USD, or ₹10). Refund it afterwards in your ${name} dashboard. To test without real money, save test keys first.`
+            : "Send a small payment through this gateway and check it arrives."}
+      </p>
+      {step === "confirm" ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={start} className="min-h-10 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white">Yes, make a real small payment</button>
+          <button type="button" onClick={() => setStep("idle")} className="min-h-10 rounded-xl border px-4 text-sm">Cancel</button>
+        </div>
+      ) : step === "idle" ? (
+        <button type="button" onClick={() => (test ? start() : setStep("confirm"))} className="min-h-10 self-start rounded-xl border px-4 text-sm font-medium hover:bg-muted">Send a test payment</button>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={step === "checking"} onClick={check} className="min-h-10 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{step === "checking" ? "Checking…" : "Check if it arrived"}</button>
+          <span className="text-xs text-muted-foreground">Pay {pay ? `${pay.currency} ${pay.amount}` : ""} in the tab that opened.</span>
+        </div>
+      )}
+      {result && <p role="status" className={`m-0 rounded-lg p-2 text-sm ${result.ok ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{result.text}</p>}
+    </div>
+  );
+}
+
+function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint, test, region, method, children, onToggle, onDisconnect, busy }: {
+  name: string; logo: string; logoSrc?: string; color: string; blurb: string; fees: string; connected: boolean; on: boolean; hint?: string | null; test?: boolean | null; region?: string; method: string;
   children: React.ReactNode; onToggle: (v: boolean) => void; onDisconnect: () => void; busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="rounded-2xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center gap-3 p-4">
-        <span className="grid size-11 flex-none place-items-center rounded-xl text-sm font-black text-white" style={{ background: color }}>{logo}</span>
+        <Logo src={logoSrc} letter={logo} color={color} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{name}</span><Badge on={on} connected={connected} /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{name}</span>
+            <Badge on={on} connected={connected} />
+            {connected && test === true && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Test mode</span>}
+            {connected && test === false && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">Live</span>}
+            {region && <span className="text-xs text-muted-foreground">· {region}</span>}
+          </div>
           <p className="m-0 text-sm text-muted-foreground">{blurb}</p>
           <p className="m-0 text-xs text-muted-foreground">{connected && hint ? `${hint} · ` : ""}{fees}</p>
         </div>
@@ -208,12 +311,56 @@ function Provider({ name, logo, color, blurb, fees, connected, on, hint, childre
       {open && (
         <div className="flex flex-col gap-3 border-t p-4">
           {children}
+          {connected && <TestPayment method={method} name={name} test={test} />}
           {connected && <button type="button" onClick={onDisconnect} className="self-start text-sm text-red-700 underline">Disconnect {name}</button>}
         </div>
       )}
     </section>
   );
 }
+
+/** One of the newer gateways: keys, the currency it charges in, and its own steps. */
+function GatewayCard({ id, st, busy, f, set, save, disconnect }: {
+  id: GatewayId;
+  st: { connected: boolean; on: boolean; hint: string | null; currency: string; test: boolean | null };
+  busy: boolean;
+  f: Record<string, string>;
+  set: (k: string) => (e: { target: { value: string } }) => void;
+  save: (body: Record<string, unknown>, done: string, clear?: string[]) => Promise<void>;
+  disconnect: (method: string, name: string) => Promise<void>;
+}) {
+  const g = GATEWAYS[id];
+  const kid = `${id}_id`, ksec = `${id}_secret`;
+  const can = !!f[ksec]?.trim() && (!g.keyIdLabel || !!f[kid]?.trim());
+  return (
+    <Provider method={id} name={g.name} logo={g.name[0]} color={g.color} region={g.region} blurb={g.tagline} fees={g.fees} connected={st.connected} on={st.on} hint={st.hint} test={st.test} busy={busy}
+      onToggle={(v) => save({ method: id, on: v }, v ? `${g.name} is on.` : `${g.name} is off.`)} onDisconnect={() => disconnect(id, g.name)}>
+      <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        <li>Sign in to {g.name} and open the <a href={g.keysUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">API keys page</a>.</li>
+        <li>Copy {g.keyIdLabel ? `the ${g.keyIdLabel} and ` : "the "}{g.secretLabel.toLowerCase()}. Use test keys first to try it safely.</li>
+        <li>Paste {g.keyIdLabel ? "them" : "it"} here. {g.keyIdLabel ? "They are" : "It is"} checked with {g.name} and the secret is never shown again.</li>
+      </ol>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {g.keyIdLabel && <label className="flex flex-col gap-1 text-xs font-medium">{g.keyIdLabel}<input value={f[kid] ?? ""} onChange={set(kid)} autoComplete="off" spellCheck={false} placeholder={st.hint ?? `Paste your ${g.keyIdLabel}`} className={field} /></label>}
+        <label className={`flex flex-col gap-1 text-xs font-medium ${g.keyIdLabel ? "" : "sm:col-span-2"}`}>{g.secretLabel}<input type="password" value={f[ksec] ?? ""} onChange={set(ksec)} autoComplete="new-password" placeholder={st.connected ? "Saved, paste to replace" : g.secretHint} className={field} /></label>
+        <label className="flex flex-col gap-1 text-xs font-medium">Charge buyers in
+          <select value={st.currency} disabled={busy} onChange={(e) => save({ method: id, currency: e.target.value }, `${g.name} charges in ${e.target.value}.`)} className={field}>
+            {g.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+      {st.currency !== "USD" && <p className="m-0 text-xs text-muted-foreground">Prices are in US dollars, so set a {st.currency} rate in Markets before buyers pay in {st.currency}.</p>}
+      {g.requiresPhone && <p className="m-0 text-xs text-muted-foreground">{g.name} asks buyers for a phone number.</p>}
+      <button type="button" disabled={busy || !can} onClick={() => save({ method: id, key_id: f[kid], secret: f[ksec] }, `${g.name} connected and on.`, [kid, ksec])} className="min-h-10 self-start rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
+        {busy ? `Checking with ${g.name}…` : st.connected ? "Replace keys" : `Connect ${g.name}`}
+      </button>
+    </Provider>
+  );
+}
+
+const MARKS = [
+  ["visa", "Visa"], ["mastercard", "Mastercard"], ["americanexpress", "American Express"], ["applepay", "Apple Pay"], ["googlepay", "Google Pay"], ["paypal", "PayPal"],
+] as const;
 
 export function StorePayments() {
   const [s, setS] = useState<PaySettings | null>(null);
@@ -256,7 +403,7 @@ export function StorePayments() {
 
   if (!s) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (s.missing) return <p className="text-sm text-muted-foreground">Checkout needs migration 105. Run it in Supabase, then come back.</p>;
-  const anyOn = (s.paypal.connected && s.paypal.on) || (s.stripe.connected && s.stripe.on) || (s.razorpay.connected && s.razorpay.on) || s.cod.on || s.manual.on;
+  const anyOn = (s.paypal.connected && s.paypal.on) || (s.stripe.connected && s.stripe.on) || (s.razorpay.connected && s.razorpay.on) || s.cod.on || s.manual.on || GATEWAY_IDS.some((id) => s.gateways?.[id]?.connected && s.gateways?.[id]?.on);
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-5">
@@ -275,9 +422,22 @@ export function StorePayments() {
         <Toggle on={s.enabled} disabled={busy || (!anyOn && !s.enabled)} onChange={(v) => save({ enabled: v }, v ? "Checkout is open." : "Checkout is closed.")} label="Checkout open" />
       </section>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Buyers can pay with</span>
+        {MARKS.map(([f, label]) => (
+          <span key={f} title={label} className="grid h-8 w-12 place-items-center rounded-md border bg-white px-1.5 shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
+            <img src={`/pay/${f}.svg`} alt={label} className="max-h-5 w-full object-contain" />
+          </span>
+        ))}
+        <span className="grid h-8 place-items-center rounded-md border bg-white px-2 text-[11px] font-black italic tracking-tight text-[#097939] shadow-sm">UPI</span>
+        <span className="text-xs text-muted-foreground">and more, depending on what you turn on.</span>
+      </div>
+      {s.needs120 && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Run migration 120 in Supabase to add Cashfree, Mollie, Flutterwave and Paystack.</p>}
+
       <h2 className="-mb-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">Online payments</h2>
 
-      <Provider name="Razorpay" logo="R" color="#0c2451" blurb="UPI, cards, net banking and wallets. Best for buyers in India." fees="Razorpay's own fees apply (about 2% in India)." connected={s.razorpay.connected} on={s.razorpay.on} hint={s.razorpay.hint} busy={busy}
+      <Provider method="razorpay" name="Razorpay" logo="R" logoSrc="/pay/razorpay.svg" region="India" test={s.razorpay.test} color="#0c2451" blurb="UPI, cards, net banking and wallets. Best for buyers in India." fees="Razorpay's own fees apply (about 2% in India)." connected={s.razorpay.connected} on={s.razorpay.on} hint={s.razorpay.hint} busy={busy}
         onToggle={(v) => save({ method: "razorpay", on: v }, v ? "Razorpay is on." : "Razorpay is off.")} onDisconnect={() => disconnect("razorpay", "Razorpay")}>
         <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Sign in at dashboard.razorpay.com and open <b>Account &amp; Settings → API Keys</b>.</li>
@@ -294,7 +454,7 @@ export function StorePayments() {
         </button>
       </Provider>
 
-      <Provider name="Stripe" logo="S" color="#635bff" blurb="Cards, Apple Pay and Google Pay, in 40+ countries." fees="Stripe's own fees apply (about 2.9% + 30¢ in the US)." connected={s.stripe.connected} on={s.stripe.on} busy={busy}
+      <Provider method="stripe" name="Stripe" logo="S" logoSrc="/pay/stripe.svg" region="40+ countries" test={s.stripe.test} color="#635bff" blurb="Cards, Apple Pay and Google Pay, in 40+ countries." fees="Stripe's own fees apply (about 2.9% + 30¢ in the US)." connected={s.stripe.connected} on={s.stripe.on} busy={busy}
         onToggle={(v) => save({ method: "stripe", on: v }, v ? "Stripe is on." : "Stripe is off.")} onDisconnect={() => disconnect("stripe", "Stripe")}>
         <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Sign in at dashboard.stripe.com and open <b>Developers → API keys</b>.</li>
@@ -307,7 +467,7 @@ export function StorePayments() {
         </button>
       </Provider>
 
-      <Provider name="PayPal" logo="P" color="#003087" blurb="PayPal balance and cards, trusted by buyers worldwide." fees="PayPal's own fees apply." connected={s.paypal.connected} on={s.paypal.on} hint={s.paypal.hint ? `${s.paypal.hint} · ${s.paypal.env === "sandbox" ? "test mode" : "live"}` : null} busy={busy}
+      <Provider method="paypal" name="PayPal" logo="P" logoSrc="/pay/paypal.svg" region="Worldwide" test={s.paypal.test} color="#003087" blurb="PayPal balance and cards, trusted by buyers worldwide." fees="PayPal's own fees apply." connected={s.paypal.connected} on={s.paypal.on} hint={s.paypal.hint ? `${s.paypal.hint} · ${s.paypal.env === "sandbox" ? "test mode" : "live"}` : null} busy={busy}
         onToggle={(v) => save({ method: "paypal", on: v }, v ? "PayPal is on." : "PayPal is off.")} onDisconnect={() => disconnect("paypal", "PayPal")}>
         <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Open developer.paypal.com, sign in with your business PayPal, and go to Apps &amp; Credentials.</li>
@@ -325,6 +485,13 @@ export function StorePayments() {
           {busy ? "Checking with PayPal…" : s.paypal.connected ? "Replace keys" : "Connect PayPal"}
         </button>
       </Provider>
+
+      {s.gateways && !s.needs120 && (
+        <>
+          <h2 className="-mb-2 mt-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">More gateways</h2>
+          {GATEWAY_IDS.map((id) => s.gateways?.[id] && <GatewayCard key={id} id={id} st={s.gateways[id]} busy={busy} f={f} set={set} save={save} disconnect={disconnect} />)}
+        </>
+      )}
 
       <h2 className="-mb-2 mt-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">Manual payment methods</h2>
       <p className="-mt-2 m-0 text-sm text-muted-foreground">Orders paid this way wait as <b>Awaiting payment</b> in Orders until you mark them paid. Cash-on-delivery orders can be packed and shipped straight away.</p>
