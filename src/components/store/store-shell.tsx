@@ -291,7 +291,7 @@ export function StoreEmpty({
   title: string;
   text: string;
   action?: { label: string; href?: string; onClick?: () => void };
-  secondary?: { label: string; href: string };
+  secondary?: { label: string; href?: string; onClick?: () => void; disabled?: boolean };
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
@@ -306,7 +306,7 @@ export function StoreEmpty({
       {(action || secondary) && (
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {action && (action.href ? <Link href={action.href} className={btnPrimary}>{action.label}</Link> : <button type="button" onClick={action.onClick} className={btnPrimary}>{action.label}</button>)}
-          {secondary && <Link href={secondary.href} className={btn}>{secondary.label}</Link>}
+          {secondary && (secondary.href ? <Link href={secondary.href} className={btn}>{secondary.label}</Link> : <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={btn}>{secondary.label}</button>)}
         </div>
       )}
     </div>

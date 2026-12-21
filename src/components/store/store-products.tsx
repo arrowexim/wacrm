@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, ExternalLink, ImageOff, Plus, Search, Tag } from "lucide-react";
+import { Download, ExternalLink, ImageOff, Plus, Search, Sparkles, Tag } from "lucide-react";
 import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { isLow, money, useStoreData, type Product, type Variant } from "./store-data";
 import { AddOptions, MoveForm, NewProduct } from "@/components/inventory/products-manager";
@@ -97,6 +97,29 @@ export function StoreProducts() {
   const [tab, setTab] = useState<"all" | "active" | "archived">("all");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [sampling, setSampling] = useState(false);
+  const [sureRemove, setSureRemove] = useState(false);
+  const samples = useMemo(() => (products ?? []).filter((p) => p.external_key?.startsWith("sample:")).length, [products]);
+
+  async function addSamples() {
+    setSampling(true);
+    const d = await storeSend("/api/products/samples", {}, "POST");
+    setSampling(false);
+    if (d) {
+      toast.success(d.added ? `Added ${d.added} sample products from the ${d.theme} theme` : "The sample products are already here");
+      void reload();
+    }
+  }
+  async function removeSamples() {
+    setSampling(true);
+    const r = await fetch("/api/products/samples", { method: "DELETE" });
+    const d = await r.json().catch(() => ({}));
+    setSampling(false);
+    setSureRemove(false);
+    if (!r.ok) return toast.error(d.error ?? "Could not remove the samples");
+    toast.success(`Removed ${d.removed} sample product${d.removed === 1 ? "" : "s"}`);
+    void reload();
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the top search box
@@ -174,6 +197,24 @@ export function StoreProducts() {
         ))}
       </section>
 
+      {samples > 0 && (
+        <section aria-label="Sample products" className={cn(card, "flex flex-wrap items-center gap-3 border-[#a855f7]/30 bg-gradient-to-r from-[#4f46e5]/[0.05] via-[#a855f7]/[0.05] to-[#ec4899]/[0.05] p-4")}>
+          <Sparkles className="size-5 flex-none text-[#7c3aed]" aria-hidden="true" />
+          <p className="m-0 min-w-0 flex-1 text-[13px]">
+            <span className="font-semibold">{samples} sample product{samples === 1 ? "" : "s"}</span>{" "}
+            <span className={muted}>from your theme show how your store looks. Buyers can see them too, so replace them with your own before you go live.</span>
+          </p>
+          {sureRemove ? (
+            <span className="flex gap-2">
+              <button type="button" className={cn(btnPrimary, "bg-destructive hover:bg-destructive/90")} disabled={sampling} onClick={removeSamples}>Yes, remove {samples}</button>
+              <button type="button" className={btn} onClick={() => setSureRemove(false)}>Keep</button>
+            </span>
+          ) : (
+            <button type="button" className={btn} disabled={sampling} onClick={() => setSureRemove(true)}>Remove all samples</button>
+          )}
+        </section>
+      )}
+
       {error && <p role="alert" className="rounded-lg bg-[#fedad9] p-3 text-[13px] text-[#8e1f0b]">{error}</p>}
       <section className={card}>
         <div className="flex flex-wrap items-center gap-2 border-b border-black/5 p-2 dark:border-white/10">
@@ -214,7 +255,7 @@ export function StoreProducts() {
             title="Add your first product"
             text="Add what you sell with photos, prices and options like size or colour. It shows on your online store, your catalogue link and in WhatsApp replies."
             action={{ label: "Add product", href: "/store/products/new" }}
-            secondary={{ label: "Pick a theme", href: "/store/themes" }}
+            secondary={{ label: sampling ? "Adding samples…" : "Add sample products", onClick: addSamples, disabled: sampling }}
           />
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 p-12 text-center">
@@ -259,6 +300,7 @@ export function StoreProducts() {
                         <span className="flex items-center gap-3">
                           <Thumb src={p.image_url} name={p.name} />
                           <Link href={`/store/products/${p.id}`} onClick={(e) => e.stopPropagation()} className="min-w-0 max-w-[28rem] truncate font-semibold hover:underline">{p.name}</Link>
+                          {p.external_key?.startsWith("sample:") && <span className="flex-none rounded-full bg-[#f3e8ff] px-2 py-0.5 text-[11px] font-semibold text-[#7c3aed] dark:bg-[#2e1f4d] dark:text-[#c4b5fd]">Sample</span>}
                         </span>
                       </th>
                       <td className={td}><Pill tone={p.active ? "green" : "grey"}>{p.active ? "Active" : "Archived"}</Pill></td>

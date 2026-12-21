@@ -77,6 +77,8 @@ export interface Product {
   price_currency: string;
   cost_currency: string;
   active: boolean;
+  /** "sample:<theme>:<n>" for a theme's sample product. */
+  external_key?: string | null;
   variants: Variant[];
 }
 
