@@ -4,6 +4,10 @@
 // server asks the provider (never the browser) whether it was paid.
 
 const round2 = (n: number) => Math.round(n * 100) / 100
+const ZERO_DEC = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'UGX', 'RWF', 'XAF', 'XOF'])
+/** Smallest currency unit (cents; yen have none). */
+export const toMinor = (n: number, currency: string) => (ZERO_DEC.has(currency.toUpperCase()) ? Math.round(n) : Math.round(round2(n) * 100))
+const fromMinorUnits = (n: number, currency: string) => (ZERO_DEC.has(currency.toUpperCase()) ? n : n / 100)
 
 export class ProviderError extends Error {}
 
@@ -50,7 +54,7 @@ export async function createStripeSession(
     'payment_intent_data[description]': `${o.brand} order ${o.reference}`.slice(0, 200),
     'line_items[0][quantity]': 1,
     'line_items[0][price_data][currency]': o.currency.toLowerCase(),
-    'line_items[0][price_data][unit_amount]': Math.round(round2(o.total) * 100),
+    'line_items[0][price_data][unit_amount]': toMinor(o.total, o.currency),
     'line_items[0][price_data][product_data][name]': `${o.brand}: order ${o.reference}`.slice(0, 200),
   })
   if (!j.id || !j.url) throw new ProviderError('Stripe did not open a payment page.')
@@ -62,7 +66,7 @@ export async function getStripeSession(secret: string, id: string): Promise<Stri
   return {
     paid: j.payment_status === 'paid',
     open: j.status === 'open',
-    amount: typeof j.amount_total === 'number' ? j.amount_total / 100 : null,
+    amount: typeof j.amount_total === 'number' ? fromMinorUnits(j.amount_total, j.currency ?? 'usd') : null,
     currency: j.currency ? j.currency.toUpperCase() : null,
     reference: j.client_reference_id ?? null,
   }
@@ -127,5 +131,19 @@ export function chargeIn(totalUsd: number, currency: string, rates: { code: stri
   if (currency === 'USD') return { currency, amount: round2(totalUsd) }
   const r = rates.find((x) => x.code === currency)?.rate
   if (!r || !(r > 0)) throw new ProviderError(`Set a ${currency} rate in Markets before taking payments in ${currency}.`)
-  return { currency, amount: round2(totalUsd * r) }
+  const amount = totalUsd * r
+  return { currency, amount: ZERO_DEC.has(currency) ? Math.round(amount) : round2(amount) }
+}
+
+/** Currencies PayPal can charge in (besides USD). */
+export const PAYPAL_CURRENCIES = new Set(['USD', 'AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EUR', 'HKD', 'HUF', 'ILS', 'JPY', 'MYR', 'MXN', 'TWD', 'NZD', 'NOK', 'PHP', 'PLN', 'GBP', 'SGD', 'SEK', 'CHF', 'THB'])
+
+/**
+ * The currency to charge a buyer in: their chosen one when the store has a
+ * rate for it and the gateway takes it, otherwise the fallback.
+ */
+export function buyerCharge(totalUsd: number, chosen: unknown, rates: { code: string; rate: number }[], takes: (c: string) => boolean, fallback: string): { currency: string; amount: number } {
+  const c = typeof chosen === 'string' ? chosen.toUpperCase() : ''
+  if (c && c !== 'USD' && takes(c) && rates.some((r) => r.code === c && r.rate > 0)) return chargeIn(totalUsd, c, rates)
+  return chargeIn(totalUsd, fallback, rates)
 }

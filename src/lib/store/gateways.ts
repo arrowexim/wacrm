@@ -5,11 +5,18 @@
 
 import { ProviderError } from './providers'
 
-export type GatewayId = 'cashfree' | 'mollie' | 'flutterwave' | 'paystack'
-export const GATEWAY_IDS: GatewayId[] = ['cashfree', 'mollie', 'flutterwave', 'paystack']
+export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
+export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'mollie', 'cashfree', 'flutterwave', 'paystack']
 export const isGateway = (v: unknown): v is GatewayId => typeof v === 'string' && (GATEWAY_IDS as string[]).includes(v)
 
-export interface GatewayCreds { keyId: string | null; secret: string }
+export interface GatewayCreds {
+  keyId: string | null
+  secret: string
+  /** Adyen: the live URL prefix (empty means the test platform). */
+  extra?: string | null
+  /** Airwallex and Square: which platform the keys belong to. */
+  env?: 'live' | 'test' | null
+}
 export interface GatewayStatus { paid: boolean; cancelled: boolean; amount: number | null; currency: string | null }
 export interface GatewayOrder {
   amount: number
@@ -20,6 +27,8 @@ export interface GatewayOrder {
   email: string
   phone: string | null
   returnUrl: string
+  /** Buyer's country (two letters), when known. */
+  country?: string | null
 }
 
 export interface GatewayInfo {
@@ -38,33 +47,64 @@ export interface GatewayInfo {
   secretHint: string
   keysUrl: string
   requiresPhone: boolean
+  /** A third field some gateways need (Adyen live prefix). */
+  extraLabel?: string
+  extraHint?: string
+  /** The keys don't say live or test, so the merchant picks. */
+  envChoice?: boolean
+  /** Charges in the buyer's own currency when the store has a rate for it. */
+  buyerCurrency: boolean
 }
 
 export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
+  airwallex: {
+    id: 'airwallex', name: 'Airwallex', checkoutLabel: 'Card, Apple Pay or Google Pay', tagline: 'Global cards, Apple Pay, Google Pay and local methods in 160+ currencies.',
+    fees: "Airwallex's own fees apply.", region: 'Worldwide', color: '#612FFF', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
+    keyIdLabel: 'Client ID', secretLabel: 'API key', secretHint: 'From Settings → Developer → API keys', keysUrl: 'https://www.airwallex.com/app/settings/developer', requiresPhone: false, envChoice: true, buyerCurrency: true,
+  },
+  checkoutcom: {
+    id: 'checkoutcom', name: 'Checkout.com', checkoutLabel: 'Card or local payment method', tagline: 'Cards, Apple Pay, Google Pay and local methods worldwide.',
+    fees: "Checkout.com's own fees apply.", region: 'Worldwide', color: '#186AFF', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
+    keyIdLabel: 'Processing channel ID', secretLabel: 'Secret key', secretHint: 'sk_… (or sk_sbox_… to test)', keysUrl: 'https://dashboard.checkout.com/developers/keys', requiresPhone: false, buyerCurrency: true,
+  },
+  adyen: {
+    id: 'adyen', name: 'Adyen', checkoutLabel: 'Card or local payment method', tagline: 'Cards, wallets and 250+ local methods worldwide (Pay by Link).',
+    fees: "Adyen's own fees apply.", region: 'Worldwide', color: '#0ABF53', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'ZAR', 'MYR', 'INR', 'CNY'], defaultCurrency: 'USD',
+    keyIdLabel: 'Merchant account', secretLabel: 'API key', secretHint: 'From Developers → API credentials', keysUrl: 'https://ca-test.adyen.com/ca/ca/config/api_credentials_new.shtml', requiresPhone: false,
+    extraLabel: 'Live URL prefix', extraHint: 'Leave empty to use the test platform', buyerCurrency: true,
+  },
+  square: {
+    id: 'square', name: 'Square', checkoutLabel: 'Card, Apple Pay or Google Pay (Square)', tagline: 'Cards, Apple Pay and Google Pay in the US, UK, Canada, Australia, Japan and Europe.',
+    fees: "Square's own fees apply.", region: 'US · UK · CA · AU · JP · EU', color: '#1A1A1A', currencies: ['USD', 'GBP', 'CAD', 'AUD', 'JPY', 'EUR'], defaultCurrency: 'USD',
+    keyIdLabel: 'Location ID', secretLabel: 'Access token', secretHint: 'From Developer Console → Credentials', keysUrl: 'https://developer.squareup.com/apps', requiresPhone: false, envChoice: true, buyerCurrency: false,
+  },
   cashfree: {
     id: 'cashfree', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
     fees: "Cashfree's own fees apply.", region: 'India', color: '#6933D3', currencies: ['INR', 'USD'], defaultCurrency: 'INR',
-    keyIdLabel: 'App ID', secretLabel: 'Secret key', secretHint: 'cfsk_ma_prod_… (or cfsk_ma_test_… to test)', keysUrl: 'https://merchant.cashfree.com/merchants/pg/developers/api-keys', requiresPhone: true,
+    keyIdLabel: 'App ID', secretLabel: 'Secret key', secretHint: 'cfsk_ma_prod_… (or cfsk_ma_test_… to test)', keysUrl: 'https://merchant.cashfree.com/merchants/pg/developers/api-keys', requiresPhone: true, buyerCurrency: false,
   },
   mollie: {
     id: 'mollie', name: 'Mollie', checkoutLabel: 'Card, iDEAL, Bancontact and more (Mollie)', tagline: 'Cards, iDEAL, Bancontact, Klarna and more. Best for Europe.',
     fees: "Mollie's own fees apply.", region: 'Europe', color: '#0A0A0A', currencies: ['EUR', 'GBP', 'USD', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN'], defaultCurrency: 'EUR',
-    keyIdLabel: null, secretLabel: 'API key', secretHint: 'live_… (or test_… to test)', keysUrl: 'https://my.mollie.com/dashboard/developers/api-keys', requiresPhone: false,
+    keyIdLabel: null, secretLabel: 'API key', secretHint: 'live_… (or test_… to test)', keysUrl: 'https://my.mollie.com/dashboard/developers/api-keys', requiresPhone: false, buyerCurrency: true,
   },
   flutterwave: {
     id: 'flutterwave', name: 'Flutterwave', checkoutLabel: 'Card, mobile money and bank (Flutterwave)', tagline: 'Cards, mobile money and bank transfer across Africa.',
     fees: "Flutterwave's own fees apply.", region: 'Africa', color: '#F5A623', currencies: ['USD', 'NGN', 'GHS', 'KES', 'ZAR', 'UGX', 'TZS', 'RWF', 'XAF', 'XOF', 'EUR', 'GBP'], defaultCurrency: 'USD',
-    keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'FLWSECK-… (or FLWSECK_TEST-… to test)', keysUrl: 'https://app.flutterwave.com/dashboard/settings/apis/live', requiresPhone: false,
+    keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'FLWSECK-… (or FLWSECK_TEST-… to test)', keysUrl: 'https://app.flutterwave.com/dashboard/settings/apis/live', requiresPhone: false, buyerCurrency: true,
   },
   paystack: {
     id: 'paystack', name: 'Paystack', checkoutLabel: 'Card, bank and mobile money (Paystack)', tagline: 'Cards, bank and mobile money in Nigeria, Ghana, Kenya and South Africa.',
     fees: "Paystack's own fees apply.", region: 'Africa', color: '#0BA4DB', currencies: ['NGN', 'GHS', 'KES', 'ZAR', 'USD'], defaultCurrency: 'NGN',
-    keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'sk_live_… (or sk_test_… to test)', keysUrl: 'https://dashboard.paystack.com/#/settings/developers', requiresPhone: false,
+    keyIdLabel: null, secretLabel: 'Secret key', secretHint: 'sk_live_… (or sk_test_… to test)', keysUrl: 'https://dashboard.paystack.com/#/settings/developers', requiresPhone: false, buyerCurrency: false,
   },
 }
 
 /** Keys that only move test money. */
-export function isTestKey(id: GatewayId, secret: string): boolean {
+export function isTestKey(id: GatewayId, secret: string, c?: Partial<GatewayCreds>): boolean {
+  if (id === 'airwallex' || id === 'square') return c?.env === 'test'
+  if (id === 'adyen') return !c?.extra
+  if (id === 'checkoutcom') return secret.startsWith('sk_sbox_')
   if (id === 'cashfree') return /_test_/i.test(secret)
   if (id === 'mollie') return secret.startsWith('test_')
   if (id === 'flutterwave') return secret.includes('_TEST')
@@ -74,7 +114,11 @@ export function isTestKey(id: GatewayId, secret: string): boolean {
 export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
   const s = c.secret
   const ok =
-    id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
+    id === 'airwallex' ? /^[A-Za-z0-9_-]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9_-]{6,}$/.test(c.keyId)
+    : id === 'checkoutcom' ? /^sk_(sbox_)?[A-Za-z0-9-]{10,}$/.test(s) && !!c.keyId && /^pc_[a-z0-9]{10,}$/i.test(c.keyId)
+    : id === 'adyen' ? s.length >= 20 && !!c.keyId && /^[A-Za-z0-9_-]{3,}$/.test(c.keyId) && (!c.extra || /^[a-z0-9-]{5,}$/i.test(c.extra))
+    : id === 'square' ? /^[A-Za-z0-9_-]{20,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
+    : id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
       : id === 'mollie' ? /^(live|test)_[A-Za-z0-9]{20,}$/.test(s)
         : id === 'flutterwave' ? /^FLWSECK(_TEST)?-[A-Za-z0-9]{10,}-X$/.test(s)
           : /^sk_(live|test)_[A-Za-z0-9]{10,}$/.test(s)
@@ -85,9 +129,9 @@ export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
 }
 
 /** Minor units: 2 decimals for most currencies, none for a few. */
-const ZERO_DECIMAL = new Set(['UGX', 'RWF', 'XAF', 'XOF', 'JPY', 'KRW'])
-const minor = (amount: number, currency: string) => (ZERO_DECIMAL.has(currency) ? Math.round(amount) : Math.round(amount * 100))
-const fromMinor = (v: number, currency: string) => (ZERO_DECIMAL.has(currency) ? v : v / 100)
+export const ZERO_DECIMAL = new Set(['UGX', 'RWF', 'XAF', 'XOF', 'JPY', 'KRW', 'VND', 'CLP', 'ISK'])
+export const minor = (amount: number, currency: string) => (ZERO_DECIMAL.has(currency) ? Math.round(amount) : Math.round(amount * 100))
+export const fromMinor = (v: number, currency: string) => (ZERO_DECIMAL.has(currency) ? v : v / 100)
 
 async function call<T>(name: string, url: string, init: { method?: string; headers: Record<string, string>; body?: unknown }, okStatus: number[] = []): Promise<{ status: number; json: T }> {
   const r = await fetch(url, {
@@ -103,6 +147,28 @@ async function call<T>(name: string, url: string, init: { method?: string; heade
   }
   return { status: r.status, json }
 }
+
+/* -------------------------------------------------------------- Airwallex */
+
+const awxHost = (c: GatewayCreds) => (c.env === 'test' ? 'https://api.sandbox.airwallex.com' : 'https://api.airwallex.com')
+async function awxToken(c: GatewayCreds): Promise<string> {
+  const { json } = await call<{ token?: string }>('Airwallex', `${awxHost(c)}/api/v1/authentication/login`, { method: 'POST', headers: { 'x-client-id': c.keyId ?? '', 'x-api-key': c.secret } })
+  if (!json.token) throw new ProviderError('Airwallex did not accept these keys.')
+  return json.token
+}
+
+/* ---------------------------------------------------------- Checkout.com */
+
+const ckoHost = (c: GatewayCreds) => (c.secret.startsWith('sk_sbox_') ? 'https://api.sandbox.checkout.com' : 'https://api.checkout.com')
+
+/* ------------------------------------------------------------------ Adyen */
+
+const adyenHost = (c: GatewayCreds) => (c.extra ? `https://${c.extra}-checkout-live.adyenpayments.com/checkout/v71` : 'https://checkout-test.adyen.com/v71')
+
+/* ----------------------------------------------------------------- Square */
+
+const sqHost = (c: GatewayCreds) => (c.env === 'test' ? 'https://connect.squareupsandbox.com' : 'https://connect.squareup.com')
+const sqHeaders = (c: GatewayCreds) => ({ Authorization: `Bearer ${c.secret}`, 'Square-Version': '2025-01-23' })
 
 /* -------------------------------------------------------------- Cashfree */
 
@@ -125,7 +191,18 @@ const PAYSTACK = 'https://api.paystack.co'
 /** Checks the keys with the gateway without charging anything. */
 export async function checkGateway(id: GatewayId, c: GatewayCreds): Promise<void> {
   checkSecretShape(id, c)
-  if (id === 'cashfree') {
+  if (id === 'airwallex') {
+    await awxToken(c)
+  } else if (id === 'checkoutcom') {
+    // A session that does not exist: 404 means the key was accepted.
+    await call('Checkout.com', `${ckoHost(c)}/hosted-payments/hpp_orchidbirdkeycheck`, { headers: bearer(c) }, [404, 422])
+  } else if (id === 'adyen') {
+    // A link that does not exist: 404/422 means the key and account were accepted.
+    await call('Adyen', `${adyenHost(c)}/paymentLinks/PLORCHIDBIRDKEYCHECK`, { headers: { 'X-API-Key': c.secret } }, [404, 422])
+  } else if (id === 'square') {
+    const { json } = await call<{ location?: { currency?: string; status?: string } }>('Square', `${sqHost(c)}/v2/locations/${encodeURIComponent(c.keyId ?? '')}`, { headers: sqHeaders(c) })
+    if (!json.location) throw new ProviderError('Square did not find that location.')
+  } else if (id === 'cashfree') {
     // A link that does not exist: 404 means the keys were accepted.
     await call('Cashfree', `${cfHost(c)}/pg/links/orchidbird-key-check`, { headers: cfHeaders(c) }, [404])
   } else if (id === 'mollie') {
@@ -141,6 +218,58 @@ export async function checkGateway(id: GatewayId, c: GatewayCreds): Promise<void
 export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: GatewayOrder): Promise<{ id: string; url: string }> {
   const amount = Math.round(o.amount * 100) / 100
   const purpose = `${o.brand}: order ${o.reference}`.slice(0, 200)
+  if (id === 'airwallex') {
+    const token = await awxToken(c)
+    const { json } = await call<{ id?: string; url?: string }>('Airwallex', `${awxHost(c)}/api/v1/pa/payment_links/create`, {
+      headers: { Authorization: `Bearer ${token}` },
+      body: { reusable: false, title: purpose, amount, currency: o.currency, reference: o.reference, description: purpose, metadata: { order: o.reference } },
+    })
+    if (!json.id || !json.url) throw new ProviderError('Airwallex did not open a payment page.')
+    return { id: json.id, url: json.url }
+  }
+  if (id === 'checkoutcom') {
+    const country = (o.country ?? '').toUpperCase()
+    const { json } = await call<{ id?: string; _links?: { redirect?: { href?: string } } }>('Checkout.com', `${ckoHost(c)}/hosted-payments`, {
+      headers: bearer(c),
+      body: {
+        amount: minor(amount, o.currency),
+        currency: o.currency,
+        reference: o.reference,
+        description: purpose,
+        processing_channel_id: c.keyId,
+        customer: { email: o.email, name: o.name.slice(0, 100) },
+        billing: { address: { country: /^[A-Z]{2}$/.test(country) ? country : 'US' } },
+        success_url: o.returnUrl,
+        failure_url: o.returnUrl,
+        cancel_url: o.returnUrl,
+      },
+    })
+    const url = json._links?.redirect?.href
+    if (!json.id || !url) throw new ProviderError('Checkout.com did not open a payment page.')
+    return { id: json.id, url }
+  }
+  if (id === 'adyen') {
+    const { json } = await call<{ id?: string; url?: string }>('Adyen', `${adyenHost(c)}/paymentLinks`, {
+      headers: { 'X-API-Key': c.secret },
+      body: { reference: o.reference, amount: { value: minor(amount, o.currency), currency: o.currency }, merchantAccount: c.keyId, description: purpose, returnUrl: o.returnUrl, shopperEmail: o.email, reusable: false },
+    })
+    if (!json.id || !json.url) throw new ProviderError('Adyen did not open a payment page.')
+    return { id: json.id, url: json.url }
+  }
+  if (id === 'square') {
+    const { json } = await call<{ payment_link?: { url?: string; order_id?: string } }>('Square', `${sqHost(c)}/v2/online-checkout/payment-links`, {
+      headers: sqHeaders(c),
+      body: {
+        idempotency_key: `${o.reference}-${Date.now().toString(36)}`.slice(0, 45),
+        quick_pay: { name: purpose, price_money: { amount: minor(amount, o.currency), currency: o.currency }, location_id: c.keyId },
+        checkout_options: { redirect_url: o.returnUrl },
+        pre_populated_data: { buyer_email: o.email },
+      },
+    })
+    const link = json.payment_link
+    if (!link?.url || !link.order_id) throw new ProviderError('Square did not open a payment page.')
+    return { id: link.order_id, url: link.url }
+  }
   if (id === 'cashfree') {
     const phone = (o.phone ?? '').replace(/[^\d]/g, '').slice(-10)
     if (phone.length < 10) throw new ProviderError('Cashfree needs a phone number. Please add one to pay this way.')
@@ -198,6 +327,28 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
 /** Asks the gateway whether this payment went through, and for how much. */
 export async function getGatewayPayment(id: GatewayId, c: GatewayCreds, paymentId: string): Promise<GatewayStatus> {
   const p = encodeURIComponent(paymentId)
+  if (id === 'airwallex') {
+    const token = await awxToken(c)
+    const { json } = await call<{ status?: string; amount?: number; currency?: string }>('Airwallex', `${awxHost(c)}/api/v1/pa/payment_links/${p}`, { headers: { Authorization: `Bearer ${token}` } })
+    return { paid: json.status === 'PAID', cancelled: json.status === 'EXPIRED' || json.status === 'INACTIVE', amount: typeof json.amount === 'number' ? json.amount : null, currency: json.currency ?? null }
+  }
+  if (id === 'checkoutcom') {
+    const { json } = await call<{ status?: string; amount?: number; currency?: string }>('Checkout.com', `${ckoHost(c)}/hosted-payments/${p}`, { headers: bearer(c) })
+    const cur = json.currency ?? null
+    return { paid: json.status === 'Payment Received', cancelled: json.status === 'Expired', amount: typeof json.amount === 'number' && cur ? fromMinor(json.amount, cur) : null, currency: cur }
+  }
+  if (id === 'adyen') {
+    const { json } = await call<{ status?: string; amount?: { value?: number; currency?: string } }>('Adyen', `${adyenHost(c)}/paymentLinks/${p}`, { headers: { 'X-API-Key': c.secret } })
+    const cur = json.amount?.currency ?? null
+    return { paid: json.status === 'completed', cancelled: json.status === 'expired', amount: typeof json.amount?.value === 'number' && cur ? fromMinor(json.amount.value, cur) : null, currency: cur }
+  }
+  if (id === 'square') {
+    const { json } = await call<{ order?: { state?: string; tenders?: unknown[]; total_money?: { amount?: number; currency?: string }; net_amount_due_money?: { amount?: number } } }>('Square', `${sqHost(c)}/v2/orders/${p}`, { headers: sqHeaders(c) })
+    const o = json.order
+    const cur = o?.total_money?.currency ?? null
+    const paid = !!o && (o.state === 'COMPLETED' || ((o.tenders?.length ?? 0) > 0 && (o.net_amount_due_money?.amount ?? 1) === 0))
+    return { paid, cancelled: o?.state === 'CANCELED', amount: typeof o?.total_money?.amount === 'number' && cur ? fromMinor(o.total_money.amount, cur) : null, currency: cur }
+  }
   if (id === 'cashfree') {
     const { json } = await call<{ link_status?: string; link_amount_paid?: number; link_currency?: string }>('Cashfree', `${cfHost(c)}/pg/links/${p}`, { headers: cfHeaders(c) })
     const s = (json.link_status ?? '').toUpperCase()

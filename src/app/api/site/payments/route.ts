@@ -5,6 +5,7 @@ import { encrypt } from '@/lib/whatsapp/encryption'
 import { paypalAccessToken } from '@/lib/store/paypal'
 import { checkRazorpayKeys, checkStripeKey } from '@/lib/store/providers'
 import { checkGateway, GATEWAYS, GATEWAY_IDS, isGateway, isTestKey } from '@/lib/store/gateways'
+import { isRegional } from '@/lib/store/regions'
 import { decrypt } from '@/lib/whatsapp/encryption'
 
 // Website checkout settings: which ways to pay are on, and each provider's
@@ -48,12 +49,12 @@ function ready(r: Row | null) {
   }
 }
 
-type Gw = { on?: boolean; key_id?: string | null; secret_enc?: string | null; currency?: string }
+type Gw = { on?: boolean; key_id?: string | null; secret_enc?: string | null; currency?: string; extra?: string | null; env?: 'live' | 'test' | null }
 const gws = (r: Row | null) => ((r?.gateways && typeof r.gateways === 'object' ? r.gateways : {}) as Record<string, Gw>)
-const testFlag = (id: (typeof GATEWAY_IDS)[number], enc: string | null | undefined) => {
-  if (!enc) return null
+const testFlag = (id: (typeof GATEWAY_IDS)[number], g: Gw) => {
+  if (!g.secret_enc) return null
   try {
-    return isTestKey(id, decrypt(enc))
+    return isTestKey(id, decrypt(g.secret_enc), { extra: g.extra, env: g.env })
   } catch {
     return null
   }
@@ -84,12 +85,13 @@ export async function GET() {
       updated_at: d?.updated_at ?? null,
       paypal: { connected: Boolean(d?.paypal_client_id && d?.paypal_secret_enc), on: d?.paypal_on !== false, hint: hint(d?.paypal_client_id as string), env: (d?.paypal_env as string) ?? 'live', test: d?.paypal_env === 'sandbox' },
       needs120: !legacy && !has120,
+      regions: ((gws(d) as Record<string, unknown>)._regions ?? {}) as Record<string, string>,
       stripe: { connected: !!d?.stripe_secret_enc, on: d?.stripe_on === true, test: secretTest(d?.stripe_secret_enc, /^[sr]k_test_/) },
       razorpay: { connected: Boolean(d?.razorpay_key_id && d?.razorpay_secret_enc), on: d?.razorpay_on === true, hint: hint(d?.razorpay_key_id as string), test: typeof d?.razorpay_key_id === 'string' ? d.razorpay_key_id.startsWith('rzp_test_') : null },
       gateways: Object.fromEntries(
         GATEWAY_IDS.map((id) => {
           const g = gws(d)[id] ?? {}
-          return [id, { connected: !!g.secret_enc, on: g.on === true, hint: hint(g.key_id ?? null), currency: g.currency && GATEWAYS[id].currencies.includes(g.currency) ? g.currency : GATEWAYS[id].defaultCurrency, test: testFlag(id, g.secret_enc) }]
+          return [id, { connected: !!g.secret_enc, on: g.on === true, hint: hint(g.key_id ?? null), currency: g.currency && GATEWAYS[id].currencies.includes(g.currency) ? g.currency : GATEWAYS[id].defaultCurrency, test: testFlag(id, g), env: g.env ?? 'live', extra: g.extra ?? '' }]
         }),
       ),
       cod: { on: d?.cod_on === true, note: (d?.cod_note as string) ?? '' },
@@ -172,11 +174,15 @@ export async function PUT(request: Request) {
       const all = { ...gws(cur) }
       const g: Gw = { ...(all[method] ?? {}) }
       const keyId = text(b?.key_id, 100) || g.key_id || null
-      const secret = text(b?.secret, 300)
+      const secret = text(b?.secret, 500)
+      const extra = info.extraLabel ? (typeof b?.extra === 'string' ? text(b.extra, 80) : (g.extra ?? '')) : ''
+      const env: 'live' | 'test' = info.envChoice ? (b?.env === 'test' ? 'test' : b?.env === 'live' ? 'live' : (g.env ?? 'live')) : 'live'
       if (text(b?.key_id, 100) || secret) {
         if (!secret || (info.keyIdLabel && !keyId)) return bad(`Paste your ${info.name} ${info.keyIdLabel ? `${info.keyIdLabel} and ` : ''}${info.secretLabel.toLowerCase()}.`)
-        await checkGateway(method, { keyId, secret })
+        await checkGateway(method, { keyId, secret, extra: extra || null, env })
         g.key_id = info.keyIdLabel ? keyId : null
+        g.extra = extra || null
+        g.env = info.envChoice ? env : null
         g.secret_enc = encrypt(secret)
         g.on = true
       }
@@ -195,6 +201,14 @@ export async function PUT(request: Request) {
     }
   } catch (e) {
     return bad(e instanceof Error ? e.message : 'The provider did not accept these keys.')
+  }
+
+  // Show a regional way to pay in its region only, or in every country.
+  if (method && (b?.countries === 'region' || b?.countries === 'all') && isRegional(method)) {
+    if (!has120) return bad('Run migration 120 in Supabase to choose countries.')
+    const all = { ...((patch.gateways as Record<string, unknown>) ?? gws(cur)) } as Record<string, unknown>
+    all._regions = { ...((all._regions as Record<string, string>) ?? {}), [method]: b.countries }
+    patch.gateways = all
   }
 
   // Checkout on/off: only with at least one way to pay ready (after this change).

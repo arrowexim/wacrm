@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       if (!g) return NextResponse.json({ error: `Save your ${GATEWAYS[method].name} keys first.` }, { status: 400 })
       const amount = SMALL[g.currency] ?? 1
       const p = await createGatewayPayment(method, g.creds, { amount, currency: g.currency, reference, brand, name: 'Test buyer', email, phone: GATEWAYS[method].requiresPhone ? '9999999999' : null, returnUrl: back })
-      return NextResponse.json({ url: p.url, id: p.id, amount, currency: g.currency, test: isTestKey(method, g.creds.secret) })
+      return NextResponse.json({ url: p.url, id: p.id, amount, currency: g.currency, test: isTestKey(method, g.creds.secret, g.creds) })
     }
     return NextResponse.json({ error: 'This way to pay has no test payment.' }, { status: 400 })
   } catch (e) {

@@ -11,7 +11,7 @@ export interface WebOrder {
   status: "pending" | "awaiting_payment" | "paid" | "cancelled" | "failed" | "refunded";
   fulfillment: "unfulfilled" | "packed" | "shipped" | "delivered";
   /** How the buyer chose to pay. */
-  provider?: "paypal" | "stripe" | "razorpay" | "cod" | "manual" | "cashfree" | "mollie" | "flutterwave" | "paystack" | null;
+  provider?: "paypal" | "stripe" | "razorpay" | "cod" | "manual" | "cashfree" | "mollie" | "flutterwave" | "paystack" | "airwallex" | "checkoutcom" | "adyen" | "square" | null;
   total: number;
   buyer_name: string | null;
   buyer_email: string | null;

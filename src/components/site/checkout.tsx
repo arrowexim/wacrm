@@ -23,6 +23,10 @@ const PAY_MARKS: Record<string, string[]> = {
   mollie: CARDS,
   flutterwave: ["visa", "mastercard"],
   paystack: ["visa", "mastercard"],
+  airwallex: [...CARDS, "applepay", "googlepay"],
+  checkoutcom: [...CARDS, "applepay", "googlepay"],
+  adyen: [...CARDS, "applepay", "googlepay"],
+  square: [...CARDS, "applepay", "googlepay"],
 };
 const PAY_ICON: Record<string, string> = { paypal: "🅿️", stripe: "💳", razorpay: "⚡", cod: "💵", manual: "🏦" };
 
@@ -83,7 +87,7 @@ function loadSaved(): BuyerForm | null {
 }
 
 export function CheckoutPanel({ token, lines, onClose }: { token: string; lines: { key: string; qty: number; label: string }[]; onClose: () => void }) {
-  const { t, money } = useStoreI18n();
+  const { t, money, currency } = useStoreI18n();
   const shipping = "express";
   const [rate, setRate] = useState<string | null>(null);
   const [account, setAccount] = useState<AccountInfo | null>(null);
@@ -187,7 +191,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, rate: quote?.shippingRateId ?? rate, buyer, code: codeError ? "" : code, method }) });
+      const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pay", lines: body, shipping, rate: quote?.shippingRateId ?? rate, buyer, code: codeError ? "" : code, method, currency }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.url) {
         setError(d.error || t("Something went wrong. Please try again."));
@@ -431,7 +435,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
                 ? t("Pay by card")
                 : method === "razorpay" || method === "cashfree"
                   ? t("Pay with UPI or card")
-                  : method === "mollie" || method === "flutterwave" || method === "paystack"
+                  : method === "mollie" || method === "flutterwave" || method === "paystack" || method === "airwallex" || method === "checkoutcom" || method === "adyen" || method === "square"
                     ? t("Continue to payment")
                     : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
         </button>

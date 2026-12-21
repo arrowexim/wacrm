@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GATEWAYS, GATEWAY_IDS, type GatewayId } from "@/lib/store/gateways";
+import { REGION_LABEL, isRegional } from "@/lib/store/regions";
 
 interface Order {
   id: string;
@@ -162,13 +163,16 @@ interface PaySettings {
   needs118?: boolean;
   missing?: boolean;
   needs120?: boolean;
+  regions?: Record<string, string>;
   paypal: { connected: boolean; on: boolean; hint: string | null; env: string; test?: boolean | null };
   stripe: { connected: boolean; on: boolean; test?: boolean | null };
   razorpay: { connected: boolean; on: boolean; hint: string | null; test?: boolean | null };
-  gateways?: Record<GatewayId, { connected: boolean; on: boolean; hint: string | null; currency: string; test: boolean | null }>;
+  gateways?: Record<GatewayId, GwState>;
   cod: { on: boolean; note: string };
   manual: { on: boolean; title: string; details: string };
 }
+
+type GwState = { connected: boolean; on: boolean; hint: string | null; currency: string; test: boolean | null; env?: string; extra?: string };
 
 const field = "min-h-10 w-full rounded-xl border bg-background px-3 text-sm";
 
@@ -211,6 +215,10 @@ const TEST_TIPS: Record<string, string> = {
   mollie: "Pick any method and choose Paid on Mollie's test screen.",
   flutterwave: "Use a test card from Flutterwave's testing helpers page.",
   paystack: "Use card 4084 0840 8408 4081, any future date, CVV 408.",
+  airwallex: "Use a test card from Airwallex's test card numbers page.",
+  checkoutcom: "Use card 4242 4242 4242 4242, any future date and CVV 100.",
+  adyen: "Use a test card from Adyen's test card numbers page.",
+  square: "Use card 4111 1111 1111 1111, any future date and any CVV.",
 };
 
 /** Send a small payment through a gateway and check that it arrived. */
@@ -285,8 +293,9 @@ function TestPayment({ method, name, test }: { method: string; name: string; tes
   );
 }
 
-function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint, test, region, method, children, onToggle, onDisconnect, busy }: {
+function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint, test, region, method, countries, onCountries, children, onToggle, onDisconnect, busy }: {
   name: string; logo: string; logoSrc?: string; color: string; blurb: string; fees: string; connected: boolean; on: boolean; hint?: string | null; test?: boolean | null; region?: string; method: string;
+  countries?: string; onCountries?: (v: string) => void;
   children: React.ReactNode; onToggle: (v: boolean) => void; onDisconnect: () => void; busy: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -311,6 +320,14 @@ function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint
       {open && (
         <div className="flex flex-col gap-3 border-t p-4">
           {children}
+          {isRegional(method) && onCountries && (
+            <label className="flex flex-col gap-1 text-xs font-medium">Show to buyers in
+              <select value={countries === "all" ? "all" : "region"} disabled={busy} onChange={(e) => onCountries(e.target.value)} className={field}>
+                <option value="region">{REGION_LABEL[method] ?? "Its region"} only (recommended)</option>
+                <option value="all">All countries</option>
+              </select>
+            </label>
+          )}
           {connected && <TestPayment method={method} name={name} test={test} />}
           {connected && <button type="button" onClick={onDisconnect} className="self-start text-sm text-red-700 underline">Disconnect {name}</button>}
         </div>
@@ -320,9 +337,10 @@ function Provider({ name, logo, logoSrc, color, blurb, fees, connected, on, hint
 }
 
 /** One of the newer gateways: keys, the currency it charges in, and its own steps. */
-function GatewayCard({ id, st, busy, f, set, save, disconnect }: {
+function GatewayCard({ id, st, busy, f, set, save, disconnect, countries }: {
   id: GatewayId;
-  st: { connected: boolean; on: boolean; hint: string | null; currency: string; test: boolean | null };
+  countries?: string;
+  st: GwState;
   busy: boolean;
   f: Record<string, string>;
   set: (k: string) => (e: { target: { value: string } }) => void;
@@ -330,10 +348,12 @@ function GatewayCard({ id, st, busy, f, set, save, disconnect }: {
   disconnect: (method: string, name: string) => Promise<void>;
 }) {
   const g = GATEWAYS[id];
-  const kid = `${id}_id`, ksec = `${id}_secret`;
+  const kid = `${id}_id`, ksec = `${id}_secret`, kex = `${id}_extra`, kenv = `${id}_env`;
+  const env = f[kenv] ?? st.env ?? "live";
   const can = !!f[ksec]?.trim() && (!g.keyIdLabel || !!f[kid]?.trim());
   return (
     <Provider method={id} name={g.name} logo={g.name[0]} color={g.color} region={g.region} blurb={g.tagline} fees={g.fees} connected={st.connected} on={st.on} hint={st.hint} test={st.test} busy={busy}
+      countries={countries} onCountries={(v) => save({ method: id, countries: v }, v === "all" ? `${g.name} shows in every country.` : `${g.name} shows in ${REGION_LABEL[id] ?? "its region"} only.`)}
       onToggle={(v) => save({ method: id, on: v }, v ? `${g.name} is on.` : `${g.name} is off.`)} onDisconnect={() => disconnect(id, g.name)}>
       <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>Sign in to {g.name} and open the <a href={g.keysUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">API keys page</a>.</li>
@@ -349,9 +369,25 @@ function GatewayCard({ id, st, busy, f, set, save, disconnect }: {
           </select>
         </label>
       </div>
-      {st.currency !== "USD" && <p className="m-0 text-xs text-muted-foreground">Prices are in US dollars, so set a {st.currency} rate in Markets before buyers pay in {st.currency}.</p>}
+      {(g.extraLabel || g.envChoice) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {g.extraLabel && <label className="flex flex-col gap-1 text-xs font-medium">{g.extraLabel}<input value={f[kex] ?? st.extra ?? ""} onChange={set(kex)} autoComplete="off" spellCheck={false} placeholder={g.extraHint} className={field} /></label>}
+          {g.envChoice && (
+            <label className="flex flex-col gap-1 text-xs font-medium">These keys are for
+              <select value={env} onChange={set(kenv)} className={field}><option value="live">Live: real payments</option><option value="test">Test (sandbox): no real money</option></select>
+            </label>
+          )}
+        </div>
+      )}
+      <p className="m-0 text-xs text-muted-foreground">
+        {g.buyerCurrency
+          ? `Buyers pay in the currency they pick on your store when ${g.name} takes it and you have a rate for it in Markets; otherwise in ${st.currency}.`
+          : st.currency !== "USD"
+            ? `Prices are in US dollars, so set a ${st.currency} rate in Markets before buyers pay in ${st.currency}.`
+            : ""}
+      </p>
       {g.requiresPhone && <p className="m-0 text-xs text-muted-foreground">{g.name} asks buyers for a phone number.</p>}
-      <button type="button" disabled={busy || !can} onClick={() => save({ method: id, key_id: f[kid], secret: f[ksec] }, `${g.name} connected and on.`, [kid, ksec])} className="min-h-10 self-start rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
+      <button type="button" disabled={busy || !can} onClick={() => save({ method: id, key_id: f[kid], secret: f[ksec], ...(g.extraLabel ? { extra: f[kex] ?? st.extra ?? "" } : {}), ...(g.envChoice ? { env } : {}) }, `${g.name} connected and on.`, [kid, ksec, kex, kenv])} className="min-h-10 self-start rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
         {busy ? `Checking with ${g.name}…` : st.connected ? "Replace keys" : `Connect ${g.name}`}
       </button>
     </Provider>
@@ -433,11 +469,11 @@ export function StorePayments() {
         <span className="grid h-8 place-items-center rounded-md border bg-white px-2 text-[11px] font-black italic tracking-tight text-[#097939] shadow-sm">UPI</span>
         <span className="text-xs text-muted-foreground">and more, depending on what you turn on.</span>
       </div>
-      {s.needs120 && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Run migration 120 in Supabase to add Cashfree, Mollie, Flutterwave and Paystack.</p>}
+      {s.needs120 && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Run migration 120 in Supabase to add Airwallex, Checkout.com, Adyen, Square, Mollie, Cashfree, Flutterwave and Paystack.</p>}
 
       <h2 className="-mb-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">Online payments</h2>
 
-      <Provider method="razorpay" name="Razorpay" logo="R" logoSrc="/pay/razorpay.svg" region="India" test={s.razorpay.test} color="#0c2451" blurb="UPI, cards, net banking and wallets. Best for buyers in India." fees="Razorpay's own fees apply (about 2% in India)." connected={s.razorpay.connected} on={s.razorpay.on} hint={s.razorpay.hint} busy={busy}
+      <Provider method="razorpay" countries={s.regions?.razorpay} onCountries={s.needs120 ? undefined : (v) => save({ method: "razorpay", countries: v }, v === "all" ? "Razorpay shows in every country." : "Razorpay shows in India only.")} name="Razorpay" logo="R" logoSrc="/pay/razorpay.svg" region="India" test={s.razorpay.test} color="#0c2451" blurb="UPI, cards, net banking and wallets. Best for buyers in India." fees="Razorpay's own fees apply (about 2% in India)." connected={s.razorpay.connected} on={s.razorpay.on} hint={s.razorpay.hint} busy={busy}
         onToggle={(v) => save({ method: "razorpay", on: v }, v ? "Razorpay is on." : "Razorpay is off.")} onDisconnect={() => disconnect("razorpay", "Razorpay")}>
         <ol className="m-0 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Sign in at dashboard.razorpay.com and open <b>Account &amp; Settings → API Keys</b>.</li>
@@ -488,8 +524,11 @@ export function StorePayments() {
 
       {s.gateways && !s.needs120 && (
         <>
-          <h2 className="-mb-2 mt-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">More gateways</h2>
-          {GATEWAY_IDS.map((id) => s.gateways?.[id] && <GatewayCard key={id} id={id} st={s.gateways[id]} busy={busy} f={f} set={set} save={save} disconnect={disconnect} />)}
+          <h2 className="-mb-2 mt-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">International gateways</h2>
+          <p className="-mt-2 m-0 text-sm text-muted-foreground">Cards, Apple Pay, Google Pay and local methods for buyers anywhere, charged in their own currency.</p>
+          {GATEWAY_IDS.filter((id) => GATEWAYS[id].region === "Worldwide" || id === "square").map((id) => s.gateways?.[id] && <GatewayCard key={id} id={id} countries={s.regions?.[id]} st={s.gateways[id]} busy={busy} f={f} set={set} save={save} disconnect={disconnect} />)}
+          <h2 className="-mb-2 mt-2 text-sm font-bold uppercase tracking-[0.12em] text-muted-foreground">Regional gateways</h2>
+          {GATEWAY_IDS.filter((id) => GATEWAYS[id].region !== "Worldwide" && id !== "square").map((id) => s.gateways?.[id] && <GatewayCard key={id} id={id} countries={s.regions?.[id]} st={s.gateways[id]} busy={busy} f={f} set={set} save={save} disconnect={disconnect} />)}
         </>
       )}
 

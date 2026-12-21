@@ -9,8 +9,9 @@ import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
 import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMethod } from '@/lib/store/orders'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
-import { chargeIn, createRazorpayLink, createStripeSession } from '@/lib/store/providers'
+import { buyerCharge, chargeIn, createRazorpayLink, createStripeSession, PAYPAL_CURRENCIES } from '@/lib/store/providers'
 import { createGatewayPayment, GATEWAYS, isGateway } from '@/lib/store/gateways'
+import { methodsFor } from '@/lib/store/regions'
 import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
 import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
 import { cookies } from 'next/headers'
@@ -46,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const db = supabaseAdmin()
   const payments = await loadPayments(db, link.accountId)
   if (!payments.enabled) return NextResponse.json({ error: 'Online payment is not open on this store yet. Send your order on WhatsApp instead.' }, { status: 409 })
-  const methods = payments.methods.map((id) => ({
+  const methodList = (country: unknown) => methodsFor(payments.methods, typeof country === 'string' ? country : null, payments.regions).map((id) => ({
     id,
     label: id === 'manual' ? payments.manual!.title : METHOD_LABEL[id],
     note: id === 'cod' ? payments.cod!.note : id === 'manual' ? 'You will see the payment details after you place the order.' : isGateway(id) && GATEWAYS[id].requiresPhone ? 'Needs a phone number.' : '',
@@ -82,7 +83,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     return NextResponse.json({
       quote: final,
       codeError,
-      methods,
+      // Ways to pay for the buyer's country (all of them until a country is picked).
+      methods: methodList(body?.country),
       account: settings.customers.mode === 'off' ? null : { mode: settings.customers.mode, signedIn: Boolean(customer), welcome: settings.customers.welcome, customer: customer ? { email: customer.email, name: customer.name, phone: customer.phone, address: customer.address } : null },
     })
   }
@@ -97,6 +99,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   } catch (e) {
     if (e instanceof CheckoutError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
+  }
+  if (!methodsFor(payments.methods, buyer.shipTo.country, payments.regions).includes(method)) {
+    return NextResponse.json({ error: 'That way to pay is not available for your country. Please pick another.' }, { status: 400 })
   }
   if (isGateway(method) && GATEWAYS[method].requiresPhone && (buyer.phone ?? '').replace(/[^\d]/g, '').length < 10) {
     return NextResponse.json({ error: `Please add your phone number to pay with ${GATEWAYS[method].name}.` }, { status: 400 })
@@ -168,8 +173,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   if (method === 'stripe') {
     try {
-      const s = await createStripeSession(payments.stripe!, { total: final.total, currency: 'USD', reference: number, brand: link.title, email: buyer.email, successUrl: back, cancelUrl: `${back}&cancel=1` })
-      await db.from('store_orders').update({ provider_order_id: s.id, charged_currency: 'USD', charged_amount: final.total, updated_at: new Date().toISOString() }).eq('id', row.id)
+      // Stripe takes almost every currency: charge the buyer's own when the store has a rate for it.
+      const charge = buyerCharge(final.total, body?.currency, link.rates, () => true, 'USD')
+      const s = await createStripeSession(payments.stripe!, { total: charge.amount, currency: charge.currency, reference: number, brand: link.title, email: buyer.email, successUrl: back, cancelUrl: `${back}&cancel=1` })
+      await db.from('store_orders').update({ provider_order_id: s.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
       return NextResponse.json({ url: s.url, number })
     } catch (e) {
       return fail('Stripe', e)
@@ -192,8 +199,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const g = payments.gateways[method]!
     const name = GATEWAYS[method].name
     try {
-      const charge = chargeIn(final.total, g.currency, link.rates)
-      const p = await createGatewayPayment(method, g.creds, { amount: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, returnUrl: back })
+      const info = GATEWAYS[method]
+      const charge = buyerCharge(final.total, body?.currency, link.rates, (c) => info.buyerCurrency && info.currencies.includes(c), g.currency)
+      const p = await createGatewayPayment(method, g.creds, { amount: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, returnUrl: back, country: buyer.shipTo.country })
       await db.from('store_orders').update({ provider_order_id: p.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
       return NextResponse.json({ url: p.url, number })
     } catch (e) {
@@ -202,18 +210,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   }
 
   try {
-    const paypal = await createPaypalOrder(
-      payments.creds!,
-      buildPaypalOrder(final, {
-        reference: number,
-        brand: link.title,
-        shipTo: buyer.shipTo,
-        returnUrl: back,
-        cancelUrl: `${back}&cancel=1`,
-      }),
-      `store-${row.id}`,
-    )
-    await db.from('store_orders').update({ provider_order_id: paypal.id, updated_at: new Date().toISOString() }).eq('id', row.id)
+    // PayPal in the buyer's currency when it takes it; the item breakdown is in USD, so a
+    // converted order sends just the total.
+    const charge = buyerCharge(final.total, body?.currency, link.rates, (c) => PAYPAL_CURRENCIES.has(c), 'USD')
+    const order = buildPaypalOrder(final, { reference: number, brand: link.title, shipTo: buyer.shipTo, returnUrl: back, cancelUrl: `${back}&cancel=1` })
+    if (charge.currency !== 'USD') {
+      const unit = order.purchase_units[0] as Record<string, unknown>
+      delete unit.items
+      unit.amount = { currency_code: charge.currency, value: charge.currency === 'JPY' || charge.currency === 'HUF' || charge.currency === 'TWD' ? String(Math.round(charge.amount)) : charge.amount.toFixed(2) }
+    }
+    const paypal = await createPaypalOrder(payments.creds!, order, `store-${row.id}`)
+    await db.from('store_orders').update({ provider_order_id: paypal.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
     return NextResponse.json({ url: paypal.approveUrl, number })
   } catch (e) {
     return fail('PayPal', e)

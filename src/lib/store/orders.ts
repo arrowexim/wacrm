@@ -7,6 +7,7 @@ import { decrypt } from '@/lib/whatsapp/encryption'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { capturePaypalOrder, getPaypalOrder, type PaypalCreds } from './paypal'
 import { getRazorpayLink, getStripeSession, type RazorpayCreds } from './providers'
+import type { RegionPrefs } from './regions'
 import { GATEWAYS, GATEWAY_IDS, getGatewayPayment, isGateway, type GatewayCreds, type GatewayId } from './gateways'
 
 export type PayMethod = 'paypal' | 'stripe' | 'razorpay' | 'cod' | 'manual' | GatewayId
@@ -17,10 +18,7 @@ export const METHOD_LABEL: Record<PayMethod, string> = {
   razorpay: 'UPI, cards and net banking',
   cod: 'Cash on delivery',
   manual: 'Bank or UPI transfer',
-  cashfree: GATEWAYS.cashfree.checkoutLabel,
-  mollie: GATEWAYS.mollie.checkoutLabel,
-  flutterwave: GATEWAYS.flutterwave.checkoutLabel,
-  paystack: GATEWAYS.paystack.checkoutLabel,
+  ...(Object.fromEntries(GATEWAY_IDS.map((id) => [id, GATEWAYS[id].checkoutLabel])) as Record<GatewayId, string>),
 }
 
 export interface GatewaySetting { creds: GatewayCreds; currency: string }
@@ -38,6 +36,8 @@ export interface PaymentSettings {
   manual: { title: string; details: string } | null
   /** Cashfree, Mollie, Flutterwave, Paystack: ready ones only (keys saved). */
   gateways: Partial<Record<GatewayId, GatewaySetting & { on: boolean }>>
+  /** Regional ways to pay the store shows in every country ("all"). */
+  regions: RegionPrefs
 }
 
 const dec = (v: string | null | undefined) => {
@@ -50,7 +50,7 @@ const dec = (v: string | null | undefined) => {
 }
 
 export async function loadPayments(db: SupabaseClient, accountId: string): Promise<PaymentSettings> {
-  const none: PaymentSettings = { enabled: false, methods: [], creds: null, stripe: null, razorpay: null, cod: null, manual: null, gateways: {} }
+  const none: PaymentSettings = { enabled: false, methods: [], creds: null, stripe: null, razorpay: null, cod: null, manual: null, gateways: {}, regions: {} }
   const PAY_COLS = 'checkout_enabled, paypal_client_id, paypal_secret_enc, paypal_env, paypal_on, stripe_on, stripe_secret_enc, razorpay_on, razorpay_key_id, razorpay_secret_enc, cod_on, cod_note, manual_on, manual_title, manual_details'
   let { data, error } = await db
     .from('store_payments')
@@ -79,13 +79,15 @@ export async function loadPayments(db: SupabaseClient, accountId: string): Promi
   if (creds && d.paypal_on !== false) out.methods.push('paypal')
   if (stripe && d.stripe_on === true) out.methods.push('stripe')
   if (razorpay && d.razorpay_on === true) out.methods.push('razorpay')
-  const gw = (d.gateways && typeof d.gateways === 'object' ? d.gateways : {}) as Record<string, { on?: boolean; key_id?: string | null; secret_enc?: string; currency?: string }>
+  const gw = (d.gateways && typeof d.gateways === 'object' ? d.gateways : {}) as Record<string, { on?: boolean; key_id?: string | null; secret_enc?: string; currency?: string; extra?: string | null; env?: 'live' | 'test' | null }>
+  const reg = (gw as Record<string, unknown>)._regions
+  if (reg && typeof reg === 'object') for (const [k, v] of Object.entries(reg as Record<string, unknown>)) if (v === 'all' || v === 'region') out.regions[k] = v
   for (const id of GATEWAY_IDS) {
     const g = gw[id]
     const secret = g?.secret_enc ? dec(g.secret_enc) : null
     if (!secret) continue
     const currency = g?.currency && GATEWAYS[id].currencies.includes(g.currency) ? g.currency : GATEWAYS[id].defaultCurrency
-    out.gateways[id] = { creds: { keyId: g?.key_id ?? null, secret }, currency, on: g?.on === true }
+    out.gateways[id] = { creds: { keyId: g?.key_id ?? null, secret, extra: g?.extra ?? null, env: g?.env ?? null }, currency, on: g?.on === true }
     if (g?.on === true) out.methods.push(id)
   }
   if (out.cod) out.methods.push('cod')
@@ -213,8 +215,8 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, pay:
   let res = look
   if (look.status === 'APPROVED' && opts.capture) res = await capturePaypalOrder(creds, order.provider_order_id)
   if (res.status === 'COMPLETED' && res.captureId) {
-    if (res.amount === null || Math.abs(res.amount - Number(order.total)) > 0.009) {
-      return mismatch(db, order, res.captureId, `PayPal captured ${res.amount ?? '?'} but the order total is ${order.total}. Check PayPal before shipping.`)
+    if (res.amount === null || Math.abs(res.amount - want.amount) > 0.009) {
+      return mismatch(db, order, res.captureId, `PayPal captured ${res.amount ?? '?'} but the order is ${want.currency} ${want.amount}. Check PayPal before shipping.`)
     }
     return markPaid(db, order, res.captureId, 'with PayPal')
   }
