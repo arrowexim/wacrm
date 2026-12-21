@@ -183,6 +183,8 @@ export interface Conversation {
   assigned_agent_id?: string;
   last_message_text?: string;
   last_message_at?: string;
+  /** Hidden from the inbox until this time; a new buyer message clears it (migration 122). */
+  snoozed_until?: string | null;
   unread_count: number;
   last_inbound_at?: string | null;
   last_reply_at?: string | null;

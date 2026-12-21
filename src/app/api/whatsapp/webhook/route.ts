@@ -1,6 +1,7 @@
 import { UNSUPPORTED_TEXT } from '@/lib/whatsapp/unsupported'
 import { orderLines, orderSummary, type WaOrder } from '@/lib/whatsapp/shop'
 import { createWhatsAppOrder } from '@/lib/whatsapp/shop-orders'
+import { wakeSnoozedConversation } from '@/lib/conversations/reopen'
 import { NextResponse, after } from 'next/server'
 import { captureWhatsAppLead } from '@/lib/leads'
 import { markLeadReply } from '@/lib/leads/lead-ops'
@@ -902,6 +903,7 @@ async function processMessage(
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
   await reopenClosedConversation(supabaseAdmin(), conversation)
+  await wakeSnoozedConversation(supabaseAdmin(), conversation)
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate

@@ -65,6 +65,7 @@ export function ConversationList({
     { label: t("filterOpen"), value: "open" },
     { label: t("filterPending"), value: "pending" },
     { label: t("filterClosed"), value: "closed" },
+    { label: t("filterSnoozed"), value: "snoozed" },
   ], [t]);
 
   const [search, setSearch] = useState("");

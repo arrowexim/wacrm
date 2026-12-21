@@ -25,6 +25,7 @@ import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { BusinessHome } from '@/components/dashboard/business-home'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
+import { TeamResponseCard } from '@/components/dashboard/team-response-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 
 const POLL_MS = 60_000
@@ -150,6 +151,7 @@ function DashboardPageInner() {
             <MessageVolumeCard data={data} />
             <ReplyQueueCard data={data} now={now} />
           </div>
+          <TeamResponseCard data={data} />
           <CampaignsCard data={data} />
 
           <ActivityFeed items={activity} loading={activityLoading} />

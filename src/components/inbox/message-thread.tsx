@@ -1,5 +1,6 @@
 "use client";
 
+import { NotesButton, SnoozeMenu } from "./conversation-tools";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -682,7 +683,7 @@ export function MessageThread({
           onUpdateMessage(tempId, { status: "failed" });
           // The upload never reached the recipient — GC the orphaned
           // object rather than leaving it in the public bucket forever.
-          void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
+          if (payload.path) void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
           return;
         }
 
@@ -692,7 +693,7 @@ export function MessageThread({
         const reason = err instanceof Error ? err.message : t("networkError");
         toast.error(t("sendFailed", { reason }));
         onUpdateMessage(tempId, { status: "failed" });
-        void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
+        if (payload.path) void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
       }
     },
     [conversation, onNewMessage, onUpdateMessage, t],
@@ -1108,6 +1109,9 @@ export function MessageThread({
               />
             </button>
           )}
+
+          <SnoozeMenu conversationId={conversation.id} snoozedUntil={conversation.snoozed_until} />
+          <NotesButton conversationId={conversation.id} names={new Map(profiles.map((p) => [p.user_id, p.full_name]))} />
 
           {/* Status dropdown */}
           <DropdownMenu>

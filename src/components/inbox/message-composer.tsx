@@ -22,6 +22,7 @@ import {
   Languages,
   ShoppingBag,
   Store,
+  FolderOpen,
   Plus,
   MessageSquareDashed,
   Zap,
@@ -57,6 +58,7 @@ import {
 } from "@/components/interactive/interactive-builder";
 import { validateInteractivePayload, type AnyInteractivePayload } from "@/lib/whatsapp/interactive";
 import { ProductPicker } from "./product-picker";
+import { MediaLibrary } from "./media-library";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
 
@@ -150,6 +152,7 @@ export function MessageComposer({
 
   const [text, setText] = useState("");
   const [productsOpen, setProductsOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const insertOrderForm = async () => {
     try {
       const r = await fetch(`/api/leads/order-link?conversationId=${encodeURIComponent(conversationId)}`);
@@ -721,6 +724,10 @@ export function MessageComposer({
                 <FileText className="mr-2 h-4 w-4" />
                 {t("document")}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLibraryOpen(true)}>
+                <FolderOpen className="mr-2 h-4 w-4" />
+                Saved media
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void startRecording()}>
                 <Mic className="mr-2 h-4 w-4" />
                 {t("voiceNote")}
@@ -888,6 +895,15 @@ export function MessageComposer({
       </Dialog>
 
       {/* Quick-reply picker. */}
+      <MediaLibrary
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        onPick={(it) => {
+          // A saved file belongs to the library: path "" so a failed send never deletes it.
+          removeStaged(draftRef.current?.path);
+          setDraft({ kind: it.kind, mediaUrl: it.url, path: "", filename: it.name, caption: "" });
+        }}
+      />
       <ProductPicker open={productsOpen} onOpenChange={setProductsOpen} onSend={(p) => onSendInteractive(p, replyTo?.id)} />
       <QuickReplyPicker
         open={quickReplyOpen}

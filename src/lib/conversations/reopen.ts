@@ -43,3 +43,20 @@ export async function reopenClosedConversation(
 
   return true
 }
+
+/**
+ * A snoozed chat wakes when the buyer writes again (migration 122). Only
+ * touches rows that are snoozed; never throws.
+ */
+export async function wakeSnoozedConversation(
+  db: SupabaseClient,
+  conversation: { id: string; snoozed_until?: string | null },
+): Promise<boolean> {
+  if (!conversation.snoozed_until) return false
+  try {
+    const { error } = await db.from('conversations').update({ snoozed_until: null }).eq('id', conversation.id)
+    return !error
+  } catch {
+    return false
+  }
+}

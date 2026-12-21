@@ -377,7 +377,8 @@
       "clearAll": "Clear all",
       "noConversations": "No conversations found",
       "noMessagesYet": "No messages yet",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "filterSnoozed": "Snoozed"
     },
     "messageThread": {
       "backToConversations": "Back to conversations",

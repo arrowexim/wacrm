@@ -9,6 +9,7 @@ export const INBOX_FILTERS = [
   "open",
   "pending",
   "closed",
+  "snoozed",
 ] as const;
 
 export type InboxFilter = (typeof INBOX_FILTERS)[number];
@@ -34,6 +35,11 @@ export function isWindowClosing(c: Conversation, now: number): boolean {
   return closesAt > now && closesAt - now <= EXPIRING_WITHIN_MS;
 }
 
+/** Snoozed until a time still to come. */
+export function isSnoozed(c: Conversation, now: number): boolean {
+  return !!c.snoozed_until && new Date(c.snoozed_until).getTime() > now;
+}
+
 function byOldestInbound(a: Conversation, b: Conversation): number {
   return (a.last_inbound_at ?? "").localeCompare(b.last_inbound_at ?? "");
 }
@@ -43,6 +49,11 @@ export function applyInboxFilter(
   filter: InboxFilter,
   now: number,
 ): Conversation[] {
+  if (filter === "snoozed") {
+    return conversations.filter((c) => isSnoozed(c, now)).sort((a, b) => (a.snoozed_until ?? "").localeCompare(b.snoozed_until ?? ""));
+  }
+  // Snoozed chats stay out of every other view until they wake.
+  if (conversations.some((c) => isSnoozed(c, now))) conversations = conversations.filter((c) => !isSnoozed(c, now));
   switch (filter) {
     case "all":
       return conversations;
