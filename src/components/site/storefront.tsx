@@ -1528,7 +1528,7 @@ function StyleGuide({ sec, ctx }: { sec: Section; ctx: Ctx }) {
         {layout === "Strip" ? (
           <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2">{items.map(tile)}</div>
         ) : (
-          <div className={`grid gap-6 ${layout === "Circles" ? "grid-cols-2 @3xl:grid-cols-4 justify-items-center" : "grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"}`} style={{ "--cols": Math.min(4, items.length) } as CSSProperties}>
+          <div className={`grid gap-6 ${layout === "Circles" ? "grid-cols-2 @3xl:grid-cols-4 justify-items-center" : "grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"}`} style={{ "--cols": Math.min(5, items.length) } as CSSProperties}>
             {items.map(tile)}
           </div>
         )}
