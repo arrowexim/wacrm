@@ -51,7 +51,7 @@ export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
     : id === 'checkoutcom' ? /^sk_(sbox_)?[A-Za-z0-9-]{10,}$/.test(s) && !!c.keyId && /^pc_[a-z0-9]{10,}$/i.test(c.keyId)
     : id === 'adyen' ? s.length >= 20 && !!c.keyId && /^[A-Za-z0-9_-]{3,}$/.test(c.keyId) && (!c.extra || /^[a-z0-9-]{5,}$/i.test(c.extra))
     : id === 'square' ? /^[A-Za-z0-9_-]{20,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
-    : id === 'payglocal' ? !!pglKey(s) && !!c.keyId && /^[A-Za-z0-9_-]{3,60}$/.test(c.keyId) && !!c.extra && /^[A-Za-z0-9_-]{3,80}$/.test(c.extra)
+    : id === 'payglocal' ? !!c.keyId && /^[A-Za-z0-9_-]{3,60}$/.test(c.keyId) && (pglKey(s) ? !!c.extra && /^[A-Za-z0-9_-]{3,80}$/.test(c.extra) : /^[A-Za-z0-9._~+/=-]{16,2000}$/.test(s))
     : id === 'pingpong' ? s.length >= 8 && s.length <= 200 && !/\s/.test(s) && !!c.keyId && /^[0-9]{6,40}$/.test(c.keyId) && !!c.extra && /^[0-9]{6,40}$/.test(c.extra)
     : id === 'sezzle' ? /^[A-Za-z0-9_-]{10,200}$/.test(s) && !!c.keyId && /^[A-Za-z0-9_-]{10,200}$/.test(c.keyId)
     : id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
@@ -142,7 +142,11 @@ export function pglToken(c: GatewayCreds, signed: string, now = Date.now()): str
   const input = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`
   return `${input}.${b64url(rsaSign('sha256', Buffer.from(input), pem))}`
 }
-const pglHeaders = (c: GatewayCreds, signed: string) => ({ 'x-gl-token-external': pglToken(c, signed), 'x-gl-merchantid': c.keyId ?? '', 'x-gl-kid': c.extra ?? '' })
+/** PayCollect accepts either a plain API key (x-gl-auth) or a request signed with the merchant's private key. */
+const pglHeaders = (c: GatewayCreds, signed: string): Record<string, string> =>
+  pglKey(c.secret)
+    ? { 'x-gl-token-external': pglToken(c, signed), 'x-gl-merchantid': c.keyId ?? '', 'x-gl-kid': c.extra ?? '' }
+    : { 'x-gl-auth': c.secret.trim(), ...(c.keyId ? { 'x-gl-merchantid': c.keyId } : {}) }
 
 async function pglCall<T>(c: GatewayCreds, path: string, body?: unknown, okStatus: number[] = []): Promise<{ status: number; json: T }> {
   const raw = body === undefined ? undefined : JSON.stringify(body)

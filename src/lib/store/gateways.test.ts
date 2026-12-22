@@ -96,6 +96,16 @@ describe('PayGlocal', async () => {
     expect(() => checkSecretShape('payglocal', creds)).not.toThrow()
     expect(() => checkSecretShape('payglocal', { ...creds, extra: null })).toThrow(/PayGlocal/)
     expect(isTestKey('payglocal', creds.secret, creds)).toBe(true)
+    expect(() => checkSecretShape('payglocal', { keyId: 'arrowexim1', secret: 'glk_abcdefghijklmnop1234', extra: null })).not.toThrow()
+  })
+
+  it('an API key goes in x-gl-auth, unsigned', async () => {
+    const f = reply(200, { gid: 'gl-2', data: { redirectUrl: 'https://pay.payglocal.in/y' } })
+    vi.stubGlobal('fetch', f)
+    await createGatewayPayment('payglocal', { keyId: 'arrowexim1', secret: 'glk_abcdefghijklmnop1234', extra: null, env: 'live' }, { ...order, currency: 'USD' })
+    expect(String(f.mock.calls[0][0])).toBe('https://api.payglocal.in/gl/v1/payments/initiate/paycollect')
+    expect(f.mock.calls[0][1].headers['x-gl-auth']).toBe('glk_abcdefghijklmnop1234')
+    expect(f.mock.calls[0][1].headers['x-gl-token-external']).toBeUndefined()
   })
 
   it('signs the SHA-256 of the exact body, RS256, as their sample client does', () => {
