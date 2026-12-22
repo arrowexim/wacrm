@@ -31,20 +31,25 @@ export interface EntryInput {
   brc_status: 'pending' | 'received' | null
 }
 
-/** Check a typed entry. inr_rate is null when the server should look it up (USD). */
-export function cleanEntry(raw: unknown, today: string): EntryInput | string {
+/** Check a typed entry. inr_rate is null when the server should look it up. */
+/**
+ * `currency` is the workspace's own. Rupee workspaces type the rupee rate for
+ * other currencies; everyone else gets today's rate from the server. e-BRC /
+ * FIRC numbers are an Indian export rule, so only `indian` books wait for them.
+ */
+export function cleanEntry(raw: unknown, today: string, ws: { currency: string; indian: boolean } = { currency: 'INR', indian: true }): EntryInput | string {
   const o = (raw ?? {}) as Record<string, unknown>
   if (!isFinanceKind(o.kind)) return 'Choose what kind of entry this is.'
   const amount = Number(o.amount)
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) return 'Enter an amount more than 0.'
-  const currency = typeof o.currency === 'string' && o.currency.trim() ? o.currency.trim().toUpperCase() : 'INR'
-  if (!/^[A-Z]{3}$/.test(currency)) return 'Currency is a 3-letter code, e.g. INR or USD.'
+  const currency = typeof o.currency === 'string' && o.currency.trim() ? o.currency.trim().toUpperCase() : ws.currency
+  if (!/^[A-Z]{3}$/.test(currency)) return 'Currency is a 3-letter code, e.g. USD or EUR.'
   let rate: number | null = null
   if (currency === 'INR') rate = 1
-  else if (o.inr_rate !== undefined && o.inr_rate !== null && o.inr_rate !== '') {
+  else if (ws.currency === 'INR' && o.inr_rate !== undefined && o.inr_rate !== null && o.inr_rate !== '') {
     rate = Number(o.inr_rate)
     if (!Number.isFinite(rate) || rate <= 0 || rate > 100000) return 'Check the rupee rate.'
-  } else if (currency !== 'USD') return `Enter how many rupees 1 ${currency} was.`
+  } else if (ws.currency === 'INR' && currency !== 'USD') return `Enter how many rupees 1 ${currency} was.`
   const date = typeof o.entry_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.entry_date) ? o.entry_date : today
   const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
   const id = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null)
@@ -61,14 +66,15 @@ export function cleanEntry(raw: unknown, today: string): EntryInput | string {
     lot_id: o.kind === 'supplier_payment' ? id(o.lot_id) : null,
     reference: str(o.reference, 120),
     brc_number: o.kind === 'receipt' ? str(o.brc_number, 120) : null,
-    brc_status: o.kind === 'receipt' && currency !== 'INR' ? (str(o.brc_number, 120) ? 'received' : 'pending') : null,
+    brc_status: ws.indian && o.kind === 'receipt' && currency !== 'INR' ? (str(o.brc_number, 120) ? 'received' : 'pending') : null,
   }
 }
 
 export interface EntryRow {
   kind: FinanceKind
   entry_date: string
-  amount_inr: number
+  /** Worth in the currency the screen shows. */
+  value: number
   category: string | null
 }
 
@@ -79,14 +85,14 @@ export interface MonthFlow {
   net: number
 }
 
-/** Money in vs out by month, newest first, in rupees. */
+/** Money in vs out by month, newest first. */
 export function cashFlowByMonth(entries: EntryRow[]): MonthFlow[] {
   const m = new Map<string, { in: number; out: number }>()
   for (const e of entries) {
     const k = e.entry_date.slice(0, 7)
     const v = m.get(k) ?? { in: 0, out: 0 }
-    if (MONEY_IN.includes(e.kind)) v.in += Number(e.amount_inr) || 0
-    else v.out += Number(e.amount_inr) || 0
+    if (MONEY_IN.includes(e.kind)) v.in += Number(e.value) || 0
+    else v.out += Number(e.value) || 0
     m.set(k, v)
   }
   return [...m.entries()]
@@ -97,20 +103,20 @@ export function cashFlowByMonth(entries: EntryRow[]): MonthFlow[] {
 /** Spending per category for the given entries (expenses only). */
 export function byCategory(entries: EntryRow[]): { category: string; amount: number }[] {
   const m = new Map<string, number>()
-  for (const e of entries) if (e.kind === 'expense') m.set(e.category || 'Other', (m.get(e.category || 'Other') ?? 0) + (Number(e.amount_inr) || 0))
+  for (const e of entries) if (e.kind === 'expense') m.set(e.category || 'Other', (m.get(e.category || 'Other') ?? 0) + (Number(e.value) || 0))
   return [...m.entries()].map(([category, amount]) => ({ category, amount: r2(amount) })).sort((a, b) => b.amount - a.amount)
 }
 
-/** What is still owed on each raw lot after supplier payments (rupees). */
+/** What is still owed on each raw lot after supplier payments. */
 export function supplierOwed(
-  lots: { id: string; code: string; supplier: string | null; cost_inr: number }[],
-  payments: { lot_id: string | null; amount_inr: number }[],
+  lots: { id: string; code: string; supplier: string | null; cost: number }[],
+  payments: { lot_id: string | null; value: number }[],
 ): { id: string; code: string; supplier: string | null; cost: number; paid: number; owed: number }[] {
   const paid = new Map<string, number>()
-  for (const p of payments) if (p.lot_id) paid.set(p.lot_id, (paid.get(p.lot_id) ?? 0) + (Number(p.amount_inr) || 0))
+  for (const p of payments) if (p.lot_id) paid.set(p.lot_id, (paid.get(p.lot_id) ?? 0) + (Number(p.value) || 0))
   return lots.map((l) => {
     const p = r2(paid.get(l.id) ?? 0)
-    return { id: l.id, code: l.code, supplier: l.supplier, cost: r2(l.cost_inr), paid: p, owed: r2(Math.max(0, Number(l.cost_inr) - p)) }
+    return { id: l.id, code: l.code, supplier: l.supplier, cost: r2(l.cost), paid: p, owed: r2(Math.max(0, Number(l.cost) - p)) }
   })
 }
 

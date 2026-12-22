@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/hooks/use-auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2, ImagePlus, Loader2, Pause, Play, Plus, RefreshCw, Rocket, Search, Sparkles, Trash2, Upload, Wand2, X,
@@ -45,28 +46,29 @@ const STATUS: Record<Campaign["status"], { label: string; cls: string }> = {
 const HAIR = "ARROW EXIM — 100% raw Indian temple hair, bought directly at Tamil Nadu temples and made in our Chennai factory. Exporting since 2011 to 30+ countries. Wholesale for salons, brands and resellers: bundles, closures, frontals, wigs, tape-ins, K-tips. Single donor, no chemicals, cuticles aligned. MOQ 1 piece, volume discounts from 10 pieces, private label packing, ships worldwide by DHL/FedEx.";
 const CRM = "An all-in-one CRM for small businesses: WhatsApp inbox with AI auto-replies, leads and follow-ups, quotations and invoices, stock, broadcasts, email campaigns and social media posting — in one app, on web and Android.";
 
+// Plan budgets are written in rupees and shown in the ad account's or workspace's currency.
 interface Plan { title: string; sub: string; c: Partial<Campaign> & { network: Net } }
 /** Ready-made plans any business can start from. */
 const STARTER_PLANS: Plan[] = [
-  { title: "WhatsApp chats · your country", sub: "Meta · WhatsApp chats · ₹150/day",
+  { title: "WhatsApp chats · your country", sub: "Meta · WhatsApp chats",
     c: { network: "meta", goal: "whatsapp", name: "WhatsApp chats", promote: "", daily_budget: 150, countries: ["IN"], age_min: 21 } },
-  { title: "Website visits · worldwide", sub: "Meta · website visits · ₹100/day",
+  { title: "Website visits · worldwide", sub: "Meta · website visits",
     c: { network: "meta", goal: "traffic", name: "Website visits", promote: "", daily_budget: 100, countries: SETS["Worldwide"], age_min: 21 } },
-  { title: "Google search · your products", sub: "Google · search · ₹100/day",
+  { title: "Google search · your products", sub: "Google · search",
     c: { network: "google", goal: "traffic", name: "Google search", promote: "", daily_budget: 100, countries: ["IN"] } },
 ];
 
 /** The OrchidBird owner's own plans (ARROW EXIM): shown only to platform admins. */
 const OWNER_PLANS: Plan[] = [
-  { title: "Hair wholesale · USA + Canada", sub: "Meta · WhatsApp chats · ₹150/day",
+  { title: "Hair wholesale · USA + Canada", sub: "Meta · WhatsApp chats",
     c: { network: "meta", goal: "whatsapp", name: "Hair wholesale · USA + Canada", promote: HAIR, daily_budget: 150, countries: SETS["USA + Canada"], age_min: 21 } },
-  { title: "Hair wholesale · UK + Europe", sub: "Meta · WhatsApp chats · ₹100/day",
+  { title: "Hair wholesale · UK + Europe", sub: "Meta · WhatsApp chats",
     c: { network: "meta", goal: "whatsapp", name: "Hair wholesale · UK + Europe", promote: HAIR, daily_budget: 100, countries: SETS["UK + Europe"], age_min: 21 } },
-  { title: "CRM for small businesses · Worldwide", sub: "Meta · website visits · ₹75/day",
+  { title: "CRM for small businesses · Worldwide", sub: "Meta · website visits",
     c: { network: "meta", goal: "traffic", name: "CRM · Worldwide", promote: CRM, daily_budget: 75, countries: SETS["Worldwide"], age_min: 23, link_url: "https://orchidbird.com/signup" } },
-  { title: "Hair wholesale · Google search", sub: "Google · USA, Canada, UK · ₹100/day",
+  { title: "Hair wholesale · Google search", sub: "Google · USA, Canada, UK",
     c: { network: "google", goal: "traffic", name: "Hair wholesale · Google search", promote: HAIR, daily_budget: 100, countries: ["US", "CA", "GB"], link_url: "https://arrowexim.com" } },
-  { title: "ARROW EXIM app · App Store", sub: "Apple · app installs · ₹75/day",
+  { title: "ARROW EXIM app · App Store", sub: "Apple · app installs",
     c: { network: "apple", goal: "app_installs", name: "ARROW EXIM app · App Store search", promote: `${HAIR} The ARROW EXIM app lets buyers browse stock, see prices and order on WhatsApp.`, daily_budget: 75, countries: ["US", "GB", "CA"] } },
 ];
 
@@ -76,21 +78,33 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   if (!r.ok) throw new Error(j.error ?? "Something went wrong");
   return j;
 }
-const money = (n: number | undefined, cur: string | null) => `${cur === "INR" || !cur ? "₹" : `${cur} `}${(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const money = (n: number | undefined, cur: string) => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n ?? 0);
+  } catch {
+    return `${cur} ${(n ?? 0).toLocaleString()}`;
+  }
+};
+/** A rupee budget in another currency, rounded to a clean number. Undefined when the rate is not known. */
+const budgetIn = (inr: number, cur: string, inrPer: Record<string, number | null>): number | undefined => {
+  if (cur === "INR") return inr;
+  const per = inrPer[cur];
+  return per ? Math.max(1, Number((inr / per).toPrecision(2))) : undefined;
+};
 
 /* ---------------------------------------------------------------- editor */
 
 type Draft = Partial<Campaign> & { network: Net; app_id?: string };
-const EMPTY: Draft = { network: "meta", goal: "whatsapp", name: "", promote: "", daily_budget: 100, countries: [], age_min: 21, keywords: [], media: [] };
+const EMPTY: Draft = { network: "meta", goal: "whatsapp", name: "", promote: "", countries: [], age_min: 21, keywords: [], media: [] };
 
-function Editor({ start, metaCurrency, onSaved, onCancel }: { start: Draft; metaCurrency: string | null; onSaved: () => void; onCancel: () => void }) {
+function Editor({ start, metaCurrency, homeCurrency, onSaved, onCancel }: { start: Draft; metaCurrency: string | null; homeCurrency: string; onSaved: () => void; onCancel: () => void }) {
   const [d, setD] = useState<Draft>(start);
   const [busy, setBusy] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [products, setProducts] = useState<{ id: string; name: string; image_url: string }[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (p: Partial<Draft>) => setD((v) => ({ ...v, ...p }));
-  const currency = d.network === "meta" ? metaCurrency ?? "INR" : "INR";
+  const currency = d.network === "meta" ? metaCurrency ?? homeCurrency : homeCurrency;
 
   const ai = async () => {
     if (!d.promote?.trim()) { toast.error("Say what the ad promotes first"); return; }
@@ -116,9 +130,10 @@ function Editor({ start, metaCurrency, onSaved, onCancel }: { start: Draft; meta
     if (!products) { try { setProducts((await api<{ products: { id: string; name: string; image_url: string }[] }>("/api/social/products")).products); } catch { setProducts([]); } }
   };
   const save = async () => {
+    if (!(Number(d.daily_budget) > 0)) { toast.error(`Enter a daily budget in ${currency}`); return; }
     setBusy("save");
     try {
-      if (d.id) await api(`/api/ads/campaigns/${d.id}`, { method: "PATCH", body: JSON.stringify(d) });
+      if (d.id) await api(`/api/ads/campaigns/${d.id}`, { method: "PATCH", body: JSON.stringify({ ...d, currency }) });
       else await api("/api/ads/campaigns", { method: "POST", body: JSON.stringify({ ...d, currency }) });
       toast.success("Saved as a draft");
       onSaved();
@@ -263,7 +278,7 @@ function CampaignCard({ c, onChanged, onEdit }: { c: Campaign; onChanged: () => 
   };
   const create = () => run(() => api(`/api/ads/campaigns/${c.id}/launch`, { method: "POST" }), "Created on Meta — paused, nothing is spending yet");
   const start = () => {
-    if (!window.confirm(`Start "${c.name}"?\n\nIt will spend up to ${money(c.daily_budget, c.currency)} a day on ${NETS[c.network].label} until you pause it.`)) return;
+    if (!window.confirm(`Start "${c.name}"?\n\nIt will spend up to ${money(c.daily_budget, c.currency ?? "INR")} a day on ${NETS[c.network].label} until you pause it.`)) return;
     void run(() => api(`/api/ads/campaigns/${c.id}`, { method: "PATCH", body: JSON.stringify({ action: "start" }) }), "Running — Meta reviews new ads first (usually under a day)");
   };
   const pause = () => run(() => api(`/api/ads/campaigns/${c.id}`, { method: "PATCH", body: JSON.stringify({ action: "pause" }) }), "Paused");
@@ -279,7 +294,7 @@ function CampaignCard({ c, onChanged, onEdit }: { c: Campaign; onChanged: () => 
         <p className="font-medium">{c.name}</p>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[c.status].cls}`}>{STATUS[c.status].label}</span>
         {s.review && c.status !== "draft" && <span className="text-xs text-muted-foreground">Meta: {s.review.toLowerCase().replace(/_/g, " ")}</span>}
-        <span className="ml-auto text-sm font-semibold">{money(c.daily_budget, c.currency)}<span className="text-xs font-normal text-muted-foreground">/day</span></span>
+        <span className="ml-auto text-sm font-semibold">{money(c.daily_budget, c.currency ?? "INR")}<span className="text-xs font-normal text-muted-foreground">/day</span></span>
       </div>
       <p className="text-xs text-muted-foreground">
         {NETS[c.network].label} · {GOALS[c.goal]}{c.countries.length ? ` · ${c.countries.slice(0, 6).join(", ")}${c.countries.length > 6 ? ` +${c.countries.length - 6}` : ""}` : ""}
@@ -287,7 +302,7 @@ function CampaignCard({ c, onChanged, onEdit }: { c: Campaign; onChanged: () => 
       {c.headline && <p className="line-clamp-2 text-sm"><b>{c.headline}</b> — {c.primary_text}</p>}
       {c.status !== "draft" && (
         <div className="grid grid-cols-4 gap-2 text-center">
-          {[["Spent", money(s.spend, c.currency)], ["Seen", (s.impressions ?? 0).toLocaleString()], ["Clicks", (s.clicks ?? 0).toLocaleString()], [c.goal === "whatsapp" ? "Chats" : c.goal === "app_installs" ? "Installs" : "Results", (s.results ?? 0).toLocaleString()]].map(([l, v]) => (
+          {[["Spent", money(s.spend, c.currency ?? "INR")], ["Seen", (s.impressions ?? 0).toLocaleString()], ["Clicks", (s.clicks ?? 0).toLocaleString()], [c.goal === "whatsapp" ? "Chats" : c.goal === "app_installs" ? "Installs" : "Results", (s.results ?? 0).toLocaleString()]].map(([l, v]) => (
             <div key={l} className="rounded-xl bg-muted/50 px-2 py-1.5"><p className="text-sm font-semibold">{v}</p><p className="text-[11px] text-muted-foreground">{l}</p></div>
           ))}
         </div>
@@ -409,13 +424,15 @@ export function AdsApp() {
   const [tab, setTab] = useState<"campaigns" | "plans" | "accounts">("campaigns");
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const { defaultCurrency } = useAuth();
+  const [inrPer, setInrPer] = useState<Record<string, number | null>>({});
   const [editing, setEditing] = useState<Draft | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const j = await api<{ campaigns: Campaign[]; accounts: Account[] }>("/api/ads/campaigns");
-      setCampaigns(j.campaigns); setAccounts(j.accounts);
+      const j = await api<{ campaigns: Campaign[]; accounts: Account[]; inr_per?: Record<string, number | null> }>("/api/ads/campaigns");
+      setCampaigns(j.campaigns); setAccounts(j.accounts); setInrPer(j.inr_per ?? {});
     } catch { setCampaigns([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -435,11 +452,13 @@ export function AdsApp() {
     setSyncing(true);
     try { await api("/api/ads/sync", { method: "POST" }); await load(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); } finally { setSyncing(false); }
   };
+  // A draft saved in another currency opens with an empty budget: 150 rupees must not turn into 150 dollars.
+  /** Meta budgets are in the ad account's currency once it is connected; the rest in the workspace's. */
+  const currencyOf = (n: Net) => (n === "meta" ? meta?.currency ?? defaultCurrency : defaultCurrency);
+  // Without a connected account, running ads keep the currency they were saved in.
+  const totalsCurrency = meta?.currency ?? campaigns?.find((c) => c.status === "active" && c.currency)?.currency ?? defaultCurrency;
   const pickPlan = (p: Plan) => {
-    // Plans are in rupees; convert roughly if the Meta ad account bills in another currency.
-    const cur = p.c.network === "meta" ? meta?.currency ?? "INR" : "INR";
-    const budget = cur === "INR" ? p.c.daily_budget : Math.max(1, Math.round(((p.c.daily_budget ?? 0) / 85) * 100) / 100);
-    setEditing({ ...EMPTY, ...p.c, daily_budget: budget });
+    setEditing({ ...EMPTY, ...p.c, daily_budget: budgetIn(p.c.daily_budget ?? 100, currencyOf(p.c.network), inrPer) });
     setTab("campaigns");
   };
   const TABS = [["campaigns", "Campaigns"], ["plans", "Ready plans"], ["accounts", "Ad accounts"]] as const;
@@ -455,7 +474,7 @@ export function AdsApp() {
             <p className="mt-1 text-sm text-muted-foreground">{meta ? `Meta: ${meta.name}` : "Connect your Meta ad account in Ad accounts"}</p>
           </div>
           <div className="ml-auto grid grid-cols-4 gap-2 text-center">
-            {[["Running", String(totals.running)], ["Per day", money(totals.daily, meta?.currency ?? "INR")], ["Spent", money(totals.spend, meta?.currency ?? "INR")], ["Results", totals.results.toLocaleString()]].map(([l, v]) => (
+            {[["Running", String(totals.running)], ["Per day", money(totals.daily, totalsCurrency)], ["Spent", money(totals.spend, totalsCurrency)], ["Results", totals.results.toLocaleString()]].map(([l, v]) => (
               <div key={l} className="rounded-2xl border bg-card px-3 py-2 shadow-sm"><p className="text-lg font-bold">{v}</p><p className="text-[11px] text-muted-foreground">{l}</p></div>
             ))}
           </div>
@@ -472,10 +491,10 @@ export function AdsApp() {
       {tab === "campaigns" && (
         <div className="flex flex-col gap-3">
           {editing ? (
-            <Editor key={editing.id ?? editing.name ?? "new"} start={editing} metaCurrency={meta?.currency ?? null} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
+            <Editor key={editing.id ?? editing.name ?? "new"} start={editing} metaCurrency={meta?.currency ?? null} homeCurrency={defaultCurrency} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
           ) : (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setEditing({ ...EMPTY })} className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Plus className="size-4" /> New campaign</button>
+              <button type="button" onClick={() => setEditing({ ...EMPTY, daily_budget: budgetIn(100, currencyOf(EMPTY.network), inrPer) })} className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"><Plus className="size-4" /> New campaign</button>
               <button type="button" onClick={() => setTab("plans")} className="rounded-xl border px-4 py-2 text-sm">Use a ready plan</button>
               <button type="button" onClick={() => void sync()} disabled={syncing} className="ml-auto flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm">
                 <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} /> Refresh results
@@ -487,20 +506,20 @@ export function AdsApp() {
             <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No campaigns yet. Start from a ready plan — it fills everything in.</p>
           )}
           <div className="grid gap-3 lg:grid-cols-2">
-            {campaigns?.map((c) => <CampaignCard key={c.id} c={c} onChanged={() => void load()} onEdit={(x) => setEditing({ ...x, app_id: x.external?.app_id })} />)}
+            {campaigns?.map((c) => <CampaignCard key={c.id} c={c} onChanged={() => void load()} onEdit={(x) => setEditing({ ...x, app_id: x.external?.app_id, daily_budget: (x.currency ?? "INR") === currencyOf(x.network) ? x.daily_budget : undefined })} />)}
           </div>
         </div>
       )}
 
       {tab === "plans" && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">Your plan: ₹500 a day in total, everything starts paused. Pick one to open it ready to edit, then write the text with AI and save.</p>
+          <p className="text-sm text-muted-foreground">Each plan has a starting budget you can change, and everything starts paused. Pick one to open it ready to edit, then write the text with AI and save.</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(owner ? [...OWNER_PLANS, ...STARTER_PLANS] : STARTER_PLANS).map((p) => (
               <button key={p.title} type="button" onClick={() => pickPlan(p)} className="flex flex-col gap-1 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary">
                 <span className={`self-start rounded-full px-2 py-0.5 text-[11px] font-medium ${NETS[p.c.network].cls}`}>{NETS[p.c.network].label}</span>
                 <p className="font-medium">{p.title}</p>
-                <p className="text-xs text-muted-foreground">{p.sub}</p>
+                <p className="text-xs text-muted-foreground">{p.sub}{budgetIn(p.c.daily_budget ?? 0, currencyOf(p.c.network), inrPer) !== undefined && ` · ${money(budgetIn(p.c.daily_budget ?? 0, currencyOf(p.c.network), inrPer), currencyOf(p.c.network))}/day`}</p>
               </button>
             ))}
           </div>

@@ -4,6 +4,8 @@
 // received (with e-BRC / FIRC), a monthly GST & LUT summary and cash
 // flow. Desktop /finance and the phone app's More → Export finance.
 
+import { useAuth } from "@/hooks/use-auth";
+import { formatCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +34,8 @@ interface Entry {
   currency: string;
   inr_rate: number;
   amount_inr: number;
+  /** Worth in the workspace currency. */
+  value: number;
   invoice_id: string | null;
   lot_id: string | null;
   reference: string | null;
@@ -42,7 +46,7 @@ interface Lot {
   id: string;
   code: string;
   supplier: string | null;
-  cost_inr: number;
+  cost: number;
   purchased_on: string;
 }
 interface Invoice {
@@ -57,6 +61,11 @@ interface Invoice {
   buyer_country: string | null;
 }
 interface Data {
+  /** What the totals are in: the workspace currency (rupees if today's rate is missing). */
+  currency: string;
+  workspace_currency: string;
+  /** Rupee books and Indian exporters: GST, LUT and e-BRC / FIRC. */
+  indian: boolean;
   entries: Entry[];
   lots: Lot[];
   invoices: Invoice[];
@@ -74,6 +83,8 @@ const fieldCls = "h-10 w-full rounded-xl border bg-background px-3 text-sm focus
 const chip = (on: boolean) =>
   cn("h-8 flex-none rounded-full px-3 text-xs font-semibold", on ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border");
 const inr = (n: number) => `₹${Math.round(Number(n)).toLocaleString("en-IN")}`;
+/** Whole amounts in the currency of the totals. */
+const round = (n: number, c: string) => (c === "INR" ? inr(n) : formatCurrency(Number(n), c));
 const money = (n: number, c: string) => {
   try {
     return new Intl.NumberFormat("en", { style: "currency", currency: c }).format(n);
@@ -90,7 +101,8 @@ const KIND_LABEL: Record<FinanceKind, string> = {
 
 export function FinanceManager({ initialTab = "expenses" }: { initialTab?: FinanceTab }) {
   const [data, setData] = useState<Data | null>(null);
-  const [tab, setTab] = useState<FinanceTab>(initialTab);
+  const { defaultCurrency } = useAuth();
+  const [picked, setTab] = useState<FinanceTab>(initialTab);
   const [adding, setAdding] = useState<FinanceKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
@@ -111,6 +123,11 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
   const flow = useMemo(() => cashFlowByMonth(data?.entries ?? []), [data]);
   const month = flow.find((f) => f.month === thisMonth) ?? { in: 0, out: 0, net: 0 };
 
+  const currency = data?.currency ?? defaultCurrency;
+  const total = (n: number) => round(n, currency);
+  // Only Indian books have a GST & LUT page.
+  const tab = picked === "gst" && data && !data.indian ? "expenses" : picked;
+
   const remove = async (id: string) => {
     if (!window.confirm("Remove this entry?")) return;
     try {
@@ -125,9 +142,9 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-2.5">
         {[
-          { label: "In this month", value: inr(month.in), cls: "text-primary" },
-          { label: "Out this month", value: inr(month.out), cls: "text-destructive" },
-          { label: "Net", value: inr(month.net), cls: month.net < 0 ? "text-destructive" : undefined },
+          { label: "In this month", value: total(month.in), cls: "text-primary" },
+          { label: "Out this month", value: total(month.out), cls: "text-destructive" },
+          { label: "Net", value: total(month.net), cls: month.net < 0 ? "text-destructive" : undefined },
         ].map((k) => (
           <div key={k.label} className="rounded-2xl border bg-card p-3">
             <div className="text-xs text-muted-foreground">{k.label}</div>
@@ -139,10 +156,10 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
         {([
           ["expenses", "Expenses"],
           ["suppliers", "Supplier payments"],
-          ["receipts", "Export receipts"],
+          ["receipts", data?.indian === false ? "Money received" : "Export receipts"],
           ["gst", "GST & LUT"],
           ["cashflow", "Cash flow"],
-        ] as const).map(([k, l]) => (
+        ] as const).filter(([k]) => k !== "gst" || data?.indian).map(([k, l]) => (
           <button key={k} onClick={() => { setTab(k); setAdding(null); }} className={chip(tab === k)}>
             {l}
           </button>
@@ -160,8 +177,8 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
               onAdd={() => setAdding(adding === "expense" ? null : "expense")}
               form={adding === "expense" && <EntryForm kind="expense" data={data} onDone={() => { setAdding(null); void load(); }} />}
             >
-              <CategoryBars entries={data.entries.filter((e) => e.entry_date.startsWith(thisMonth))} />
-              <EntryList entries={data.entries.filter((e) => e.kind === "expense" || e.kind === "other_income")} onRemove={remove} />
+              <CategoryBars currency={currency} entries={data.entries.filter((e) => e.entry_date.startsWith(thisMonth))} />
+              <EntryList currency={currency} entries={data.entries.filter((e) => e.kind === "expense" || e.kind === "other_income")} onRemove={remove} />
             </Section>
           )}
           {tab === "suppliers" && (
@@ -172,12 +189,12 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
               form={adding === "supplier_payment" && <EntryForm kind="supplier_payment" data={data} onDone={() => { setAdding(null); void load(); }} />}
             >
               <SupplierOwed data={data} />
-              <EntryList entries={data.entries.filter((e) => e.kind === "supplier_payment")} onRemove={remove} />
+              <EntryList currency={currency} entries={data.entries.filter((e) => e.kind === "supplier_payment")} onRemove={remove} />
             </Section>
           )}
           {tab === "receipts" && (
             <Section
-              title="Export receipts"
+              title={data.indian ? "Export receipts" : "Money received"}
               addLabel="Money received"
               onAdd={() => setAdding(adding === "receipt" ? null : "receipt")}
               form={adding === "receipt" && <EntryForm kind="receipt" data={data} onDone={() => { setAdding(null); void load(); }} />}
@@ -186,7 +203,9 @@ export function FinanceManager({ initialTab = "expenses" }: { initialTab?: Finan
             </Section>
           )}
           {tab === "gst" && <Gst data={data} today={today} />}
-          {tab === "cashflow" && <CashFlow flow={flow} />}
+          {tab !== "gst" && data.currency !== data.workspace_currency && <p className="text-xs text-destructive">Today&apos;s {data.workspace_currency} rate is not available, so amounts are shown in rupees for now.</p>}
+          {tab !== "gst" && currency !== "INR" && data.entries.some((e) => e.currency !== currency) && <p className="text-[11px] text-muted-foreground">Entries in another currency are converted to {currency} at today&apos;s rate.</p>}
+          {tab === "cashflow" && <CashFlow flow={flow} currency={currency} />}
         </>
       )}
     </div>
@@ -210,11 +229,12 @@ function Section({ title, addLabel, onAdd, form, children }: { title: string; ad
 
 function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; data: Data; onDone: () => void }) {
   const { prefs } = useMenuPrefs();
+  const home = data.workspace_currency;
   const [kind, setKind] = useState<FinanceKind>(initialKind);
-  const [f, setF] = useState<Record<string, string>>({ currency: initialKind === "receipt" ? "USD" : "INR", category: initialKind === "expense" ? "Other" : "" });
+  const [f, setF] = useState<Record<string, string>>({ currency: home === "INR" && initialKind === "receipt" ? "USD" : home, category: initialKind === "expense" ? "Other" : "" });
   const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const foreign = (f.currency || "INR").toUpperCase() !== "INR";
+  const foreign = (f.currency || home).toUpperCase() !== home;
   return (
     <div className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5">
       {(initialKind === "expense" || initialKind === "other_income") && (
@@ -228,9 +248,9 @@ function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; dat
       )}
       <div className="grid grid-cols-2 gap-2">
         <input aria-label="Amount" inputMode="decimal" placeholder="Amount" value={f.amount ?? ""} onChange={set("amount")} className={fieldCls} />
-        <input aria-label="Currency" placeholder="Currency (INR, USD…)" value={f.currency ?? ""} onChange={set("currency")} className={fieldCls} />
+        <input aria-label="Currency" placeholder="Currency (USD, EUR…)" value={f.currency ?? ""} onChange={set("currency")} className={fieldCls} />
         <input aria-label="Date" type="date" value={f.entry_date ?? ""} onChange={set("entry_date")} className={fieldCls} />
-        {foreign && (
+        {foreign && home === "INR" && (
           <input
             aria-label="Rupees per unit"
             inputMode="decimal"
@@ -270,7 +290,7 @@ function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; dat
           </select>
         )}
         <input aria-label="Reference" placeholder="Bank / UTR reference (optional)" value={f.reference ?? ""} onChange={set("reference")} className={fieldCls} />
-        {kind === "receipt" && foreign && <input aria-label="e-BRC or FIRC number" placeholder="e-BRC / FIRC no. (add later if not yet)" value={f.brc_number ?? ""} onChange={set("brc_number")} className={fieldCls} />}
+        {kind === "receipt" && foreign && data.indian && <input aria-label="e-BRC or FIRC number" placeholder="e-BRC / FIRC no. (add later if not yet)" value={f.brc_number ?? ""} onChange={set("brc_number")} className={fieldCls} />}
       </div>
       <input aria-label="Description" placeholder="Description (optional)" value={f.description ?? ""} onChange={set("description")} className={fieldCls} />
       <button
@@ -295,7 +315,7 @@ function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; dat
   );
 }
 
-function EntryList({ entries, onRemove }: { entries: Entry[]; onRemove: (id: string) => void }) {
+function EntryList({ entries, currency, onRemove }: { entries: Entry[]; currency: string; onRemove: (id: string) => void }) {
   if (!entries.length) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Nothing recorded yet.</p>;
   return (
     <ul className="flex flex-col gap-1.5">
@@ -306,11 +326,11 @@ function EntryList({ entries, onRemove }: { entries: Entry[]; onRemove: (id: str
             <div className="text-xs text-muted-foreground">
               {e.entry_date}
               {e.kind === "other_income" ? " · Other income" : ""}
-              {e.currency !== "INR" ? ` · ${money(Number(e.amount), e.currency)} @ ₹${Number(e.inr_rate)}` : ""}
+              {e.currency !== currency ? ` · ${money(Number(e.amount), e.currency)}${currency === "INR" ? ` @ ₹${Number(e.inr_rate)}` : ""}` : ""}
               {e.reference ? ` · ${e.reference}` : ""}
             </div>
           </div>
-          <span className={cn("font-semibold", e.kind === "receipt" || e.kind === "other_income" ? "text-primary" : "")}>{inr(e.amount_inr)}</span>
+          <span className={cn("font-semibold", e.kind === "receipt" || e.kind === "other_income" ? "text-primary" : "")}>{round(e.value, currency)}</span>
           <button aria-label="Remove entry" onClick={() => onRemove(e.id)} className="text-muted-foreground">
             <Trash2 className="size-4" aria-hidden="true" />
           </button>
@@ -320,7 +340,7 @@ function EntryList({ entries, onRemove }: { entries: Entry[]; onRemove: (id: str
   );
 }
 
-function CategoryBars({ entries }: { entries: Entry[] }) {
+function CategoryBars({ entries, currency }: { entries: Entry[]; currency: string }) {
   const cats = byCategory(entries);
   if (!cats.length) return null;
   const max = cats[0].amount || 1;
@@ -331,7 +351,7 @@ function CategoryBars({ entries }: { entries: Entry[] }) {
         <div key={c.category} className="mb-1.5">
           <div className="flex justify-between text-xs">
             <span>{c.category}</span>
-            <span>{inr(c.amount)}</span>
+            <span>{round(c.amount, currency)}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-destructive" style={{ width: `${(c.amount / max) * 100}%` }} />
@@ -350,7 +370,7 @@ function SupplierOwed({ data }: { data: Data }) {
     <div className="rounded-2xl border bg-card p-3">
       <div className="mb-2 flex justify-between text-xs text-muted-foreground">
         <span>Owed on raw lots</span>
-        <span className={cn("font-semibold", owed > 0 && "text-destructive")}>{inr(owed)}</span>
+        <span className={cn("font-semibold", owed > 0 && "text-destructive")}>{round(owed, data.currency)}</span>
       </div>
       <table className="w-full text-xs">
         <tbody>
@@ -360,9 +380,9 @@ function SupplierOwed({ data }: { data: Data }) {
                 {r.code}
                 {r.supplier ? ` · ${r.supplier}` : ""}
               </td>
-              <td className="py-1 text-right">{inr(r.cost)}</td>
-              <td className="py-1 text-right text-primary">{inr(r.paid)} paid</td>
-              <td className={cn("py-1 text-right", r.owed > 0 && "text-destructive")}>{r.owed > 0 ? `${inr(r.owed)} owed` : "Paid"}</td>
+              <td className="py-1 text-right">{round(r.cost, data.currency)}</td>
+              <td className="py-1 text-right text-primary">{round(r.paid, data.currency)} paid</td>
+              <td className={cn("py-1 text-right", r.owed > 0 && "text-destructive")}>{r.owed > 0 ? `${round(r.owed, data.currency)} owed` : "Paid"}</td>
             </tr>
           ))}
         </tbody>
@@ -416,7 +436,7 @@ function Receipts({ data, onChange, onRemove }: { data: Data; onChange: () => vo
           ))}
         </div>
       )}
-      <EntryList entries={receipts} onRemove={onRemove} />
+      <EntryList currency={data.currency} entries={receipts} onRemove={onRemove} />
     </>
   );
 }
@@ -482,7 +502,7 @@ function Gst({ data, today }: { data: Data; today: string }) {
   );
 }
 
-function CashFlow({ flow }: { flow: { month: string; in: number; out: number; net: number }[] }) {
+function CashFlow({ flow, currency }: { currency: string; flow: { month: string; in: number; out: number; net: number }[] }) {
   if (!flow.length) return <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Record money in and out to see your cash flow by month.</p>;
   const max = Math.max(...flow.map((f) => Math.max(f.in, f.out)), 1);
   return (
@@ -491,7 +511,7 @@ function CashFlow({ flow }: { flow: { month: string; in: number; out: number; ne
         <div key={f.month} className="rounded-2xl border bg-card p-3">
           <div className="flex justify-between text-sm">
             <span className="font-semibold">{f.month}</span>
-            <span className={cn("font-semibold", f.net < 0 ? "text-destructive" : "text-primary")}>{inr(f.net)}</span>
+            <span className={cn("font-semibold", f.net < 0 ? "text-destructive" : "text-primary")}>{round(f.net, currency)}</span>
           </div>
           <div className="mt-1.5 flex flex-col gap-1">
             <div className="flex items-center gap-2 text-xs">
@@ -499,14 +519,14 @@ function CashFlow({ flow }: { flow: { month: string; in: number; out: number; ne
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full bg-primary" style={{ width: `${(f.in / max) * 100}%` }} />
               </div>
-              <span className="w-24 text-right">{inr(f.in)}</span>
+              <span className="w-24 text-right">{round(f.in, currency)}</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <span className="w-8 text-muted-foreground">Out</span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full bg-destructive" style={{ width: `${(f.out / max) * 100}%` }} />
               </div>
-              <span className="w-24 text-right">{inr(f.out)}</span>
+              <span className="w-24 text-right">{round(f.out, currency)}</span>
             </div>
           </div>
         </div>

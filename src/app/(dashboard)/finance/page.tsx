@@ -16,7 +16,7 @@ function Inner() {
 export default function FinancePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <PageHero title="Finance" description={<>Expenses, supplier payments, money received, GST &amp; LUT and cash flow, in rupees.</>} />
+      <PageHero title="Finance" description="Expenses, supplier payments, money received and cash flow, in your workspace currency." />
       <Suspense>
         <Inner />
       </Suspense>

@@ -13,6 +13,7 @@ describe('ads', () => {
   it('budgets go to Meta in paise/cents', () => {
     expect(toMinor(150)).toBe(15000)
     expect(toMinor(1.25)).toBe(125)
+    expect(toMinor(300, 'JPY')).toBe(300)
   })
   it('maps goals to Meta objectives', () => {
     expect(goalSpec('whatsapp').objective).toBe('OUTCOME_ENGAGEMENT')

@@ -122,6 +122,7 @@ export async function launchOnMeta(db: Db, c: AdCampaign): Promise<AdCampaign> {
       name: c.name,
       goal: c.goal,
       dailyBudget: Number(c.daily_budget),
+      currency: acc.currency,
       countries: c.countries,
       ageMin: c.age_min,
       headline: c.headline ?? '',

@@ -79,6 +79,7 @@ export interface MetaCampaignInput {
   name: string
   goal: Goal
   dailyBudget: number // in the ad account currency
+  currency?: string | null // the ad account's
   countries: string[]
   ageMin: number
   headline: string
@@ -91,8 +92,11 @@ export interface MetaCampaignInput {
   payer: string // shown as "paid for by" for EU ads
 }
 
-/** Minor units: Meta budgets are in cents/paise. */
-export const toMinor = (amount: number) => Math.round(amount * 100)
+/** Currencies Meta counts in whole units (no cents). */
+const WHOLE = new Set(['CLP', 'COP', 'CRC', 'HUF', 'ISK', 'IDR', 'JPY', 'KRW', 'PYG', 'TWD', 'VND'])
+
+/** Minor units: Meta budgets are in cents/paise, or whole units for currencies without them. */
+export const toMinor = (amount: number, currency?: string | null) => Math.round(amount * (WHOLE.has((currency ?? '').toUpperCase()) ? 1 : 100))
 
 const EU = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'])
 
@@ -121,7 +125,7 @@ export async function createMetaCampaign(token: string, x: MetaCampaignInput, f?
     params: {
       name: `${x.name} · ad set`,
       campaign_id: campaign.id,
-      daily_budget: String(toMinor(x.dailyBudget)),
+      daily_budget: String(toMinor(x.dailyBudget, x.currency)),
       billing_event: 'IMPRESSIONS',
       optimization_goal: g.optimization,
       bid_strategy: 'LOWEST_COST_WITHOUT_CAP',

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 
 interface Brief {
@@ -16,13 +17,13 @@ interface Brief {
   unpaid_invoices: number;
   open_complaints: number;
   late_production: number;
-  received_24h_inr: number;
+  currency: string;
+  received_24h: number;
   low_stock: number;
-  inr_per_usd: number | null;
+  per_usd: number | null;
 }
 
 const usd = (n: number) => `$${Number(n).toLocaleString("en", { maximumFractionDigits: 0 })}`;
-const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
 export function DailyBrief({ base = "" }: { base?: string }) {
   const [b, setB] = useState<Brief | null>(null);
@@ -48,7 +49,7 @@ export function DailyBrief({ base = "" }: { base?: string }) {
   const tiles = [
     { k: "New leads (24h)", v: String(b.new_leads_24h) },
     { k: "Paid (24h)", v: b.paid_24h.count ? `${usd(b.paid_24h.usd)} · ${b.paid_24h.count}` : "0" },
-    { k: "Received (24h)", v: inr(b.received_24h_inr) },
+    { k: "Received (24h)", v: formatCurrency(b.received_24h, b.currency) },
     { k: "Quotes awaiting payment", v: b.unpaid_quotes.count ? `${usd(b.unpaid_quotes.usd)} · ${b.unpaid_quotes.count}` : "0" },
   ];
 
@@ -75,7 +76,7 @@ export function DailyBrief({ base = "" }: { base?: string }) {
           ))}
         </ul>
       </div>
-      {b.inr_per_usd && <p className="text-xs text-muted-foreground">Today&apos;s rate: ₹{b.inr_per_usd.toFixed(2)} per US dollar. Quotes awaiting payment counts the last 14 days.</p>}
+      <p className="text-xs text-muted-foreground">{b.per_usd ? `Today's rate: 1 US dollar = ${b.per_usd.toLocaleString("en", { maximumFractionDigits: 2 })} ${b.currency}. ` : ""}Quotes awaiting payment counts the last 14 days.</p>
     </div>
   );
 }
