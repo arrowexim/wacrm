@@ -210,7 +210,7 @@ export function HelpCenter() {
               <span className="min-w-0">
                 <span className="block font-semibold">{x.title}</span>
                 <span className="mt-1 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">{x.purpose}</span>
-                <span className="mt-2 block text-xs font-semibold text-primary">{x.steps.length} steps · {x.options.length} options →</span>
+                <span className="mt-2 block text-xs font-semibold text-primary">{x.steps.length} {x.steps.length === 1 ? "step" : "steps"} · {x.options.length} {x.options.length === 1 ? "option" : "options"} →</span>
               </span>
             </button>
           );

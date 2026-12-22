@@ -189,7 +189,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <RegistrarAdmin />
+      {info?.owner && <RegistrarAdmin />}
       {info?.enabled && (
         <div className={card}>
           <div className="mb-3 flex items-center gap-2">
