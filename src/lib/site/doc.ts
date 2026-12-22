@@ -705,7 +705,8 @@ function baseDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean }): Sit
         makeSection('faq'),
       ],
       product: [makeSection('main_product'), makeSection('featured_collection', { heading: 'You may also like' })],
-      collection: [makeSection('main_collection')],
+      // Editorial (serif) themes filter from a sidebar; the rest use a bar over the grid.
+      collection: [makeSection('main_collection', { facet_layout: opts.theme && PRESET_FONTS[opts.theme]?.serif ? 'Sidebar' : 'Bar' })],
       about: [makeSection('image_with_text', {}, [{ type: 'heading', settings: { text: 'About us' } }, { type: 'text' }]), makeSection('trust_badges')],
       contact: [
         makeSection('rich_text', {}, [{ type: 'heading', settings: { text: 'Contact us', size: 'Large' } }, { type: 'text', settings: { text: 'Message us on WhatsApp or email us. We reply within a day.' } }]),

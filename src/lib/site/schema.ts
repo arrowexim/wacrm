@@ -369,10 +369,12 @@ export const SECTIONS: Record<string, SectionDef> = {
     templates: ['collection'],
     single: true,
     required: true,
-    description: 'Every product in the collection, with category filters',
+    description: 'Every product in the collection, with filters (length, texture, colour, size, price) and sort',
     fields: [
       { type: 'range', id: 'columns', label: 'Columns on desktop', min: 2, max: 5, default: 4 },
       { type: 'toggle', id: 'filters', label: 'Category buttons', default: true },
+      { type: 'toggle', id: 'facets', label: 'Filters and sort', default: true },
+      { type: 'select', id: 'facet_layout', label: 'Filter style', options: ['Bar', 'Sidebar'], default: 'Bar' },
       scheme(0),
       ...padding(),
     ],

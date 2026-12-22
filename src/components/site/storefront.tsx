@@ -17,6 +17,7 @@ import Script from "next/script";
 import { BasketProvider, PriceList, useBasket, useBasketMaybe } from "./basket";
 import { searchProducts } from "@/lib/site/search";
 import { InstallApp } from "./install-app";
+import { CollectionFilters } from "./collection-filters";
 import { HEART_CSS, Plane, POLISH_CSS, SaveHeart, StickyBuyBar, Tick, usePolish, useSavedIds } from "./polish";
 import { StoreI18nProvider, useStoreI18n } from "./i18n";
 import { languageOf, type Tr } from "@/lib/site/markets";
@@ -341,7 +342,15 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
                 ))}
               </nav>
             )}
-            {list.length ? (
+            {main && !savingPage && st.facets !== false && list.length > 1 ? (
+              <CollectionFilters products={list} t={ctx.t} money={ctx.money} layout={st.facet_layout === "Sidebar" ? "Sidebar" : "Bar"} sync={!ctx.editor}>
+                {(shown) => (
+                  <Grid cols={Math.max(2, n(st.columns, 4) - (st.facet_layout === "Sidebar" ? 1 : 0))} className="gap-x-4 gap-y-8">
+                    {shown.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
+                  </Grid>
+                )}
+              </CollectionFilters>
+            ) : list.length ? (
               <Grid cols={n(st.columns, 4)} className="gap-x-4 gap-y-8">
                 {list.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
               </Grid>

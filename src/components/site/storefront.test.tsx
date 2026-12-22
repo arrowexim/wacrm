@@ -19,6 +19,19 @@ const data = (doc = defaultDoc({ title: 'ARROW EXIM' })): StoreData => ({
 })
 
 describe('Storefront', () => {
+  it('shows filters and sort on a collection with several products', () => {
+    const d = data()
+    d.products = [
+      { ...d.products[0], id: 'p1', name: 'Body Wave Bundle', options: [{ id: 'v1', name: '16 Inch', price: 65 }, { id: 'v2', name: '18 Inch', price: 85 }] },
+      { ...d.products[0], id: 'p2', name: 'Straight Bundle', options: [{ id: 'v3', name: '20 Inch', price: 83 }] },
+    ]
+    const html = renderToStaticMarkup(<Storefront data={d} template="collection" base="/c/tok" collection="all" />)
+    expect(html).toContain('2 products')
+    expect(html).toContain('Sort by')
+    expect(html).toContain('Length')
+    expect(html).toContain('Texture')
+    expect(html).toContain('Body Wave Bundle')
+  })
   it('renders every template', () => {
     for (const t of TEMPLATE_IDS) {
       const d = data()
