@@ -38,7 +38,8 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 | 29 | Hosting | One request returned "503 Service Unavailable". | Not repeatable. | Watch | No: needs the hosting logs |
 | 30 | Theme demos | Premium themes promised returns, free delivery, warranties, free extras and discounts in the owner's name. | Open any premium theme demo. | High | Yes. Neutral text in all premium themes, the 18 palette themes and the announcement bars; a test keeps it that way |
 | 31 | Ads | A budget for an ad account in a currency without cents (such as yen) was sent to Meta 100 times too high. | Found in the code. | High | Yes |
-| 32 | Store orders | An order paid on the store does not lower the stock count, so a product only becomes "Sold out" when the stock is changed by hand or by a connected shop. | Found in the code. | High | No: your decision |
+| 32 | Store orders | An order paid on the store does not lower the stock count, so a product only becomes "Sold out" when the stock is changed by hand or by a connected shop. | Found in the code. | High | Yes, once migration 125 is run in Supabase. A paid order lowers counted stock; a cancelled or refunded one puts back exactly what it took. Tested on a separate Postgres with 200 orders confirmed at the same moment; not yet checked live |
+| 33 | Store orders | A paid order could not be cancelled or marked refunded anywhere in the app. | Online store → Orders → open a paid order. | Medium | Yes. "Mark as refunded" and "Cancel order" buttons (admins). They do not send money back |
 
 ## Decisions made (22 December 2026)
 
@@ -47,10 +48,11 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 3. Theme demo text makes no promises.
 4. Passwords need at least 8 characters everywhere.
 5. The home page counts its tool cards: 14.
+6. A paid store order lowers the stock, and a cancelled or refunded one puts it back, only for products whose stock is counted.
 
 ## Decisions needed
 
-1. **Store orders and stock (issue 32):** should a paid store order lower the stock, and a cancelled or refunded one put it back?
+1. **Run migration 125** (`supabase/migrations/125_store_order_stock.sql`) in the Supabase SQL editor. Until then store orders do not change the stock.
 2. **Supabase:** set the minimum password length to 8 there too (Authentication settings). The app checks it, but Supabase has its own setting.
 
 ## What was checked
