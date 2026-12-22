@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { appHosts } from '@/lib/store/domains'
 import { createRecord, registerDomain, type Contact } from './namecom'
 import type { RegistrarConfig } from './registrar'
+import { ensureOnHosting, hostingConfig } from '@/lib/hosting/hostinger'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function completeDomainOrder(db: SupabaseClient, cfg: RegistrarConfig, o: any, opts: { connectStore?: boolean } = {}): Promise<{ ok: boolean; error?: string }> {
@@ -49,6 +50,14 @@ export async function completeDomainOrder(db: SupabaseClient, cfg: RegistrarConf
       { account_id: o.account_id, domain: d, verify_token: `orchidra-${randomBytes(12).toString('hex')}`, verified_at: now, is_primary: i === 0 && !(hasMain ?? []).length, last_check_at: now },
       { onConflict: 'domain', ignoreDuplicates: true },
     )
+  }
+  // Put both names on OrchidBird's hosting and start their certificates.
+  const hc = hostingConfig()
+  if (hc) {
+    for (const d of [o.domain, `www.${o.domain}`]) {
+      const h = await ensureOnHosting(hc, d)
+      if (!h.ok) notes.push(`HTTPS for ${d}: ${h.error}`)
+    }
   }
   if (notes.length) await db.from('domain_orders').update({ error: `Registered. DNS: ${notes.join('; ')}`.slice(0, 500) }).eq('id', o.id)
   return { ok: true }

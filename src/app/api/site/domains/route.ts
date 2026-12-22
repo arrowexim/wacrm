@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { appHosts, cleanDomain, isRootDomain, verifyName } from '@/lib/store/domains'
+import { ensureOnHosting, hostingConfig } from '@/lib/hosting/hostinger'
 
 // Custom domains for the online store.
 //   GET                      list, with the DNS records to add
@@ -86,15 +87,27 @@ export async function POST(request: Request) {
     }
     const pointed = await pointsHere(row.domain)
     // DNS can be right while the hosting has no certificate for the name yet.
-    const secure = owned && pointed ? await opensSecurely(row.domain) : false
+    let secure = owned && pointed ? await opensSecurely(row.domain) : false
+    // DNS is right but no certificate yet: put the domain on OrchidBird's
+    // hosting and start its certificate, then look once more.
+    let hosting: Awaited<ReturnType<typeof ensureOnHosting>> | null = null
+    const hc = owned && pointed && !secure ? hostingConfig() : null
+    if (hc) {
+      hosting = await ensureOnHosting(hc, row.domain)
+      if (hosting.ok && hosting.state === 'active') secure = await opensSecurely(row.domain)
+    }
     const now = new Date().toISOString()
     const last_error = !owned
       ? `The TXT record ${verifyName(row.domain)} was not found yet. DNS changes can take up to a few hours.`
       : !pointed
         ? `Ownership checked. Now ${await pointText(row.domain)}, then check again.`
-        : !secure
-          ? `DNS is right. The secure certificate (HTTPS) for ${row.domain} isn't ready yet, so the store doesn't open there. OrchidBird has to add the domain on its servers: write to hello@orchidbird.com, then check again.`
-          : null
+        : secure
+          ? null
+          : hosting?.ok
+            ? `DNS is right. OrchidBird is now setting up the secure certificate (HTTPS) for ${row.domain}. This usually takes 5 to 15 minutes: check again then.`
+            : hosting && !hosting.ok
+              ? `DNS is right, but the secure certificate could not be started (${hosting.error}). Please write to hello@orchidbird.com.`
+              : `DNS is right. The secure certificate (HTTPS) for ${row.domain} isn't ready yet. Please write to hello@orchidbird.com.`
     await db.from('store_domains').update({ verified_at: owned && pointed && secure ? now : null, last_check_at: now, last_error }).eq('id', row.id)
     return NextResponse.json({ verified: owned && pointed && secure, owned, pointed, secure, message: last_error })
   }
