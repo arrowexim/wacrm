@@ -12,6 +12,12 @@ describe('cleanDoc', () => {
     expect(d.templates.product[0].type).toBe('main_product')
   })
 
+  it('never puts hair wording or shipping promises in another business\'s store', () => {
+    const words = JSON.stringify(cleanDoc(null, { title: 'Bakery' })) + JSON.stringify(defaultDoc({ title: 'Bakery' }))
+    expect(words).not.toMatch(/\bhair\b|wigs|closures|10–30|free shipping/i)
+    expect(JSON.stringify(cleanDoc(null, { hair: true }))).toMatch(/raw human hair/)
+  })
+
   it('keeps a valid document unchanged', () => {
     const d = defaultDoc({ title: 'X' })
     expect(cleanDoc(JSON.parse(JSON.stringify(d)))).toEqual(d)
@@ -74,7 +80,7 @@ describe('cleanLink', () => {
 
 describe('migrateV1', () => {
   it('carries the old headline, theme, store details and section order', () => {
-    const d = migrateV1({ theme: 'maison', headline: 'Hello', tagline: 'Since forever', email: 'a@b.co', sinceYear: '2011', countries: '30+', faq: [{ q: 'Q?', a: 'A' }], sections: [{ id: 'prices', on: true }, { id: 'hero', on: false }] }, 'Shop')
+    const d = migrateV1({ theme: 'maison', headline: 'Hello', tagline: 'Since forever', email: 'a@b.co', sinceYear: '2011', countries: '30+', faq: [{ q: 'Q?', a: 'A' }], sections: [{ id: 'prices', on: true }, { id: 'hero', on: false }] }, 'Shop', true)
     expect(d.theme.preset).toBe('maison')
     expect(d.store.email).toBe('a@b.co')
     expect(d.templates.home[0].type).toBe('price_list')

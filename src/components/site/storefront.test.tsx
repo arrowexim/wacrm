@@ -91,7 +91,7 @@ describe('phase 3 sections', () => {
     const two = { ...data(doc), collections: [{ handle: 'closures', name: 'Closures' }, { handle: 'bundles', name: 'Bundles' }] }
     const html = renderToStaticMarkup(<Storefront data={two} template="home" base="/c/tok" />)
     expect(html).toContain('aria-roledescription="carousel"')
-    expect(html).toContain('Factory direct')
+    expect(html).toContain('Easy to order')
     expect(html).toContain('youtube-nocookie.com/embed/dQw4w9WgXcQ')
     expect(html).toContain('href="/c/tok/collections/closures"')
     expect(html).toContain('Swiss Lace Closure 4x4')
@@ -170,7 +170,9 @@ describe('premium footer', () => {
     const doc = defaultDoc({ title: 'Ember Roasters', theme: 'ember' })
     const html = renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
     expect(html).toContain('Get first pour')
-    expect(html).toContain('PayPal')
+    // The starting payment names only show once the store can take payments.
+    expect(html).not.toContain('Mastercard')
+    expect(renderToStaticMarkup(<Storefront data={{ ...data(doc), checkout: true }} template="home" base="/c/tok" />)).toContain('Mastercard')
     expect(html).toContain('Back to top')
     expect(html).toMatch(/© \d{4} Ember Roasters/)
     doc.footer[0].settings.style = 'Simple'

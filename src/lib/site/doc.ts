@@ -702,9 +702,10 @@ function ensure(list: Section[], type: string, atStart: boolean): Section[] {
   return atStart ? [s, ...list] : [...list, s]
 }
 
-export function cleanDoc(input: unknown, opts: { title?: string } = {}): SiteDoc {
+/** hair: ARROW EXIM's own store, which keeps its hair wording (see usesHairCatalog). */
+export function cleanDoc(input: unknown, opts: { title?: string; hair?: boolean } = {}): SiteDoc {
   const b = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  if (b.v !== 2) return migrateV1(input, opts.title)
+  if (b.v !== 2) return migrateV1(input, opts.title, opts.hair)
   const st = (b.store && typeof b.store === 'object' ? b.store : {}) as Record<string, unknown>
   const tpl = (b.templates && typeof b.templates === 'object' ? b.templates : {}) as Record<string, unknown>
   const base = defaultDoc({ title: opts.title })
@@ -778,28 +779,31 @@ export function cleanTheme(raw: unknown): ThemeSettings {
 }
 
 /** A v1 settings object (theme, headline, sections …) becomes a v2 document. */
-export function migrateV1(input: unknown, title?: string): SiteDoc {
+export function migrateV1(input: unknown, title?: string, hair = false): SiteDoc {
   const old = cleanSite(input)
   const doc = defaultDoc({ title, theme: old.theme, demo: false })
+  if (hair) doc.header[0].blocks.forEach((b) => { b.settings.text = 'Free shipping on orders over $500' })
   doc.store = { email: old.email, address: old.address, hours: old.hours, instagram: old.instagram }
   const banner = makeSection('image_banner', { image: old.heroImage }, [
     { type: 'heading', settings: { text: old.headline || title || 'Your store', size: 'Large' } },
     ...(old.tagline ? [{ type: 'text', settings: { text: old.tagline } }] : []),
-    { type: 'button', settings: { label: 'See prices', link: '#prices' } },
+    { type: 'button', settings: hair ? { label: 'See prices', link: '#prices' } : { label: 'Shop all', link: '/collections/all' } },
     { type: 'whatsapp' },
   ])
   const years = old.sinceYear ? new Date().getFullYear() - Number(old.sinceYear) : 0
   const badges = [
     ...(years > 0 ? [{ type: 'badge', settings: { value: `${years}+`, label: `years, since ${old.sinceYear}` } }] : []),
     ...(old.countries ? [{ type: 'badge', settings: { value: old.countries, label: 'countries served' } }] : []),
-    { type: 'badge', settings: { value: '100%', label: 'raw human hair' } },
-    { type: 'badge', settings: { value: '10–30"', label: 'lengths' } },
+    ...(hair
+      ? [{ type: 'badge', settings: { value: '100%', label: 'raw human hair' } }, { type: 'badge', settings: { value: '10–30"', label: 'lengths' } }]
+      : [{ type: 'badge', settings: { value: 'Easy', label: 'ordering' } }, { type: 'badge', settings: { value: 'Friendly', label: 'support' } }]),
   ]
   const map: Record<string, () => Section | null> = {
     hero: () => banner,
     trust: () => makeSection('trust_badges', {}, badges),
-    prices: () => makeSection('price_list'),
-    products: () => makeSection('featured_collection', { heading: 'Wigs, closures & more' }),
+    // The built-in price list is ARROW EXIM's: empty for everyone else.
+    prices: () => (hair ? makeSection('price_list') : null),
+    products: () => makeSection('featured_collection', { heading: hair ? 'Wigs, closures & more' : 'Our products' }),
     gallery: () => makeSection('photo_gallery'),
     shipping: () => (old.shipping ? makeSection('rich_text', { align: 'Left' }, [{ type: 'heading', settings: { text: 'Shipping & payment', size: 'Small' } }, { type: 'text', settings: { text: old.shipping } }]) : null),
     faq: () => (old.faq.length ? makeSection('faq', {}, old.faq.map((f) => ({ type: 'question', settings: { q: f.q, a: f.a } }))) : null),

@@ -8,6 +8,7 @@ import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { AiError } from '@/lib/ai/types'
 import { cleanContent } from '@/lib/site/content'
 import { cleanDoc } from '@/lib/site/doc'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { loadStore } from '@/lib/site/data'
 import { batches, collectStrings, languageOf, parseTranslations, TRANSLATE_SITE_PROMPT } from '@/lib/site/markets'
 
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     if (!content.markets.languages.includes(lang.code)) return NextResponse.json({ error: `Turn on ${lang.name} and save first.` }, { status: 400 })
 
     const store = await loadStore(db, { account_id: accountId, title: link.title, whatsapp: link.whatsapp })
-    const all = collectStrings(cleanDoc(link.site, { title: store.title }), content, {
+    const all = collectStrings(cleanDoc(link.site, { title: store.title, hair: await usesHairCatalog(db, accountId) }), content, {
       products: store.products,
       collections: store.collections,
       priceRows: store.priceRows,

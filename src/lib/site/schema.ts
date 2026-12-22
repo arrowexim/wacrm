@@ -115,6 +115,9 @@ const WHATSAPP_BUTTON: BlockDef = {
   limit: 1,
 }
 
+/** Payment names a new store's footer starts with. */
+export const FOOTER_PAYMENTS = 'Visa, Mastercard, PayPal, Apple Pay'
+
 export const SECTIONS: Record<string, SectionDef> = {
   announcement_bar: {
     name: 'Announcement bar',
@@ -136,7 +139,7 @@ export const SECTIONS: Record<string, SectionDef> = {
       announcement: {
         name: 'Announcement',
         fields: [
-          { type: 'text', id: 'text', label: 'Text', default: 'Free shipping on orders over $500', max: 160 },
+          { type: 'text', id: 'text', label: 'Text', default: 'Welcome to our store', max: 160 },
           { type: 'link', id: 'link', label: 'Link' },
         ],
         limit: 3,
@@ -227,15 +230,15 @@ export const SECTIONS: Record<string, SectionDef> = {
       },
     },
     defaultBlocks: [
-      { type: 'badge', settings: { value: '100%', label: 'raw human hair' } },
-      { type: 'badge', settings: { value: '10–30"', label: 'lengths' } },
+      { type: 'badge', settings: { value: 'Easy', label: 'ordering' } },
+      { type: 'badge', settings: { value: 'Friendly', label: 'support' } },
     ],
   },
   price_list: {
     name: 'Price list & quote basket',
     group: 'template',
     single: true,
-    description: 'Bundle prices by length; buyers build an order and send it on WhatsApp',
+    description: 'Prices by size; buyers build an order and send it on WhatsApp',
     fields: [
       { type: 'text', id: 'heading', label: 'Heading', default: 'Bundle prices', max: 120 },
       { type: 'richtext', id: 'note', label: 'Note under the heading', default: 'US dollars per 100 g bundle. Shipping is added to your invoice.' },
@@ -283,8 +286,8 @@ export const SECTIONS: Record<string, SectionDef> = {
     ],
     blocks: { heading: HEADING, text: TEXT, button: BUTTON },
     defaultBlocks: [
-      { type: 'heading', settings: { text: 'Our factory', size: 'Medium' } },
-      { type: 'text', settings: { text: 'We collect, sort and ship our hair ourselves.' } },
+      { type: 'heading', settings: { text: 'Our story', size: 'Medium' } },
+      { type: 'text', settings: { text: 'We choose every product with care, and we are happy to answer your questions.' } },
       { type: 'button', settings: { label: 'About us', link: '/pages/about' } },
     ],
   },
@@ -430,9 +433,9 @@ export const SECTIONS: Record<string, SectionDef> = {
       },
     },
     defaultBlocks: [
-      { type: 'column', settings: { title: 'Factory direct' } },
-      { type: 'column', settings: { title: 'Shipped worldwide' } },
-      { type: 'column', settings: { title: 'Raw, unprocessed hair' } },
+      { type: 'column', settings: { title: 'Easy to order' } },
+      { type: 'column', settings: { title: 'Packed with care' } },
+      { type: 'column', settings: { title: 'Here to help' } },
     ],
   },
   collage: {
@@ -578,7 +581,7 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'toggle', id: 'newsletter', label: 'Show newsletter sign-up', default: true },
       { type: 'text', id: 'newsletter_heading', label: 'Newsletter heading', default: 'Join our newsletter', max: 120 },
       { type: 'text', id: 'newsletter_text', label: 'Newsletter text', default: 'New arrivals, offers and stories. No spam, unsubscribe any time.', max: 200 },
-      { type: 'text', id: 'payments', label: 'Payment methods (comma separated)', default: 'Visa, Mastercard, PayPal, Apple Pay', max: 200 },
+      { type: 'text', id: 'payments', label: 'Payment methods (comma separated)', default: FOOTER_PAYMENTS, max: 200 },
       { type: 'toggle', id: 'back_to_top', label: 'Show "Back to top"', default: true },
       { type: 'text', id: 'copyright', label: 'Copyright line', default: '', max: 120 },
       scheme(3),

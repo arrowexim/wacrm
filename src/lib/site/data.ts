@@ -144,7 +144,7 @@ export async function loadStore(
     .filter(([k]) => !shown.has(k))
     .map(([key, ph]) => ({ key, image: ph.image, caption: ph.caption, url: ph.url }))
 
-  let doc = cleanDoc(link.site, { title })
+  let doc = cleanDoc(link.site, { title, hair })
   let content: StoreContent = (() => {
     const c = publicContent(cleanContent(link.store_content, ((link.store_content ?? {}) as { prefs?: { password_hash?: string } }).prefs?.password_hash ?? ''))
     return opts.drafts ? c : liveContent(c)

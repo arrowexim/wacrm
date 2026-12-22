@@ -1,23 +1,25 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { cleanWhatsApp, newShareToken } from '@/lib/share'
 import { cleanDoc } from '@/lib/site/doc'
 
 // The account's shareable catalogue link: off until an admin turns it on.
 export async function GET() {
   try {
-    const { supabase } = await getCurrentAccount()
+    const { supabase, accountId } = await getCurrentAccount()
+    const hair = await usesHairCatalog(supabase, accountId)
     const full = await supabase.from('catalogue_links').select('token, enabled, title, note, whatsapp, updated_at, site').maybeSingle()
     // Before migration 101 the site column doesn't exist yet: fall back.
     if (full.error && /site/.test(full.error.message)) {
       const { data, error } = await supabase.from('catalogue_links').select('token, enabled, title, note, whatsapp, updated_at').maybeSingle()
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-      return NextResponse.json({ link: data ? { ...data, site: cleanDoc(null, { title: data.title ?? undefined }) } : null, siteReady: false })
+      return NextResponse.json({ link: data ? { ...data, site: cleanDoc(null, { title: data.title ?? undefined, hair }) } : null, siteReady: false })
     }
     if (full.error) return NextResponse.json({ error: full.error.message }, { status: 500 })
     const data = full.data
-    return NextResponse.json({ link: data ? { ...data, site: cleanDoc(data.site, { title: data.title ?? undefined }) } : null, siteReady: true })
+    return NextResponse.json({ link: data ? { ...data, site: cleanDoc(data.site, { title: data.title ?? undefined, hair }) } : null, siteReady: true })
   } catch (err) {
     return toErrorResponse(err)
   }

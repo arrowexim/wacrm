@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { newShareToken } from '@/lib/share'
 import { THEMES, type ThemeId } from '@/lib/site/config'
 import { loadStore } from '@/lib/site/data'
@@ -18,16 +19,17 @@ const isColumnError = (m: string) => /site_library|site/.test(m) && /column|does
 
 async function load(accountId: string) {
   const db = supabaseAdmin()
-  const [{ data: link, error }, { data: account }] = await Promise.all([
+  const [{ data: link, error }, { data: account }, hair] = await Promise.all([
     db.from('catalogue_links').select('token, enabled, title, site, site_library').eq('account_id', accountId).maybeSingle(),
     db.from('accounts').select('name').eq('id', accountId).maybeSingle(),
+    usesHairCatalog(db, accountId),
   ])
   if (error) return { error: error.message }
   const title = link?.title || account?.name || undefined
   return {
     link,
     title,
-    live: cleanDoc(link?.site, { title }),
+    live: cleanDoc(link?.site, { title, hair }),
     library: cleanLibrary(link?.site_library, title),
   }
 }

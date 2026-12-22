@@ -9,7 +9,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
-import { SECTIONS, type TemplateId } from "@/lib/site/schema";
+import { FOOTER_PAYMENTS, SECTIONS, type TemplateId } from "@/lib/site/schema";
 import type { StoreData, StoreProduct } from "@/lib/site/data";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
@@ -544,7 +544,7 @@ function FooterBlocks({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const wa = waLink(ctx, "Hi!");
   return (
     <>
-      {sec.blocks.filter((b) => b.on && b.type !== "brand").map((b) => (
+      {sec.blocks.filter((b) => b.on && b.type !== "brand" && (b.type !== "contact" || ctx.editor || hasContact(ctx))).map((b) => (
         <div key={b.id} className="flex flex-col gap-3">
           {s(b.settings.heading) && <h2 className="m-0 text-[13px] font-semibold uppercase tracking-[0.12em]">{s(b.settings.heading)}</h2>}
           {b.type === "text" && <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-75" />}
@@ -621,12 +621,20 @@ function FooterNewsletter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   );
 }
 
+/** Is there anything to show in the footer's Contact block? */
+function hasContact(ctx: Ctx): boolean {
+  const st = ctx.doc.store;
+  return Boolean(st.address || st.hours || st.email || st.instagram || waLink(ctx, "Hi!") || SOCIALS.some((k) => ctx.doc.theme.social[k]));
+}
+
 function PremiumFooter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const st = sec.settings;
   const brand = sec.blocks.find((b) => b.on && b.type === "brand");
   const logo = s(ctx.doc.header.find((h) => h.type === "header")?.settings.logo_text) || ctx.data.content.prefs.title || ctx.data.title;
   const socials = SOCIALS.filter((k) => ctx.doc.theme.social[k]);
-  const pays = s(st.payments).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  // The starting list isn't a promise: it shows once the store can take payments, or when the owner writes their own.
+  const untouched = s(st.payments) === FOOTER_PAYMENTS && !ctx.data.checkout && !ctx.editor;
+  const pays = (untouched ? "" : s(st.payments)).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
   const year = new Date().getFullYear();
   const cols = sec.blocks.filter((b) => b.on && b.type !== "brand").length;
   return (
