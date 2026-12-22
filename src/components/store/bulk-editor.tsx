@@ -40,6 +40,21 @@ export function BulkEditor({ products, onClose, onSaved }: { products: Product[]
   const [mode, setMode] = useState<"set" | "percent" | "amount">("percent");
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [stock, setStock] = useState("");
+  const [stocking, setStocking] = useState(false);
+
+  // Stock moves through the stock ledger: options below the number are raised to it (saved right away).
+  async function setAllStock() {
+    const n = Number(stock);
+    if (stock === "" || !Number.isInteger(n)) return toast.error("Enter a number of pieces first.");
+    if (!confirm(`Raise every option of these ${list.length} products to ${n} in stock? Options with more stay as they are.`)) return;
+    setStocking(true);
+    const r = await fetch("/api/products/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "stock", ids: list.map((p) => p.id), qty: n }) });
+    const d = await r.json().catch(() => ({}));
+    setStocking(false);
+    if (!r.ok) return toast.error(d.error || "Could not update stock.");
+    toast.success(`Stock set to ${n} on ${d.changed} option${d.changed === 1 ? "" : "s"}`);
+  }
 
   const changes = useMemo(() => {
     const products = Object.entries(prod)
@@ -88,7 +103,7 @@ export function BulkEditor({ products, onClose, onSaved }: { products: Product[]
         <div className="min-w-0 flex-1">
           <div className="font-semibold">Bulk edit {list.length} product{list.length === 1 ? "" : "s"}</div>
           <div className="text-xs text-black/50 dark:text-white/50">
-            Change any cell, then Save. Stock counts change through Stock moves, so they aren&apos;t edited here.
+            Change any cell, then Save. Stock is raised with the Stock tool above and saved as stock moves.
             {products.length > MAX && ` Showing the first ${MAX}; select fewer to edit the rest.`}
           </div>
         </div>
@@ -110,6 +125,12 @@ export function BulkEditor({ products, onClose, onSaved }: { products: Product[]
         <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={mode === "percent" ? "e.g. 10 or -5" : mode === "amount" ? "e.g. 5 or -2" : "e.g. 49"} className={cn(inputCls, "h-8 w-32 px-2 text-[13px]")} aria-label="Value" />
         <button type="button" className={btn} onClick={applyAll}>Apply to all options</button>
         <span className="text-black/50 dark:text-white/50">You can still change single cells after.</span>
+        <span className="mx-2 h-5 w-px bg-black/10" aria-hidden="true" />
+        <span className="font-medium">Stock:</span>
+        <input value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="e.g. 100" className={cn(inputCls, "h-8 w-24 px-2 text-[13px]")} aria-label="Stock for every option" />
+        <button type="button" className={btn} disabled={stocking} onClick={() => void setAllStock()}>
+          {stocking ? "Updating…" : "Raise all options to this"}
+        </button>
       </div>
 
       <div className="flex-1 overflow-auto">

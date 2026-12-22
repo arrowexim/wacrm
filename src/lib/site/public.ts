@@ -1,5 +1,6 @@
 // Server helpers for the public store pages under /c/[token].
 import type { Metadata } from 'next'
+import { loadPayments } from '@/lib/store/orders'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { loadStore, type StoreData } from './data'
@@ -51,8 +52,9 @@ export async function storeFor(token: string, theme?: string | null, lang?: stri
     const jar = await cookies()
     locked = !sameHex(jar.get(unlockCookieName(token))?.value ?? '', unlockCookieValue(token, hash.password_hash))
   }
-  const { data: pay } = await supabaseAdmin().from('store_payments').select('checkout_enabled, paypal_client_id, paypal_secret_enc').eq('account_id', link.account_id).maybeSingle()
-  const checkout = !!(pay?.checkout_enabled && pay.paypal_client_id && pay.paypal_secret_enc)
+  // Checkout shows when it is turned on and any payment method is ready
+  // (PayPal, Stripe, Razorpay, a gateway, cash on delivery or bank transfer).
+  const checkout = (await loadPayments(supabaseAdmin(), link.account_id).catch(() => null))?.enabled === true
   const base = await storeBase(token)
   return { ...data, previewTheme: previewing, locked, checkout, base, token }
 }
