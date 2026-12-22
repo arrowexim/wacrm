@@ -364,7 +364,7 @@ function GatewayCard({ id, st, busy, f, set, save, disconnect, countries }: {
       </ol>
       <div className="grid gap-3 sm:grid-cols-3">
         {g.keyIdLabel && <label className="flex flex-col gap-1 text-xs font-medium">{g.keyIdLabel}<input value={f[kid] ?? ""} onChange={set(kid)} autoComplete="off" spellCheck={false} placeholder={st.hint ?? `Paste your ${g.keyIdLabel}`} className={field} /></label>}
-        <label className={`flex flex-col gap-1 text-xs font-medium ${g.keyIdLabel ? "" : "sm:col-span-2"}`}>{g.secretLabel}<input type="password" value={f[ksec] ?? ""} onChange={set(ksec)} autoComplete="new-password" placeholder={st.connected ? "Saved, paste to replace" : g.secretHint} className={field} /></label>
+        <label className={`flex flex-col gap-1 text-xs font-medium ${g.keyIdLabel && !g.secretIsKeyFile ? "" : "sm:col-span-2"}`}>{g.secretLabel}{g.secretIsKeyFile ? <textarea value={f[ksec] ?? ""} onChange={set(ksec)} autoComplete="off" spellCheck={false} rows={4} placeholder={st.connected ? "Saved, paste to replace" : g.secretHint} className={`${field} font-mono text-[11px] [-webkit-text-security:disc]`} /> : <input type="password" value={f[ksec] ?? ""} onChange={set(ksec)} autoComplete="new-password" placeholder={st.connected ? "Saved, paste to replace" : g.secretHint} className={field} />}</label>
         <label className="flex flex-col gap-1 text-xs font-medium">Charge buyers in
           <select value={st.currency} disabled={busy} onChange={(e) => save({ method: id, currency: e.target.value }, `${g.name} charges in ${e.target.value}.`)} className={field}>
             {g.currencies.map((c) => <option key={c} value={c}>{c}</option>)}

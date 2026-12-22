@@ -3,16 +3,17 @@
 // order total with the merchant's own keys, the buyer pays there, and the
 // server asks the gateway (never the browser) whether it was paid.
 
+import { createHash, createPrivateKey, sign as rsaSign } from 'node:crypto'
 import { ProviderError } from './providers'
 
-export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
-export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'mollie', 'cashfree', 'flutterwave', 'paystack']
+export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'payglocal' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
+export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'payglocal', 'mollie', 'cashfree', 'flutterwave', 'paystack']
 export const isGateway = (v: unknown): v is GatewayId => typeof v === 'string' && (GATEWAY_IDS as string[]).includes(v)
 
 export interface GatewayCreds {
   keyId: string | null
   secret: string
-  /** Adyen: the live URL prefix (empty means the test platform). */
+  /** Adyen: the live URL prefix (empty means the test platform). PayGlocal: the private key's ID. */
   extra?: string | null
   /** Airwallex and Square: which platform the keys belong to. */
   env?: 'live' | 'test' | null
@@ -51,13 +52,17 @@ export interface GatewayInfo {
   /** A brand mark shipped with the app (public/pay), when there is one. */
   logo?: string
   requiresPhone: boolean
-  /** A third field some gateways need (Adyen live prefix). */
+  /** A third field some gateways need (Adyen live prefix, PayGlocal key ID). */
   extraLabel?: string
   extraHint?: string
   /** The keys don't say live or test, so the merchant picks. */
   envChoice?: boolean
   /** Charges in the buyer's own currency when the store has a rate for it. */
   buyerCurrency: boolean
+  /** The secret is a key file (several lines), not a one-line key. */
+  secretIsKeyFile?: boolean
+  /** The extra field must be filled in. */
+  extraRequired?: boolean
 }
 
 export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
@@ -81,6 +86,12 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     id: 'square', site: 'squareup.com', logo: '/pay/square.svg', name: 'Square', checkoutLabel: 'Card, Apple Pay or Google Pay (Square)', tagline: 'Cards, Apple Pay and Google Pay in the US, UK, Canada, Australia, Japan and Europe.',
     fees: "Square's own fees apply.", region: 'US · UK · CA · AU · JP · EU', color: '#1A1A1A', currencies: ['USD', 'GBP', 'CAD', 'AUD', 'JPY', 'EUR'], defaultCurrency: 'USD',
     keyIdLabel: 'Location ID', secretLabel: 'Access token', secretHint: 'From Developer Console → Credentials', keysUrl: 'https://developer.squareup.com/apps', requiresPhone: false, envChoice: true, buyerCurrency: false,
+  },
+  payglocal: {
+    id: 'payglocal', site: 'payglocal.in', name: 'PayGlocal', checkoutLabel: 'Card, Apple Pay, Google Pay or UPI (PayGlocal)', tagline: 'Built for Indian exporters: international cards, Apple Pay, Google Pay and local methods, paid out to your Indian bank.',
+    fees: "PayGlocal's own fees apply.", region: 'Worldwide', color: '#1D4ED8', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD', 'AED', 'CHF', 'JPY', 'NZD', 'HKD', 'SAR', 'INR'], defaultCurrency: 'USD',
+    keyIdLabel: 'Merchant ID', secretLabel: 'Private key', secretHint: 'The whole private key file text (-----BEGIN PRIVATE KEY-----…)', keysUrl: 'https://gcc.payglocal.in', requiresPhone: false,
+    extraLabel: 'Private key ID (kid)', extraHint: 'Shown next to the key in PayGlocal Control Center', extraRequired: true, envChoice: true, buyerCurrency: true, secretIsKeyFile: true,
   },
   cashfree: {
     id: 'cashfree', site: 'cashfree.com', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
@@ -106,7 +117,7 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
 
 /** Keys that only move test money. */
 export function isTestKey(id: GatewayId, secret: string, c?: Partial<GatewayCreds>): boolean {
-  if (id === 'airwallex' || id === 'square') return c?.env === 'test'
+  if (id === 'airwallex' || id === 'square' || id === 'payglocal') return c?.env === 'test'
   if (id === 'adyen') return !c?.extra
   if (id === 'checkoutcom') return secret.startsWith('sk_sbox_')
   if (id === 'cashfree') return /_test_/i.test(secret)
@@ -122,6 +133,7 @@ export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
     : id === 'checkoutcom' ? /^sk_(sbox_)?[A-Za-z0-9-]{10,}$/.test(s) && !!c.keyId && /^pc_[a-z0-9]{10,}$/i.test(c.keyId)
     : id === 'adyen' ? s.length >= 20 && !!c.keyId && /^[A-Za-z0-9_-]{3,}$/.test(c.keyId) && (!c.extra || /^[a-z0-9-]{5,}$/i.test(c.extra))
     : id === 'square' ? /^[A-Za-z0-9_-]{20,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
+    : id === 'payglocal' ? !!pglKey(s) && !!c.keyId && /^[A-Za-z0-9_-]{3,60}$/.test(c.keyId) && !!c.extra && /^[A-Za-z0-9_-]{3,80}$/.test(c.extra)
     : id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
       : id === 'mollie' ? /^(live|test)_[A-Za-z0-9]{20,}$/.test(s)
         : id === 'flutterwave' ? /^FLWSECK(_TEST)?-[A-Za-z0-9]{10,}-X$/.test(s)
@@ -179,6 +191,62 @@ const sqHeaders = (c: GatewayCreds) => ({ Authorization: `Bearer ${c.secret}`, '
 const cfHost = (c: GatewayCreds) => (/_test_/i.test(c.secret) ? 'https://sandbox.cashfree.com' : 'https://api.cashfree.com')
 const cfHeaders = (c: GatewayCreds) => ({ 'x-client-id': c.keyId ?? '', 'x-client-secret': c.secret, 'x-api-version': '2023-08-01' })
 
+/* -------------------------------------------------------------- PayGlocal */
+// PayGlocal signs every call: the body (or, for a GET, its path) is hashed
+// with SHA-256 and the hash is signed RS256 with the merchant's private key
+// (their own sample client's JWS, sent as x-gl-token-external).
+
+const pglHost = (c: GatewayCreds) => (c.env === 'test' ? 'https://api.uat.payglocal.in' : 'https://api.payglocal.in')
+const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url')
+
+/** Rebuilds a PEM key that lost its line breaks when pasted into one line. Null if it isn't one. */
+export function pglKey(raw: string): string | null {
+  const m = raw.replace(/\r/g, '').match(/-----BEGIN ((?:RSA )?PRIVATE KEY)-----([\s\S]*?)-----END \1-----/)
+  if (!m) return null
+  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, '')
+  if (body.length < 200) return null
+  const pem = `-----BEGIN ${m[1]}-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END ${m[1]}-----\n`
+  try {
+    const k = createPrivateKey(pem)
+    return k.asymmetricKeyType === 'rsa' ? pem : null
+  } catch {
+    return null
+  }
+}
+
+export function pglToken(c: GatewayCreds, signed: string, now = Date.now()): string {
+  const pem = pglKey(c.secret)
+  if (!pem) throw new ProviderError('PayGlocal: the private key could not be read. Paste the whole key file again.')
+  const header = { alg: 'RS256', kid: c.extra ?? '', 'x-gl-merchantId': c.keyId ?? '', 'issued-by': c.keyId ?? '', 'is-digested': 'true', 'x-gl-enc': 'false' }
+  const payload = { digest: createHash('sha256').update(signed).digest('base64'), digestAlgorithm: 'SHA-256', exp: 300000, iat: String(now) }
+  const input = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`
+  return `${input}.${b64url(rsaSign('sha256', Buffer.from(input), pem))}`
+}
+const pglHeaders = (c: GatewayCreds, signed: string) => ({ 'x-gl-token-external': pglToken(c, signed), 'x-gl-merchantid': c.keyId ?? '', 'x-gl-kid': c.extra ?? '' })
+
+async function pglCall<T>(c: GatewayCreds, path: string, body?: unknown, okStatus: number[] = []): Promise<{ status: number; json: T }> {
+  const raw = body === undefined ? undefined : JSON.stringify(body)
+  const r = await fetch(`${pglHost(c)}${path}`, {
+    method: raw ? 'POST' : 'GET',
+    headers: { Accept: 'application/json', ...(raw ? { 'Content-Type': 'application/json' } : {}), ...pglHeaders(c, raw ?? path) },
+    body: raw,
+    cache: 'no-store',
+  })
+  const json = (await r.json().catch(() => ({}))) as T & { message?: string; errors?: { displayMessage?: string; detailedMessage?: string } }
+  if (!r.ok && !okStatus.includes(r.status)) {
+    const why = json.errors?.displayMessage || json.errors?.detailedMessage || json.message
+    throw new ProviderError(why ? `PayGlocal: ${why}` : `PayGlocal did not answer (${r.status}).`)
+  }
+  return { status: r.status, json }
+}
+/** PayGlocal sends the buyer back with a form POST, so it goes through a route that turns it into a redirect. */
+export function pglReturn(returnUrl: string): string {
+  const u = new URL(returnUrl)
+  return `${u.origin}/api/public/pay-return?to=${encodeURIComponent(u.pathname + u.search)}`
+}
+const PGL_PAID = new Set(['SENT_FOR_CAPTURE', 'CAPTURED', 'SETTLED'])
+const PGL_FAILED = new Set(['ISSUER_DECLINE', 'ABANDONED', 'REQUEST_ERROR', 'FAILED', 'DECLINED', 'CANCELLED', 'EXPIRED', 'AUTH_REVERSED'])
+
 /* ----------------------------------------------------------------- Mollie */
 
 const MOLLIE = 'https://api.mollie.com/v2'
@@ -206,6 +274,10 @@ export async function checkGateway(id: GatewayId, c: GatewayCreds): Promise<void
   } else if (id === 'square') {
     const { json } = await call<{ location?: { currency?: string; status?: string } }>('Square', `${sqHost(c)}/v2/locations/${encodeURIComponent(c.keyId ?? '')}`, { headers: sqHeaders(c) })
     if (!json.location) throw new ProviderError('Square did not find that location.')
+  } else if (id === 'payglocal') {
+    // A payment that does not exist: a "not found" answer means the signature was accepted.
+    const { status } = await pglCall(c, '/gl/v1/payments/gl-orchidbirdkeycheck/status', undefined, [400, 404, 422])
+    if (status === 401 || status === 403) throw new ProviderError('PayGlocal did not accept these keys.')
   } else if (id === 'cashfree') {
     // A link that does not exist: 404 means the keys were accepted.
     await call('Cashfree', `${cfHost(c)}/pg/links/orchidbird-key-check`, { headers: cfHeaders(c) }, [404])
@@ -273,6 +345,30 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
     const link = json.payment_link
     if (!link?.url || !link.order_id) throw new ProviderError('Square did not open a payment page.')
     return { id: link.order_id, url: link.url }
+  }
+  if (id === 'payglocal') {
+    const ref = `${o.reference}-${Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)
+    const [first, ...rest] = o.name.trim().split(/\s+/)
+    const country = (o.country ?? '').toUpperCase()
+    const { json } = await pglCall<{ gid?: string; data?: { redirectUrl?: string; statusUrl?: string } }>(c, '/gl/v1/payments/initiate/paycollect', {
+      merchantTxnId: ref,
+      merchantUniqueId: ref,
+      paymentData: {
+        totalAmount: ZERO_DECIMAL.has(o.currency) ? String(Math.round(amount)) : amount.toFixed(2),
+        txnCurrency: o.currency,
+        billingData: {
+          firstName: (first || 'Buyer').slice(0, 50),
+          lastName: (rest.join(' ') || first || 'Buyer').slice(0, 50),
+          emailId: o.email,
+          ...(/^[A-Z]{2}$/.test(country) ? { addressCountry: country } : {}),
+          ...(o.phone ? { phoneNumber: o.phone.replace(/[^\d]/g, '').slice(-15) } : {}),
+        },
+      },
+      merchantCallbackURL: pglReturn(o.returnUrl),
+    })
+    const url = json.data?.redirectUrl
+    if (!json.gid || !url) throw new ProviderError('PayGlocal did not open a payment page.')
+    return { id: json.gid, url }
   }
   if (id === 'cashfree') {
     const phone = (o.phone ?? '').replace(/[^\d]/g, '').slice(-10)
@@ -352,6 +448,14 @@ export async function getGatewayPayment(id: GatewayId, c: GatewayCreds, paymentI
     const cur = o?.total_money?.currency ?? null
     const paid = !!o && (o.state === 'COMPLETED' || ((o.tenders?.length ?? 0) > 0 && (o.net_amount_due_money?.amount ?? 1) === 0))
     return { paid, cancelled: o?.state === 'CANCELED', amount: typeof o?.total_money?.amount === 'number' && cur ? fromMinor(o.total_money.amount, cur) : null, currency: cur }
+  }
+  if (id === 'payglocal') {
+    const { status, json } = await pglCall<{ status?: string; data?: { status?: string; totalAmount?: string | number; amount?: string | number; txnCurrency?: string; currency?: string } }>(c, `/gl/v1/payments/${p}/status`, undefined, [404])
+    if (status === 404) return { paid: false, cancelled: false, amount: null, currency: null }
+    const d = json.data ?? {}
+    const s = String(d.status ?? json.status ?? '').toUpperCase()
+    const amt = Number(d.totalAmount ?? d.amount)
+    return { paid: PGL_PAID.has(s), cancelled: PGL_FAILED.has(s), amount: Number.isFinite(amt) && (d.totalAmount ?? d.amount) !== undefined ? amt : null, currency: d.txnCurrency ?? d.currency ?? null }
   }
   if (id === 'cashfree') {
     const { json } = await call<{ link_status?: string; link_amount_paid?: number; link_currency?: string }>('Cashfree', `${cfHost(c)}/pg/links/${p}`, { headers: cfHeaders(c) })

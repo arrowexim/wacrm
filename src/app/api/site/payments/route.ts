@@ -174,10 +174,11 @@ export async function PUT(request: Request) {
       const all = { ...gws(cur) }
       const g: Gw = { ...(all[method] ?? {}) }
       const keyId = text(b?.key_id, 100) || g.key_id || null
-      const secret = text(b?.secret, 500)
+      const secret = text(b?.secret, info.secretIsKeyFile ? 8000 : 500)
       const extra = info.extraLabel ? (typeof b?.extra === 'string' ? text(b.extra, 80) : (g.extra ?? '')) : ''
       const env: 'live' | 'test' = info.envChoice ? (b?.env === 'test' ? 'test' : b?.env === 'live' ? 'live' : (g.env ?? 'live')) : 'live'
       if (text(b?.key_id, 100) || secret) {
+        if (info.extraRequired && !extra) return bad(`Paste your ${info.name} ${info.extraLabel}.`)
         if (!secret || (info.keyIdLabel && !keyId)) return bad(`Paste your ${info.name} ${info.keyIdLabel ? `${info.keyIdLabel} and ` : ''}${info.secretLabel.toLowerCase()}.`)
         await checkGateway(method, { keyId, secret, extra: extra || null, env })
         g.key_id = info.keyIdLabel ? keyId : null

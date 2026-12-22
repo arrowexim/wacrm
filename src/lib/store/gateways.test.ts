@@ -82,3 +82,46 @@ describe('gateways', () => {
     expect(String(f.mock.calls[0][0])).toContain('api.sandbox.checkout.com')
   })
 })
+
+describe('PayGlocal', async () => {
+  const { generateKeyPairSync, createPublicKey, createHash, verify } = await import('node:crypto')
+  const { pglKey, pglToken, pglReturn } = await import('./gateways')
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
+  const creds = { keyId: 'arrowexim1', secret: pem.replace(/\n/g, ''), extra: 'kid-123', env: 'test' as const }
+
+  it('reads a key pasted on one line, and refuses anything else', () => {
+    expect(pglKey(creds.secret)).toContain('\n')
+    expect(pglKey('not a key')).toBeNull()
+    expect(() => checkSecretShape('payglocal', creds)).not.toThrow()
+    expect(() => checkSecretShape('payglocal', { ...creds, extra: null })).toThrow(/PayGlocal/)
+    expect(isTestKey('payglocal', creds.secret, creds)).toBe(true)
+  })
+
+  it('signs the SHA-256 of the exact body, RS256, as their sample client does', () => {
+    const body = '{"a":1}'
+    const t = pglToken(creds, body, 1700000000000)
+    const [h, p, sig] = t.split('.')
+    const header = JSON.parse(Buffer.from(h, 'base64url').toString())
+    expect(header).toMatchObject({ alg: 'RS256', kid: 'kid-123', 'x-gl-merchantId': 'arrowexim1', 'is-digested': 'true' })
+    const payload = JSON.parse(Buffer.from(p, 'base64url').toString())
+    expect(payload.digest).toBe(createHash('sha256').update(body).digest('base64'))
+    expect(verify('sha256', Buffer.from(`${h}.${p}`), createPublicKey(privateKey), Buffer.from(sig, 'base64url'))).toBe(true)
+  })
+
+  it('opens PayCollect on the UAT host and reads the status', async () => {
+    const f = reply(200, { gid: 'gl-1', data: { redirectUrl: 'https://pay.uat.payglocal.in/x' } })
+    vi.stubGlobal('fetch', f)
+    expect(await createGatewayPayment('payglocal', creds, { ...order, currency: 'USD', name: 'Ana Maria Lopez', country: 'US' })).toEqual({ id: 'gl-1', url: 'https://pay.uat.payglocal.in/x' })
+    expect(String(f.mock.calls[0][0])).toBe('https://api.uat.payglocal.in/gl/v1/payments/initiate/paycollect')
+    const sent = JSON.parse(f.mock.calls[0][1].body)
+    expect(sent.paymentData).toMatchObject({ totalAmount: '12.50', txnCurrency: 'USD', billingData: { firstName: 'Ana', lastName: 'Maria Lopez', addressCountry: 'US' } })
+    expect(sent.merchantCallbackURL).toBe('https://orchidbird.com/api/public/pay-return?to=%2Fc%2Fx%2Fcheckout%2Freturn%3Fo%3D1')
+    expect(f.mock.calls[0][1].headers['x-gl-merchantid']).toBe('arrowexim1')
+    vi.stubGlobal('fetch', reply(200, { data: { status: 'SENT_FOR_CAPTURE', totalAmount: '12.50', txnCurrency: 'USD' } }))
+    expect(await getGatewayPayment('payglocal', creds, 'gl-1')).toEqual({ paid: true, cancelled: false, amount: 12.5, currency: 'USD' })
+    vi.stubGlobal('fetch', reply(200, { data: { status: 'ISSUER_DECLINE' } }))
+    expect((await getGatewayPayment('payglocal', creds, 'gl-1')).cancelled).toBe(true)
+    expect(pglReturn('https://shop.example/c/t/checkout/return?o=9')).toContain('/api/public/pay-return?to=')
+  })
+})
