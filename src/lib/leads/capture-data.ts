@@ -89,7 +89,8 @@ export async function botShopLink(db: SupabaseClient, accountId: string): Promis
   const { data, error } = await db.from('lead_capture').select('shop_url').eq('account_id', accountId).maybeSingle()
   if (error) return null
   const u = (data?.shop_url as string | null | undefined) ?? null
-  return u && /^https:\/\//.test(u) ? u : null
+  // An email address typed as the shop link (https://me@shop.com) opens the wrong page: send nothing instead.
+  return u && /^https:\/\/[^@/]+(\/.*)?$/.test(u) ? u : null
 }
 
 /** Name and WhatsApp number to prefill when the page was opened from a chat. */

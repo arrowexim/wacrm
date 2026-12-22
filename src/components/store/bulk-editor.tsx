@@ -193,7 +193,7 @@ function ProductRows({
             <td className="py-1 pl-8 pr-3 text-black/70 dark:text-white/70">{x.name}</td>
             <td />
             <td className="px-2 py-1">
-              <input value={r.price} onChange={(e) => set("price", e.target.value)} inputMode="decimal" placeholder={p.price_currency} className={cn(cell, "w-full", changed(r.price, start.o[x.id].price))} aria-label={`${x.name} price`} />
+              <input value={r.price} onChange={(e) => set("price", e.target.value)} inputMode="decimal" placeholder={p.price ? `${p.price} ${p.price_currency}` : p.price_currency} className={cn(cell, "w-full", changed(r.price, start.o[x.id].price))} aria-label={`${x.name} price`} />
             </td>
             <td className="px-2 py-1">
               <input value={r.sku} onChange={(e) => set("sku", e.target.value)} className={cn(cell, "w-full", changed(r.sku, start.o[x.id].sku))} aria-label={`${x.name} SKU`} />

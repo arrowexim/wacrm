@@ -9,17 +9,19 @@ import { cleanDoc } from '@/lib/site/doc'
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
-    const hair = await usesHairCatalog(supabase, accountId)
+    const [hair, { data: account }] = await Promise.all([usesHairCatalog(supabase, accountId), supabase.from('accounts').select('name').eq('id', accountId).maybeSingle()])
+    // The same name the live store shows, so saving in the editor never changes it.
+    const nameOf = (title: string | null) => title || account?.name || undefined
     const full = await supabase.from('catalogue_links').select('token, enabled, title, note, whatsapp, updated_at, site').maybeSingle()
     // Before migration 101 the site column doesn't exist yet: fall back.
     if (full.error && /site/.test(full.error.message)) {
       const { data, error } = await supabase.from('catalogue_links').select('token, enabled, title, note, whatsapp, updated_at').maybeSingle()
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-      return NextResponse.json({ link: data ? { ...data, site: cleanDoc(null, { title: data.title ?? undefined, hair }) } : null, siteReady: false })
+      return NextResponse.json({ link: data ? { ...data, site: cleanDoc(null, { title: nameOf(data.title), hair }) } : null, siteReady: false })
     }
     if (full.error) return NextResponse.json({ error: full.error.message }, { status: 500 })
     const data = full.data
-    return NextResponse.json({ link: data ? { ...data, site: cleanDoc(data.site, { title: data.title ?? undefined, hair }) } : null, siteReady: true })
+    return NextResponse.json({ link: data ? { ...data, site: cleanDoc(data.site, { title: nameOf(data.title), hair }) } : null, siteReady: true })
   } catch (err) {
     return toErrorResponse(err)
   }
