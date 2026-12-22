@@ -425,7 +425,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
           type="button"
           disabled={!ready || busy}
           onClick={pay}
-          className={`min-h-[52px] rounded-2xl text-base font-bold disabled:opacity-50 ${!method || method === "paypal" ? "bg-[#ffc439] text-[#111]" : "bg-[#1b1722] text-white"}`}
+          className={`min-h-[52px] rounded-2xl text-base font-bold disabled:opacity-50 ${method === "paypal" ? "bg-[#ffc439] text-[#111]" : "bg-[#1b1722] text-white"}`}
         >
           {busy
             ? t("Please wait…")
@@ -437,7 +437,9 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
                   ? t("Pay with UPI or card")
                   : method === "mollie" || method === "flutterwave" || method === "paystack" || method === "airwallex" || method === "checkoutcom" || method === "adyen" || method === "square"
                     ? t("Continue to payment")
-                    : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
+                    : method !== "paypal"
+                      ? t("Continue to payment")
+                      : saved && !editing ? t("Pay in one tap with PayPal") : t("Pay with PayPal or card")}
         </button>
         )}
       </div>

@@ -276,6 +276,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       let list = searching ? searchProducts(ctx.data.products, ctx.query ?? "") : ctx.data.products.filter((p) => handle === "all" || p.handle === handle);
       if (ctx.product) list = list.filter((p) => p.id !== ctx.product!.id);
       if (!main) list = list.slice(0, n(st.count, 4));
+      // An empty row ("You may also like" with one product) is only useful to the owner.
+      if (!main && !list.length && !ctx.editor) return null;
       const coll = ctx.data.collections.find((c) => c.handle === handle);
       return (
         <Wrap>

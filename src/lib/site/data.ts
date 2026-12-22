@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isMarketplaceProduct } from '@/lib/whatsapp/shop'
 import { mergeBotPhotos, PRICE_PHOTO_KEY, type BotPhotoRow } from '@/lib/share'
 import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
-import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
+import { MARKETPLACE_CATEGORIES, pricedOptions } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
 import { storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
@@ -114,12 +114,10 @@ export async function loadStore(
     .map((p) => {
       const variants = [...(p.product_variants ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       // Stores show US dollars: other currencies are converted with the store's own rates.
-      const priced = (id: string, name: string, price: number | null) => {
-        const usd = usdPrice(Number(price), p.price_currency, rates)
-        return usd === null ? [] : [{ id, name, price: usd }]
-      }
-      let options = variants.flatMap((v) => priced(v.id, v.name || 'Standard', v.price))
-      if (!options.length && !variants.some((v) => Number(v.price) > 0) && variants[0]) options = priced(variants[0].id, 'Standard', p.price)
+      let options = pricedOptions(variants, p.price).flatMap((v) => {
+        const price = usdPrice(v.price, p.price_currency, rates)
+        return price === null ? [] : [{ id: v.id, name: !v.name || v.name === 'Default' ? 'Standard' : v.name, price }]
+      })
       // Lengths and sizes ("10 inch", "16\"") read best in number order.
       const num = (x: string) => Number(/^\s*(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? NaN)
       if (options.length > 1 && options.every((o) => Number.isFinite(num(o.name)))) options = [...options].sort((a, b) => num(a.name) - num(b.name))

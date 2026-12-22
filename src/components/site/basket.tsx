@@ -74,7 +74,7 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
           </ul>
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-col">
-              <span className="text-xs text-[#6b6474]">{count} {t("items · before shipping")}</span>
+              <span className="text-xs text-[#6b6474]">{count} {t(count === 1 ? "item · before shipping" : "items · before shipping")}</span>
               <span className="text-lg font-semibold">{money(total)}</span>
               {currency !== "USD" && <span className="text-[11px] text-[#6b6474]">${total.toFixed(2)} USD</span>}
             </div>
@@ -90,7 +90,7 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
                 </a>
               ) : !checkoutToken ? (
                 <span className="text-xs" style={{ color: accent }}>
-                  Add your WhatsApp number in settings
+                  {contained ? "Add your WhatsApp number in settings" : t("Online ordering is not open yet. Please contact the store.")}
                 </span>
               ) : null}
             </div>

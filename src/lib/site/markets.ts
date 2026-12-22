@@ -141,6 +141,8 @@ export const UI_STRINGS = [
   'Add to order',
   'Remove',
   'items · before shipping',
+  'item · before shipping',
+  'Online ordering is not open yet. Please contact the store.',
   'Send order on WhatsApp',
   'Prices are in US dollars. Converted prices are approximate; you pay in US dollars.',
   'Language',

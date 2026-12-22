@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { catalogUnits, scoreProduct } from './catalog'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { catalogUnits, pricedOptions, resolveCatalogItems, scoreProduct } from './catalog'
 import { quoteOrder } from './pricing'
 import { parseReplyActions } from './reply-actions'
 
@@ -39,5 +40,37 @@ describe('catalog items in a quote', () => {
   it('drops any price the model writes into the order tag', () => {
     const r = parseReplyActions('[[ORDER {"items":[{"product":"catalog","variant_id":"abc","qty":1,"catalog":{"label":"x","unitPrice":1,"units":1}}],"shipping":"express"}]]')
     expect(r.order?.items[0]).toEqual({ product: 'catalog', qty: 1, variant_id: 'abc' })
+  })
+})
+
+describe('what the store shows can be bought', () => {
+  const ID = '00000000-0000-4000-8000-000000000001'
+  const db = (row: unknown) => {
+    const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: row }) }
+    return { from: () => q } as unknown as SupabaseClient
+  }
+  const row = (o: { own?: number; product?: number; sibling?: number; currency?: string; active?: boolean }) => ({
+    id: ID,
+    name: 'Default',
+    price: o.own ?? null,
+    products: { name: 'Mug', price: o.product ?? null, active: o.active ?? true, category: null, price_currency: o.currency ?? 'USD', product_variants: [{ id: ID, price: o.own ?? null }, { id: 'other', price: o.sibling ?? null }] },
+  })
+  const buy = (r: unknown, rates?: { code: string; rate: number }[]) =>
+    resolveCatalogItems(db(r), 'acc', { items: [{ product: 'catalog', variant_id: ID, qty: 1 }], shipping: 'standard' }, rates).then((o) => o.items[0].catalog)
+
+  it('sells an option at the product price when options have none of their own', async () => {
+    expect(await buy(row({ product: 24.5 }))).toMatchObject({ label: 'Mug', unitPrice: 24.5 })
+    expect(await buy(row({ own: 30, product: 24.5 }))).toMatchObject({ unitPrice: 30 })
+  })
+  it('refuses unpriced, hidden and unconvertible items', async () => {
+    await expect(buy(row({}))).rejects.toThrow('not for sale')
+    await expect(buy(row({ product: 24.5, sibling: 9 }))).rejects.toThrow('not for sale')
+    await expect(buy(row({ product: 24.5, active: false }))).rejects.toThrow('not for sale')
+    await expect(buy(row({ product: 499, currency: 'INR' }))).rejects.toThrow('not for sale')
+    expect(await buy(row({ product: 499, currency: 'INR' }), [{ code: 'INR', rate: 83 }])).toMatchObject({ unitPrice: 6.01 })
+  })
+  it('gives every size the product price', () => {
+    expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: null }], 10).map((v) => v.price)).toEqual([10, 10])
+    expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: 12 }], 10).map((v) => v.id)).toEqual(['m'])
   })
 })

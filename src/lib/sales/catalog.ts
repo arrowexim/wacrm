@@ -28,6 +28,7 @@ interface ProductRow {
   id: string
   name: string
   category: string | null
+  price: number | null
   product_variants: { id: string; name: string; price: number | null }[]
 }
 
@@ -63,7 +64,7 @@ export function scoreProduct(name: string, chat: Set<string>): number {
 async function loadCatalog(db: SupabaseClient, accountId: string): Promise<ProductRow[]> {
   const { data, error } = await db
     .from('products')
-    .select('id, name, category, price_currency, product_variants(id, name, price)')
+    .select('id, name, category, price, price_currency, product_variants(id, name, price)')
     .eq('account_id', accountId)
     .eq('active', true)
     .limit(1000)
@@ -94,14 +95,25 @@ export async function catalogForChat(
   if (!ranked.length) return null
   return ranked
     .map(({ p }) => {
-      const opts = p.product_variants
-        .filter((v) => Number(v.price) > 0)
+      const opts = pricedOptions(p.product_variants, p.price)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
         .slice(0, maxOptions)
-        .map((v) => `  ${v.id} | ${v.name} | $${Number(v.price)}`)
+        .map((v) => `  ${v.id} | ${v.name} | $${v.price}`)
       return `${p.name}\n${opts.join('\n')}`
     })
     .join('\n\n')
+}
+
+/**
+ * The options of a product that can be sold, each with its price. Options
+ * without a price take the product's price (that is how Add product saves
+ * them). Once any option has its own price, those without one are not sold.
+ * The store and the checkout both use this, so what is shown can be bought.
+ */
+export function pricedOptions<T extends { price: number | null }>(options: T[], productPrice: number | null): (Omit<T, 'price'> & { price: number })[] {
+  const own = options.filter((v) => Number(v.price) > 0)
+  if (own.length) return own.map((v) => ({ ...v, price: Number(v.price) }))
+  return Number(productPrice) > 0 ? options.map((v) => ({ ...v, price: Number(productPrice) })) : []
 }
 
 /** Shipping weight in 100 g units for a catalog item. */
@@ -130,12 +142,13 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Catalog item without a valid variant_id')
       const { data } = await db
         .from('product_variants')
-        .select('id, name, price, products!inner(name, active, category, account_id, price_currency)')
+        .select('id, name, price, products!inner(name, price, active, category, account_id, price_currency, product_variants(id, price))')
         .eq('id', id)
         .eq('account_id', accountId)
         .maybeSingle()
-      const row = data as { name: string; price: number | null; products: { name: string; active: boolean; category: string | null; price_currency: string | null } } | null
-      const unitPrice = row ? usdPrice(Number(row.price), row.products?.price_currency, rates) : null
+      const row = data as unknown as { name: string; products: { name: string; price: number | null; active: boolean; category: string | null; price_currency: string | null; product_variants: { id: string; price: number | null }[] } } | null
+      const own = row?.products ? pricedOptions(row.products.product_variants ?? [], row.products.price).find((v) => v.id === id) : undefined
+      const unitPrice = own ? usdPrice(own.price, row?.products?.price_currency, rates) : null
       if (!row || !row.products?.active || unitPrice === null) throw new Error(`Catalog option ${id} not found or not for sale`)
       if (MARKETPLACE_CATEGORIES.includes(row.products.category ?? '')) throw new Error('Marketplace listing cannot be invoiced directly')
       return {
@@ -143,7 +156,7 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
         variant_id: id,
         qty: it.qty,
         catalog: {
-          label: `${row.products.name} - ${row.name}`.slice(0, 190),
+          label: (row.name === 'Default' ? row.products.name : `${row.products.name} - ${row.name}`).slice(0, 190),
           unitPrice,
           units: catalogUnits(row.products.name, row.name),
         },
