@@ -137,4 +137,13 @@ describe("middleware — every dashboard route requires a session", () => {
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
+
+  it("remembers the page a signed-out visitor asked for", async () => {
+    mockUser = null;
+    const res = await middleware(new NextRequest("https://app.test/settings?tab=whatsapp"));
+    const url = new URL(res.headers.get("location")!);
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("next")).toBe("/settings?tab=whatsapp");
+    expect([...url.searchParams.keys()]).toEqual(["next"]);
+  });
 });

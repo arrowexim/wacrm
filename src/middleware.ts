@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { safeNextPath } from '@/lib/auth/safe-next'
+import { PROTECTED_PATHS, safeNextPath } from '@/lib/auth/safe-next'
 import { BUYER_PATH, isAppHost } from '@/lib/store/domains'
 
 // Custom store domains: shop.example.com → the store at /c/<token>.
@@ -146,10 +146,13 @@ export async function middleware(request: NextRequest) {
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/home', '/social', '/ads', '/dashboard', '/inbox', '/mail', '/contacts', '/broadcasts', '/email-campaigns', '/automations', '/agents', '/notifications', '/settings', '/export', '/app', '/products', '/leads', '/tasks', '/channels', '/invoices', '/finance', '/buyers', '/analytics', '/brief', '/share', '/outbox', '/site-editor', '/theme-demo', '/apps', '/store', '/help']
-  if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
+  if (!user && PROTECTED_PATHS.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
+    // Remember the page they asked for, so signing in opens it.
+    const wanted = safeNextPath(`${request.nextUrl.pathname}${request.nextUrl.search}`)
     url.pathname = '/login'
+    url.search = ''
+    if (wanted) url.searchParams.set('next', wanted)
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 

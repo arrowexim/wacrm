@@ -2302,6 +2302,11 @@
       "save": "Save"
     }
   },
+  "NotFoundPage": {
+    "title": "Page not found",
+    "description": "The link may be wrong, or the page may have been moved or removed.",
+    "home": "Go to the home page"
+  },
   "SignupPage": {
     "passwordsMismatch": "Passwords do not match",
     "passwordTooShort": "Password must be at least 6 characters",

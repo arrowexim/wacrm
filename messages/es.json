@@ -2302,6 +2302,11 @@
       "save": "Guardar"
     }
   },
+  "NotFoundPage": {
+    "title": "Página no encontrada",
+    "description": "Puede que el enlace sea incorrecto o que la página se haya movido o eliminado.",
+    "home": "Ir a la página de inicio"
+  },
   "SignupPage": {
     "passwordsMismatch": "Las contraseñas no coinciden",
     "passwordTooShort": "La contraseña debe tener al menos 6 caracteres",
