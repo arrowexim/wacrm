@@ -689,7 +689,7 @@ function baseDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean }): Sit
         ? makeSection('footer', { copyright: '', newsletter_heading: PREMIUM_COPY[demo].newsletter.heading, newsletter_text: PREMIUM_COPY[demo].newsletter.text }, [
             { type: 'brand', settings: { text: PREMIUM_COPY[demo].slides[0].text } },
             { type: 'links', settings: { heading: 'Shop', source: 'Main menu' } },
-            { type: 'links', settings: { heading: 'Help', source: 'Lines below', items: 'About us | /pages/about\nContact | /pages/contact\nJournal | /blogs/news\nSearch | /search' } },
+            { type: 'links', settings: { heading: 'Help', source: 'Lines below', items: 'Shipping & delivery | /pages/shipping\nTrack my order | /account\nContact | /pages/contact\nSaved items | /saved' } },
             { type: 'contact', settings: { heading: 'Get in touch' } },
           ])
         : makeSection('footer', { copyright: title ? `© ${title}` : '' }),

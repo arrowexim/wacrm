@@ -28,6 +28,20 @@ export interface StoreProduct {
   /** soldOut: stock is tracked and none is left (shown, but can't be ordered). left: how many can be ordered. */
   options: { id: string; name: string; price: number; soldOut?: boolean; left?: number }[]
 }
+export interface BuyerInfo {
+  /** Time to make or pack an order before it ships, e.g. "48-72 working hours". */
+  processing: string
+  /** The store's shipping rates, cheapest first (the first zone that covers every country, else the first zone). */
+  rates: { name: string; from: number; perKg: number; freeOver: number | null; days: string; free: boolean }[]
+  /** Payment fee added at checkout (%). */
+  feePct: number
+  feeLabel: string
+  /** Brands buyers can pay with: card brands, PayPal, Apple Pay, UPI… */
+  pay: string[]
+  /** Bulk discount tiers, when the store turned them on. */
+  bulk: { min: number; pct: number }[]
+}
+
 export interface StoreData {
   title: string
   whatsapp: string | null
@@ -49,6 +63,8 @@ export interface StoreData {
   token?: string
   /** Buyers can pay for the basket on the store (PayPal connected and turned on). */
   checkout?: boolean
+  /** What buyers should know before checkout: dispatch time, shipping, ways to pay, bulk pricing. */
+  buyer?: BuyerInfo
   /** Buyer's language ("en" when not translated). */
   lang?: string
   /** Translations of the storefront's fixed words for this language. */
@@ -189,4 +205,22 @@ export async function loadStore(
     lang,
     ui,
   }
+}
+
+/** A readable product address: the name as words, then the first 8 characters of its id (so it stays unique). */
+export function productSlug(p: { id: string; name: string }): string {
+  const words = p.name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '')
+  const short = p.id.replace(/-/g, '').slice(0, 8)
+  return words ? `${words}-${short}` : p.id
+}
+
+/** Finds a product by its readable address or by its plain id (old links keep working). */
+export function findProduct<T extends { id: string; name: string }>(products: T[], key: string): T | undefined {
+  const k = decodeURIComponent(key).toLowerCase()
+  const byId = products.find((p) => p.id === k)
+  if (byId) return byId
+  const m = k.match(/-([0-9a-f]{8})$/)
+  if (!m) return undefined
+  const same = products.filter((p) => p.id.replace(/-/g, '').startsWith(m[1]))
+  return same.find((p) => productSlug(p) === k) ?? same[0]
 }

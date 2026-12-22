@@ -39,7 +39,7 @@ describe('SEO & GEO', () => {
   it('builds sitemap and llms.txt', () => {
     const d = store()
     const xml = sitemapXml(d, abs)
-    expect(xml).toContain('<loc>https://shop.example.com/products/p1</loc>')
+    expect(xml).toMatch(/<loc>https:\/\/shop\.example\.com\/products\/[a-z0-9-]+-p1<\/loc>/)
     expect(xml).toContain('Soft' === 'Soft' ? '<image:loc>https://x/i.jpg</image:loc>' : '')
     const txt = llmsTxt(d, abs)
     expect(txt).toContain('# Velvet Store')
@@ -73,7 +73,7 @@ describe('breadcrumbs', () => {
     expect(ld[0]['@type']).toBe('BreadcrumbList')
     const items = ld[0].itemListElement as { position: number; name: string; item: string }[]
     expect(items[0]).toMatchObject({ position: 1, name: 'Home' })
-    expect(items[items.length - 1].item).toContain('/products/p1')
+    expect(items[items.length - 1].item).toMatch(/\/products\/[a-z0-9-]+-p1$/)
     expect(breadcrumbJsonLd({ ...d, content: { ...d.content, seo: { ...d.content.seo, structured: false } } }, trail, abs)).toEqual([])
   })
 })

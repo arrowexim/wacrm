@@ -1,6 +1,7 @@
 // Server helpers for the public store pages under /c/[token].
 import type { Metadata } from 'next'
-import { loadPayments } from '@/lib/store/orders'
+import { loadPayments, loadStoreSettings } from '@/lib/store/orders'
+import { buyerInfo } from './buyer-info'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { loadStore, type StoreData } from './data'
@@ -55,9 +56,12 @@ export async function storeFor(token: string, theme?: string | null, lang?: stri
   }
   // Checkout shows when it is turned on and any payment method is ready
   // (PayPal, Stripe, Razorpay, a gateway, cash on delivery or bank transfer).
-  const checkout = (await loadPayments(supabaseAdmin(), link.account_id).catch(() => null))?.enabled === true
+  const payments = await loadPayments(supabaseAdmin(), link.account_id).catch(() => null)
+  const checkout = payments?.enabled === true
+  const settings = await loadStoreSettings(supabaseAdmin(), link.account_id).catch(() => null)
+  const buyer = settings ? buyerInfo(settings.shipping, checkout ? payments?.methods ?? [] : []) : undefined
   const base = await storeBase(token)
-  return { ...data, previewTheme: previewing, locked, checkout, base, token }
+  return { ...data, previewTheme: previewing, locked, checkout, base, token, buyer }
 }
 
 export function storeMeta(data: StoreData | null, title?: string, description?: string, image?: string): Metadata {

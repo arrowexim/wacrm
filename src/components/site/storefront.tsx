@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { FOOTER_PAYMENTS, SECTIONS, type TemplateId } from "@/lib/site/schema";
-import type { StoreData, StoreProduct } from "@/lib/site/data";
+import { productSlug, type StoreData, type StoreProduct } from "@/lib/site/data";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
 import { BasketProvider, PriceList, useBasket, useBasketMaybe } from "./basket";
@@ -181,7 +181,7 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
   const card = t.card_style === "Card";
   return (
     <div className="relative" data-ob-product>
-    <a href={href(ctx, `/products/${p.id}`)} className={`group flex h-full flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
+    <a href={href(ctx, `/products/${productSlug(p)}`)} className={`group flex h-full flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
       <div className={`ob-img relative w-full overflow-hidden ${ratio || "min-h-40"}`} style={{ background: "var(--surface)" }}>
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -212,7 +212,7 @@ function CardAdd({ p, ctx, soldOut }: { p: StoreProduct; ctx: Ctx; soldOut: bool
   const style: CSSProperties = { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" };
   if (p.options.length !== 1) {
     return (
-      <a href={href(ctx, `/products/${p.id}`)} className="mt-2 flex min-h-11 w-full items-center justify-center px-3 text-sm font-semibold no-underline" style={{ border: "1px solid var(--btn)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
+      <a href={href(ctx, `/products/${productSlug(p)}`)} className="mt-2 flex min-h-11 w-full items-center justify-center px-3 text-sm font-semibold no-underline" style={{ border: "1px solid var(--btn)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
         {ctx.t("Choose options")}
       </a>
     );
@@ -684,8 +684,10 @@ function PremiumFooter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const logo = s(ctx.doc.header.find((h) => h.type === "header")?.settings.logo_text) || ctx.data.content.prefs.title || ctx.data.title;
   const socials = SOCIALS.filter((k) => ctx.doc.theme.social[k]);
   // The starting list isn't a promise: it shows once the store can take payments, or when the owner writes their own.
-  const untouched = s(st.payments) === FOOTER_PAYMENTS && !ctx.data.checkout && !ctx.editor;
-  const pays = (untouched ? "" : s(st.payments)).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  // Left as it came (or empty): show what the store really takes. Written by the owner: show theirs.
+  const untouched = s(st.payments) === FOOTER_PAYMENTS || !s(st.payments).trim();
+  const real = ctx.data.buyer?.pay ?? [];
+  const pays = (untouched ? (ctx.data.checkout ? (ctx.data.buyer ? real.join(",") : FOOTER_PAYMENTS) : ctx.editor ? FOOTER_PAYMENTS : "") : s(st.payments)).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
   const year = new Date().getFullYear();
   const cols = sec.blocks.filter((b) => b.on && b.type !== "brand").length;
   return (
@@ -962,6 +964,61 @@ function ImageWithText({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boo
   return st.width === "Full width" ? <div className="w-full">{body}</div> : <Wrap>{body}</Wrap>;
 }
 
+/** Under the buy buttons: stock, when it ships, shipping prices, ways to pay and bulk pricing, from the store's own settings. */
+function BuyerPanel({ ctx, option, name }: { ctx: Ctx; option: StoreProduct["options"][number]; name: string }) {
+  const b = ctx.data.buyer;
+  const row = "flex items-start gap-2.5 text-sm";
+  const tick = <span aria-hidden="true" className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px]" style={{ background: "var(--btn)", color: "var(--btn-text)" }}>✓</span>;
+  const low = option.left !== undefined && option.left > 0 && option.left <= 5;
+  const wa = ctx.data.whatsapp ? `https://wa.me/${ctx.data.whatsapp}?text=${encodeURIComponent(`Hi, I'd like wholesale prices for ${name}.`)}` : null;
+  return (
+    <div className="mt-1 flex flex-col gap-3 p-4" style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", background: "var(--surface)" }}>
+      <p className={row} style={{ margin: 0 }}>
+        <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: option.soldOut ? "#c2410c" : low ? "#d97706" : "#16a34a" }} />
+        <span><b>{option.soldOut ? ctx.t("Sold out") : low ? `${ctx.t("Only")} ${option.left} ${ctx.t("left")}` : ctx.t("In stock")}</b>{!option.soldOut && b?.processing ? ` · ${ctx.t("Ships in")} ${b.processing}` : ""}</span>
+      </p>
+      {!!b?.rates.length && (
+        <div className={row}>
+          {tick}
+          <span>
+            {b.rates.map((r, i) => (
+              <span key={i} className="block">
+                <b>{r.name}</b>: {r.free ? ctx.t("Free") : `${ctx.money(r.from)}${r.perKg ? ` ${ctx.t("first kg")}, +${ctx.money(r.perKg)}/${ctx.t("kg")}` : ""}`}
+                {r.days ? ` · ${r.days}` : ""}
+                {r.freeOver ? ` · ${ctx.t("free over")} ${ctx.money(r.freeOver)}` : ""}
+              </span>
+            ))}
+            <span className="block text-xs opacity-70">{ctx.t("Customs clearance can add a few days in your country.")}{b.feePct ? ` ${b.feeLabel || ctx.t("Payment fee")}: ${b.feePct}%.` : ""}</span>
+          </span>
+        </div>
+      )}
+      {!!b?.pay.length && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label={ctx.t("Ways to pay")}>
+          <span className="mr-1 text-xs opacity-70">{ctx.t("Secure checkout")}</span>
+          {b.pay.map((x) => (
+            <span key={x} className="rounded-md px-2 py-1 text-[11px] font-semibold" style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--text)" }}>{x}</span>
+          ))}
+        </div>
+      )}
+      {!!b?.bulk.length && (
+        <div className="text-sm">
+          <p className="m-0 mb-1.5 font-semibold">{ctx.t("Buy more, save more")}</p>
+          <div className="grid grid-cols-4 gap-1.5 text-center">
+            {b.bulk.map((t) => (
+              <span key={t.min} className="rounded-md px-1 py-1.5" style={{ background: "var(--bg)", border: "1px solid var(--border)" }}>
+                <b className="block">{t.pct}% {ctx.t("off")}</b>
+                <span className="text-xs opacity-70">{t.min}+ {ctx.t("pieces")}</span>
+              </span>
+            ))}
+          </div>
+          <p className="m-0 mt-1.5 text-xs opacity-70">{ctx.t("Any mix of lengths and textures. Applied in the basket.")}</p>
+        </div>
+      )}
+      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold" style={{ color: "var(--text)" }}>{ctx.t("Buying wholesale? Ask for bulk prices")} →</a>}
+    </div>
+  );
+}
+
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
   const p = product ?? ctx.product;
   const { add, lines } = useBasket();
@@ -992,7 +1049,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
             switch (b.type) {
               case "title":
                 return product ? (
-                  <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${p.id}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
+                  <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${productSlug(p)}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
                 ) : <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
               case "price":
                 return <p key={b.id} className="m-0 text-xl">{ctx.money(o.price)}{o.soldOut && <span className="ml-3 px-2 py-1 align-middle text-xs font-semibold" style={{ background: "var(--text)", color: "var(--bg)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Sold out")}</span>}</p>;
@@ -1022,11 +1079,12 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                       {o.left !== undefined && qty >= room && <span className="text-sm opacity-80" role="status">{o.left} {ctx.t("in stock")}</span>}
                     </div>}
                     {ctx.doc.theme.basket && <button ref={buyRef} data-ob-add type="button" disabled={o.soldOut || room < 1} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
-                      {ctx.t(o.soldOut ? "Sold out" : "Add to order")}
+                      {ctx.t(o.soldOut ? "Sold out" : "Add to cart")}
                     </button>}
                     {sec.settings.whatsapp !== false && wa && (
                       <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>{ctx.t(o.soldOut ? "Ask on WhatsApp" : "Order on WhatsApp")}</a>
                     )}
+                    <BuyerPanel ctx={ctx} option={o} name={p.name} />
                   </div>
                 );
               case "description":
@@ -1249,7 +1307,7 @@ function CollageTile({ b, ctx }: { b: Block; ctx: Ctx }) {
     const p = ctx.data.products.find((x) => x.id === b.settings.product) ?? ctx.data.products[0];
     if (!p) return null;
     return (
-      <a href={href(ctx, `/products/${p.id}`)} className={tile} style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--surface)", color: "#fff" }}>
+      <a href={href(ctx, `/products/${productSlug(p)}`)} className={tile} style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--surface)", color: "#fff" }}>
         <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · {cardPrice(p).soldOut ? ctx.t("Sold out") : ctx.money(cardPrice(p).min)}</span>
       </a>
     );

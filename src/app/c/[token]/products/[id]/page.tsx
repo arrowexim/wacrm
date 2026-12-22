@@ -1,6 +1,7 @@
 // Public product page.
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { findProduct, productSlug } from '@/lib/site/data'
 import { Storefront } from '@/components/site/storefront'
 import { PasswordPage } from '@/components/site/password-page'
 import { storeFor, storeMeta, storeOrigin } from '@/lib/site/public'
@@ -13,7 +14,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   const { token, id } = await params
   const { lang } = await searchParams
   const data = await storeFor(token, null, typeof lang === 'string' ? lang : null)
-  const p = data?.products.find((x) => x.id === id)
+  const p = (data ? findProduct(data.products, id) : undefined)
   return storeMeta(data, p?.name, p?.description)
 }
 
@@ -21,10 +22,18 @@ export default async function StoreProduct({ params, searchParams }: P) {
   const { token, id } = await params
   const { theme, lang } = await searchParams
   const data = await storeFor(token, typeof theme === 'string' ? theme : null, typeof lang === 'string' ? lang : null)
-  const product = data?.products.find((x) => x.id === id)
+  const product = (data ? findProduct(data.products, id) : undefined)
   if (!data || !product) notFound()
   if (data.locked) return <PasswordPage token={token} title={data.content.prefs.title || data.title} message={data.content.prefs.password_message} />
   const { origin, base } = await storeOrigin(token)
+  // Old addresses (the plain id) move to the readable one for good.
+  const slug = productSlug(product)
+  if (decodeURIComponent(id).toLowerCase() !== slug) {
+    const qs = new URLSearchParams()
+    if (typeof theme === 'string') qs.set('theme', theme)
+    if (typeof lang === 'string') qs.set('lang', lang)
+    permanentRedirect(`${data.base ?? `/c/${token}`}/products/${slug}${qs.size ? `?${qs}` : ''}`)
+  }
   const abs = (p: string) => storeUrl(origin, base, p)
   const ld = [...productJsonLd(data, product.id, abs, 'USD'), ...breadcrumbJsonLd(data, productTrail(data, product.id), abs)]
   return (

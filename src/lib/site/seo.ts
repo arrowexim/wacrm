@@ -1,6 +1,6 @@
 // SEO & GEO: search-engine and AI-search settings for a store, and the files
 // built from them (robots.txt, sitemap.xml, llms.txt, JSON-LD).
-import type { StoreData } from './data'
+import { productSlug, type StoreData } from './data'
 import { AI_SEARCH_BOTS, AI_TRAINING_BOTS } from './ai-scrapers'
 
 export const BUSINESS_TYPES = ['Online store', 'Local shop', 'Online and local'] as const
@@ -138,7 +138,7 @@ export function sitemapXml(data: StoreData, abs: (path: string) => string): stri
   const urls: { loc: string; lastmod?: string; img?: string }[] = [{ loc: abs('/'), lastmod: now }]
   urls.push({ loc: abs('/collections/all') })
   for (const c of data.collections) urls.push({ loc: abs(`/collections/${encodeURIComponent(c.handle)}`) })
-  for (const p of data.products) urls.push({ loc: abs(`/products/${encodeURIComponent(p.id)}`), img: p.image ?? undefined })
+  for (const p of data.products) urls.push({ loc: abs(`/products/${productSlug(p)}`), img: p.image ?? undefined })
   for (const pg of data.content.pages) if (pg.visible) urls.push({ loc: abs(`/pages/${encodeURIComponent(pg.handle)}`), lastmod: pg.updated_at.slice(0, 10) })
   const posts = data.content.posts.filter((p) => p.published)
   if (posts.length) urls.push({ loc: abs('/blogs/news') })
@@ -179,7 +179,7 @@ export function llmsTxt(data: StoreData, abs: (path: string) => string): string 
       const prices = pr.options.map((o) => o.price).filter((n) => n > 0)
       const from = prices.length ? ` (from ${money(Math.min(...prices))})` : ''
       const desc = md(pr.description).slice(0, 160)
-      out.push(`- [${md(pr.name)}](${abs(`/products/${encodeURIComponent(pr.id)}`)})${from}${desc ? `: ${desc}` : ''}`)
+      out.push(`- [${md(pr.name)}](${abs(`/products/${productSlug(pr)}`)})${from}${desc ? `: ${desc}` : ''}`)
     }
     out.push('')
   }
@@ -255,7 +255,7 @@ export function productJsonLd(data: StoreData, id: string, abs: (path: string) =
   const pr = data.products.find((x) => x.id === id)
   if (!pr) return []
   const prices = pr.options.map((o) => o.price).filter((n) => n > 0)
-  const url = abs(`/products/${encodeURIComponent(pr.id)}`)
+  const url = abs(`/products/${productSlug(pr)}`)
   const availability = `https://schema.org/${pr.options.every((o) => o.soldOut) ? 'OutOfStock' : 'InStock'}`
   return [{
     '@context': 'https://schema.org',
@@ -298,7 +298,7 @@ export function productTrail(data: StoreData, id: string): [string, string][] {
   const col = pr.handle ? data.collections.find((c) => c.handle === pr.handle) : undefined
   return [
     ...(col ? [[col.name, `/collections/${encodeURIComponent(col.handle)}`] as [string, string]] : [['All products', '/collections/all'] as [string, string]]),
-    [pr.name, `/products/${encodeURIComponent(pr.id)}`],
+    [pr.name, `/products/${productSlug(pr)}`],
   ]
 }
 

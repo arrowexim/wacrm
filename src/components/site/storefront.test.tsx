@@ -77,7 +77,7 @@ describe('sold-out products', () => {
     expect(render(false, 'home')).toContain('Sold out')
     const page = render(false, 'product')
     expect(page).toMatch(/<button[^>]*disabled=""[^>]*>Sold out</)
-    expect(page).not.toContain('Add to order')
+    expect(page).not.toContain('Add to cart')
     expect(page).toContain('Ask on WhatsApp')
   })
   it('let a buyer pick no more than what is left', () => {
@@ -92,7 +92,7 @@ describe('sold-out products', () => {
   })
   it('stay on sale while one option is left', () => {
     expect(render(true, 'home')).not.toContain('Sold out')
-    expect(render(true, 'product')).toContain('Add to order')
+    expect(render(true, 'product')).toContain('Add to cart')
   })
 })
 
