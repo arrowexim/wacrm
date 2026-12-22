@@ -83,7 +83,7 @@ export function HelpButton() {
         title="How this page works"
       >
         <CircleHelp className="size-4" />
-        <span className="hidden lg:inline">How it works</span>
+        <span className="hidden xl:inline">How it works</span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">

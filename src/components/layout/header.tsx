@@ -72,7 +72,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
 
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-1 border-b border-border bg-background/60 sm:gap-3 px-4 backdrop-blur-xl lg:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 md:shrink-0">
         {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
         <button
           type="button"
@@ -95,14 +95,14 @@ export function Header({ onOpenSidebar }: HeaderProps) {
       <button
         type="button"
         onClick={openCommandPalette}
-        className="mx-auto hidden h-10 w-full max-w-md items-center gap-2 rounded-xl border bg-card/80 px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:text-foreground md:flex"
+        className="mx-auto hidden h-10 w-full min-w-0 max-w-md items-center gap-2 rounded-xl border bg-card/80 px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:text-foreground md:flex"
       >
         <Search className="size-4" />
-        <span className="flex-1 text-left">Search apps and settings…</span>
+        <span className="min-w-0 flex-1 truncate text-left">Search apps and settings…</span>
         <kbd className="rounded-md border bg-muted px-1.5 text-[11px] font-medium">{shortcut}</kbd>
       </button>
 
-      <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
         <button type="button" onClick={openCommandPalette} aria-label="Search" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden">
           <Search className="size-5" />
         </button>
@@ -130,7 +130,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
               {initial}
             </AvatarFallback>
           </Avatar>
-          <span className="hidden text-sm font-medium text-foreground sm:inline">
+          <span className="hidden max-w-36 truncate text-sm font-medium text-foreground sm:inline md:hidden xl:inline">
             {profile?.full_name ?? t("defaultUser")}
           </span>
         </DropdownMenuTrigger>
