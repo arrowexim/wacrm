@@ -4,11 +4,7 @@
 // Only paths on this site are allowed, never another address.
 
 import { NextResponse } from 'next/server'
-
-export function safeReturnPath(to: string | null): string | null {
-  if (!to || !to.startsWith('/') || to.startsWith('//') || to.includes('\\')) return null
-  return /^\/(c\/[A-Za-z0-9_-]+\/checkout\/return|store\/payments)(\?|$)/.test(to) ? to : null
-}
+import { safeReturnPath } from '@/lib/store/pay-return'
 
 function back(request: Request) {
   const url = new URL(request.url)

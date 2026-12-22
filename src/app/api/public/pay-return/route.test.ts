@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { POST, safeReturnPath } from './route'
+import { POST } from './route'
+import { safeReturnPath } from '@/lib/store/pay-return'
 
 describe('pay-return', () => {
   it('only goes back to this site', () => {
