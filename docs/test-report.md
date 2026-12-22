@@ -24,8 +24,8 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 | 15 | Whole app | Hair examples shown to every business (Analytics, chat widget message, email, social and store hints, "Lace & caps" expense). | Open those screens in a new workspace. | Medium | Yes |
 | 16 | Products | "Cost in" starts as INR in a US dollar workspace. | Add product. | Medium | Yes |
 | 17 | WhatsApp bot | A shop link typed as an email address (`https://hello@…`) is sent to buyers. The demo workspace has one saved. | Leads → Get leads shows the warning. | Medium | Yes: the bot no longer sends it. The saved link still needs correcting |
-| 18 | Store | Products with no stock can still be bought; the store never says "Sold out". | Found in the code. | High | Yes. "Sold out" label, no adding to the order, and checkout refuses it. Products whose stock was never counted (made to order) stay on sale |
-| 19 | Finance, Daily brief, Ads | Amounts are in rupees, with GST & LUT, in a US dollar workspace. | Open them in the demo workspace. | Medium | Yes. They use the workspace currency; GST & LUT shows only for rupee workspaces and hair exporters. A connected ad account keeps its own currency |
+| 18 | Store | Products with no stock can still be bought; the store never says "Sold out". | Found in the code. | High | Yes, checked live. "Sold out" label, no adding to the order, and checkout refuses it. Products whose stock was never counted (made to order) stay on sale |
+| 19 | Finance, Daily brief, Ads | Amounts are in rupees, with GST & LUT, in a US dollar workspace. | Open them in the demo workspace. | Medium | Yes, checked live. They use the workspace currency; GST & LUT shows only for rupee workspaces and hair exporters. A connected ad account keeps its own currency |
 | 20 | Contacts | The form says the name is required; it is the phone number. A wrong number gives a misleading message. | Add Contact. | Low | Yes |
 | 21 | Store product page | An empty "You may also like" box when there is one product; "1 items"; the pay button says PayPal when PayPal is off. | Store with one product. | Low | Yes |
 | 22 | Products | Bulk edit shows an inherited price as blank. | Select a product → Bulk edit. | Low | Yes |
@@ -77,6 +77,6 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 
 ## Left in the demo workspace
 
-Items marked SAMPLE: a product, a lead, a task, a quick reply, the code SAMPLE10 and invoice INV-0001.
+Items marked SAMPLE: a contact, a product, a lead, a task, a quick reply, the code SAMPLE10 and invoice INV-0001.
 The demo store link, checkout and cash on delivery are on, the Under badge is set to 50, INR and EUR are added,
 and the store heading reads "Your store" (from issue 6).
