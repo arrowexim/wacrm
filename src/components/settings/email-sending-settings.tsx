@@ -170,7 +170,7 @@ export function EmailSendingSettings() {
             <Input type="password" value={form.secret_key} onChange={set('secret_key')} autoComplete="off" placeholder={cfg.configured ? '•••••••• (saved)' : ''} disabled={!canEditSettings} />
           </Field>
           <Field label="From name">
-            <Input value={form.from_name} onChange={set('from_name')} placeholder="Arrow Exim" disabled={!canEditSettings} />
+            <Input value={form.from_name} onChange={set('from_name')} placeholder="Your business name" disabled={!canEditSettings} />
           </Field>
           <Field label="From email" hint="Must be verified in SES">
             <Input value={form.from_email} onChange={set('from_email')} placeholder="offers@news.yourdomain.com" disabled={!canEditSettings} />

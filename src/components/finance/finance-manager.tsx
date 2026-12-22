@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 import {
   EXPENSE_CATEGORIES,
   byCategory,
@@ -208,6 +209,7 @@ function Section({ title, addLabel, onAdd, form, children }: { title: string; ad
 }
 
 function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; data: Data; onDone: () => void }) {
+  const { prefs } = useMenuPrefs();
   const [kind, setKind] = useState<FinanceKind>(initialKind);
   const [f, setF] = useState<Record<string, string>>({ currency: initialKind === "receipt" ? "USD" : "INR", category: initialKind === "expense" ? "Other" : "" });
   const [busy, setBusy] = useState(false);
@@ -240,7 +242,7 @@ function EntryForm({ kind: initialKind, data, onDone }: { kind: FinanceKind; dat
         )}
         {kind === "expense" && (
           <select aria-label="Category" value={f.category} onChange={set("category")} className={fieldCls}>
-            {EXPENSE_CATEGORIES.map((c) => (
+            {EXPENSE_CATEGORIES.filter((c) => prefs.hair || c !== "Lace & caps").map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>

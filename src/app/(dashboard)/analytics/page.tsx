@@ -16,7 +16,7 @@ function Inner() {
 export default function AnalyticsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <PageHero title="Analytics" description={<>Sales by month with a forecast, countries, products, lead sources, the bot, production yield and what to make next.</>} />
+      <PageHero title="Analytics" description={<>Sales by month with a forecast, countries, products, lead sources, your AI agent and what to restock next.</>} />
       <Suspense>
         <Inner />
       </Suspense>

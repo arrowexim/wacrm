@@ -108,7 +108,7 @@ export function Catalogue() {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 text-sm">
       <p className="text-xs text-muted-foreground">
-        One page with your bundle prices by length and product photos. Anyone with the link can open it, so it stays off until you turn it on.
+        One page with your products, prices and photos. Anyone with the link can open it, so it stays off until you turn it on.
       </p>
       {!link ? (
         <button disabled={busy} onClick={() => run(() => call("/api/catalogue", "POST"), "Link made. Turn it on when you're ready.")} className="h-10 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50">
@@ -137,7 +137,7 @@ export function Catalogue() {
           </label>
           <label className="text-xs">
             Note at the top
-            <textarea rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Minimum order 3 bundles. Ships in 3–5 days." className="w-full rounded-xl border bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
+            <textarea rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Minimum order 3 pieces. Ships in 3–5 days." className="w-full rounded-xl border bg-background p-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
           </label>
           <label className="text-xs">
             WhatsApp number for the Order button (with country code)
@@ -157,7 +157,7 @@ export function Catalogue() {
 
 export function WebsiteChat() {
   const [phone, setPhone] = useState("");
-  const [text, setText] = useState("Hi, I have a question about your hair extensions.");
+  const [text, setText] = useState("Hi, I have a question about your products.");
   const [label, setLabel] = useState("Chat with us");
   const digits = phone.replace(/\D/g, "");
   const valid = digits.length >= 6 && digits.length <= 15;

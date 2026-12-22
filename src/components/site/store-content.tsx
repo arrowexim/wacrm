@@ -221,7 +221,7 @@ function BlogEditor({ content, set, store }: { content: Content; set: (p: Partia
         <h2 className="m-0 text-base font-semibold">Blog posts</h2>
         <button type="button" className={primary} onClick={() => { const p = newPost(); set({ posts: [p, ...content.posts] }); setOpenId(p.id); }}><Plus className="size-4" /> Write a post</button>
       </div>
-      <p className="m-0 text-xs text-muted-foreground">Posts help buyers find you on Google: hair care, how to order wholesale, new stock. Your blog is at /blogs/news.</p>
+      <p className="m-0 text-xs text-muted-foreground">Posts help buyers find you on Google: how-to guides, answers to common questions, new stock. Your blog is at /blogs/news.</p>
       {content.posts.length === 0 ? (
         <p className="m-0 rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">No posts yet.</p>
       ) : (

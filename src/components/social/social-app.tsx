@@ -265,7 +265,7 @@ function Composer({ pages, threads, linkedin, pinterest, google, tiktok, youtube
         <div className="rounded-2xl border bg-gradient-to-br from-primary/5 to-fuchsia-500/5 p-3">
           <p className="mb-2 flex items-center gap-1.5 text-sm font-medium"><Sparkles className="size-4 text-primary" /> Write with AI</p>
           <div className="flex gap-2">
-            <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What's the post about? e.g. New curly bundles in stock, 20% off this week"
+            <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What's the post about? e.g. New arrivals in stock, 20% off this week"
               className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-3 text-sm" />
             <button type="button" onClick={() => void ai()} disabled={!!busy}
               className="flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-60">

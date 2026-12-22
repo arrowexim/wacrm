@@ -369,7 +369,7 @@ export default function EmailCampaignPage({ params }: { params: Promise<{ id: st
             <CardContent className="space-y-4">
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">Subject</Label>
-                <Input value={c.subject} onChange={(e) => update('subject', e.target.value)} disabled={!editable} placeholder="New raw hair stock — wholesale prices inside" />
+                <Input value={c.subject} onChange={(e) => update('subject', e.target.value)} disabled={!editable} placeholder="New arrivals: see what just landed" />
               </div>
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">Preview text (shown after the subject in the inbox)</Label>
