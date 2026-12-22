@@ -13,10 +13,10 @@ import { FOOTER_PAYMENTS, SECTIONS, type TemplateId } from "@/lib/site/schema";
 import type { StoreData, StoreProduct } from "@/lib/site/data";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
-import { BasketProvider, PriceList, useBasket } from "./basket";
+import { BasketProvider, PriceList, useBasket, useBasketMaybe } from "./basket";
 import { searchProducts } from "@/lib/site/search";
 import { InstallApp } from "./install-app";
-import { Plane, POLISH_CSS, SaveHeart, StickyBuyBar, Tick, usePolish } from "./polish";
+import { HEART_CSS, Plane, POLISH_CSS, SaveHeart, StickyBuyBar, Tick, usePolish, useSavedIds } from "./polish";
 import { StoreI18nProvider, useStoreI18n } from "./i18n";
 import { languageOf, type Tr } from "@/lib/site/markets";
 
@@ -40,6 +40,8 @@ interface Ctx {
   post?: BlogPost;
   t: Tr;
   money: (usd: number) => string;
+  /** Products this shopper saved (hearts), once the page has loaded. */
+  saved?: string[] | null;
 }
 
 const WIDTH = { Narrow: 960, Normal: 1200, Wide: 1440 } as const;
@@ -196,8 +198,40 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
       <span className="text-sm leading-snug">{p.name}</span>
       <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}{ctx.money(min)}</span>
     </a>
-    {t.polish && <SaveHeart id={p.id} label={p.name} className="absolute right-2 top-2" />}
+    {t.basket && !ctx.editor && <CardAdd p={p} ctx={ctx} soldOut={soldOut} />}
+    <SaveHeart id={p.id} label={p.name} className="absolute right-2 top-2" />
     </div>
+  );
+}
+
+/** Add to cart straight from a product card; products with several options open their page to choose. */
+function CardAdd({ p, ctx, soldOut }: { p: StoreProduct; ctx: Ctx; soldOut: boolean }) {
+  const basket = useBasketMaybe();
+  const [added, setAdded] = useState(false);
+  if (!basket || soldOut) return null;
+  const style: CSSProperties = { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" };
+  if (p.options.length !== 1) {
+    return (
+      <a href={href(ctx, `/products/${p.id}`)} className="mt-2 flex min-h-11 w-full items-center justify-center px-3 text-sm font-semibold no-underline" style={{ border: "1px solid var(--btn)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
+        {ctx.t("Choose options")}
+      </a>
+    );
+  }
+  const o = p.options[0];
+  return (
+    <button
+      type="button"
+      data-ob-add
+      onClick={() => {
+        basket.add({ key: `cat:${o.id}`, label: p.name, unit: o.price, max: o.left }, 1);
+        setAdded(true);
+        window.setTimeout(() => setAdded(false), 1600);
+      }}
+      className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 border-0 px-3 text-sm font-semibold"
+      style={style}
+    >
+      {added ? <>✓ {ctx.t("Added")}</> : ctx.t("Add to cart")}
+    </button>
   );
 }
 
@@ -285,7 +319,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       const main = sec.type === "main_collection";
       const handle = main ? ctx.collection : s(st.collection) || "all";
       const searching = main && ctx.query !== undefined;
-      let list = searching ? searchProducts(ctx.data.products, ctx.query ?? "") : ctx.data.products.filter((p) => handle === "all" || p.handle === handle);
+      const savingPage = main && handle === "saved";
+      let list = searching ? searchProducts(ctx.data.products, ctx.query ?? "") : savingPage ? ctx.data.products.filter((p) => (ctx.saved ?? []).includes(p.id)) : ctx.data.products.filter((p) => handle === "all" || p.handle === handle);
       if (ctx.product) list = list.filter((p) => p.id !== ctx.product!.id);
       if (!main) list = list.slice(0, n(st.count, 4));
       // An empty row ("You may also like" with one product) is only useful to the owner.
@@ -294,9 +329,9 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       return (
         <Wrap>
           <div className="flex flex-col gap-6">
-            <Heading text={searching ? (ctx.query ? `${ctx.t("Search results for")} “${ctx.query}”` : ctx.t("Search")) : main ? (coll?.name ?? ctx.t("All products")) : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
+            <Heading text={searching ? (ctx.query ? `${ctx.t("Search results for")} “${ctx.query}”` : ctx.t("Search")) : savingPage ? ctx.t("Saved items") : main ? (coll?.name ?? ctx.t("All products")) : s(st.heading)} size={main ? "Large" : "Medium"} tag={main && isFirst ? "h1" : "h2"} />
             {searching && <SearchForm ctx={ctx} big />}
-            {main && !searching && st.filters !== false && ctx.data.collections.length > 0 && (
+            {main && !searching && !savingPage && st.filters !== false && ctx.data.collections.length > 0 && (
               <nav className="flex flex-wrap gap-2" aria-label="Collections">
                 {[{ handle: "all", name: ctx.t("All") }, ...ctx.data.collections].map((c) => (
                   <a key={c.handle} href={href(ctx, `/collections/${c.handle}`)} aria-current={c.handle === handle ? "page" : undefined} className="inline-flex min-h-10 items-center px-4 text-sm no-underline" style={c.handle === handle ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" } : { border: "1px solid var(--border)", color: "var(--text)", borderRadius: "var(--btn-radius)" }}>
@@ -310,7 +345,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
                 {list.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
               </Grid>
             ) : (
-              <p className="m-0 text-sm opacity-70">{searching ? (ctx.query ? ctx.t("Nothing matched. Try fewer or different words.") : ctx.t("Type what you are looking for.")) : ctx.t("No products here yet.")}</p>
+              <p className="m-0 text-sm opacity-70">{searching ? (ctx.query ? ctx.t("Nothing matched. Try fewer or different words.") : ctx.t("Type what you are looking for.")) : savingPage ? ctx.t("Nothing saved yet. Tap the heart on a product to keep it here.") : ctx.t("No products here yet.")}</p>
             )}
             {!main && st.view_all !== false && list.length > 0 && (
               <div className="flex justify-center"><Btn label="View all" link={`/collections/${handle}`} outline ctx={ctx} /></div>
@@ -782,6 +817,27 @@ function AnnouncementBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   );
 }
 
+const badge: CSSProperties = { background: "var(--btn)", color: "var(--btn-text)" };
+function HeaderSaved({ ctx }: { ctx: Ctx }) {
+  const count = (ctx.saved ?? []).filter((id) => ctx.data.products.some((p) => p.id === id)).length;
+  return (
+    <a href={href(ctx, "/saved")} aria-label={`${ctx.t("Saved items")}${count ? ` (${count})` : ""}`} className="relative inline-flex size-11 items-center justify-center no-underline" style={{ color: "var(--text)" }}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z" /></svg>
+      {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px]" style={badge}>{count}</span>}
+    </a>
+  );
+}
+function HeaderBasket({ ctx }: { ctx: Ctx }) {
+  const basket = useBasketMaybe();
+  const count = basket ? basket.lines.reduce((n2, l) => n2 + l.qty, 0) : 0;
+  return (
+    <button type="button" onClick={() => basket?.open()} disabled={!count} aria-label={`${ctx.t("Cart")}${count ? ` (${count})` : ""}`} className="relative inline-flex size-11 items-center justify-center border-0 bg-transparent p-0 disabled:opacity-60" style={{ color: "var(--text)" }}>
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 7h12l-1 13H7L6 7Z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
+      {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px]" style={badge}>{count}</span>}
+    </button>
+  );
+}
+
 function HeaderBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const st = sec.settings;
   const fromMenu = st.menu !== "Links in this section";
@@ -817,6 +873,8 @@ function HeaderBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
     <div className="hidden items-center gap-2 @3xl:flex">
       {st.search !== false && <a href={href(ctx, "/search")} aria-label={ctx.t("Search")} className="inline-flex size-11 items-center justify-center no-underline" style={{ color: "var(--text)" }}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></a>}
       {(lang || money) && <LocaleSwitch ctx={ctx} lang={lang} money={money} />}
+      <HeaderSaved ctx={ctx} />
+      {ctx.doc.theme.basket && <HeaderBasket ctx={ctx} />}
     </div>
   );
   const menuButton = (
@@ -980,10 +1038,11 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
             }
           })}
         </div>
-        {ctx.doc.theme.polish && ctx.doc.theme.basket && !ctx.editor && !o.soldOut && room > 0 && (
-          <StickyBuyBar watch={buyRef} raised={lines.length > 0}>
+        {/* Once something is in the basket, its own bar (with Checkout) takes the bottom of the screen. */}
+        {ctx.doc.theme.polish && ctx.doc.theme.basket && !ctx.editor && !o.soldOut && room > 0 && lines.length === 0 && (
+          <StickyBuyBar watch={buyRef} raised={false}>
             <span className="min-w-0 flex-1 truncate text-sm">{p.name}<span className="block text-xs opacity-70">{ctx.money(o.price)}</span></span>
-            <button type="button" data-ob-add onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-11 shrink-0 border-0 px-5 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Add to order")}</button>
+            <button type="button" data-ob-add onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-11 shrink-0 border-0 px-5 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Add to cart")}</button>
           </StickyBuyBar>
         )}
       </div>
@@ -1420,7 +1479,8 @@ function StoreBody({
   const font =
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
-  const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money };
+  const saved = useSavedIds();
+  const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money, saved };
   usePolish(theme.polish);
   const language = languageOf(data.lang);
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
@@ -1459,7 +1519,7 @@ function StoreBody({
           <a href={base || "/"} className="underline" style={{ color: "#fff" }}>Exit preview</a>
         </div>
       )}
-      <style>{SITE_CSS + (theme.polish ? POLISH_CSS : "") + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
+      <style>{SITE_CSS + HEART_CSS + (theme.polish ? POLISH_CSS : "") + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
       <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket} checkoutToken={data.checkout && !editor && data.token ? data.token : null}>
         {groups.map(({ list, key }) =>
           list.filter((x) => x.on).map((sec) => {

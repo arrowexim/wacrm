@@ -25,9 +25,13 @@ interface Basket {
   lines: Line[];
   add: (l: Omit<Line, "qty">, qty?: number) => void;
   remove: (key: string) => void;
+  /** Opens checkout (or the basket when online checkout is off). */
+  open: () => void;
 }
 
 const Ctx = createContext<Basket | null>(null);
+/** The basket when the page has one (the header uses this). */
+export const useBasketMaybe = () => useContext(Ctx);
 export const useBasket = () => {
   const b = useContext(Ctx);
   if (!b) throw new Error("Basket missing");
@@ -37,6 +41,7 @@ export const useBasket = () => {
 export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true, checkoutToken = null }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean; checkoutToken?: string | null }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [paying, setPaying] = useState(false);
+  const [small, setSmall] = useState(false);
   const { t, money, currency } = useStoreI18n();
   const value = useMemo<Basket>(
     () => ({
@@ -50,8 +55,12 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
           return next;
         }),
       remove: (key) => setLines((cur) => cur.filter((x) => x.key !== key)),
+      open: () => {
+        setSmall(false);
+        if (checkoutToken) setPaying(true);
+      },
     }),
-    [lines],
+    [lines, checkoutToken],
   );
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const total = lines.reduce((s, l) => s + l.qty * l.unit, 0);
@@ -60,44 +69,56 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
     <Ctx.Provider value={value}>
       {children}
       {enabled && count > 0 && (
-        <div className={`${contained ? "sticky" : "fixed"} inset-x-3 bottom-3 z-50 mx-auto flex max-w-xl flex-col gap-2 rounded-2xl bg-white p-3 text-[#1b1722] shadow-2xl ring-1 ring-black/10`}>
-          <ul className="max-h-40 space-y-1 overflow-y-auto text-sm">
-            {lines.map((l) => (
-              <li key={l.key} className="flex items-center justify-between gap-2">
-                <span>
-                  {l.qty} × {l.label}
-                  {l.length ? ` ${l.length}"` : ""}
-                </span>
-                <button type="button" onClick={() => value.remove(l.key)} className="min-h-[32px] rounded-lg px-2 text-xs text-[#6b6474] underline">
-                  {t("Remove")}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col">
-              <span className="text-xs text-[#6b6474]">{count} {t(count === 1 ? "item · before shipping" : "items · before shipping")}</span>
-              <span className="text-lg font-semibold">{money(total)}</span>
-              {currency !== "USD" && <span className="text-[11px] text-[#6b6474]">${total.toFixed(2)} USD</span>}
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {checkoutToken && (
-                <button type="button" onClick={() => setPaying(true)} className="inline-flex min-h-[44px] items-center rounded-xl bg-[#1b1722] px-4 text-sm font-semibold text-white">
-                  {t("Checkout")}
-                </button>
-              )}
-              {href ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-semibold ${checkoutToken ? "border border-[#25D366] text-[#0b5d2a]" : "bg-[#25D366] text-[#062b14]"}`}>
-                  {t(checkoutToken ? "Order on WhatsApp" : "Send order on WhatsApp")}
-                </a>
-              ) : !checkoutToken ? (
-                <span className="text-xs" style={{ color: accent }}>
-                  {contained ? "Add your WhatsApp number in settings" : t("Online ordering is not open yet. Please contact the store.")}
-                </span>
-              ) : null}
-            </div>
+        <div className={`${contained ? "sticky" : "fixed"} inset-x-0 bottom-0 z-50 sm:inset-x-3 sm:bottom-3`}>
+          <div className="mx-auto flex max-w-2xl flex-col gap-3 rounded-t-3xl bg-white p-4 text-[#1b1722] shadow-[0_-12px_40px_-12px_rgba(0,0,0,.35)] ring-1 ring-black/10 sm:rounded-3xl">
+            <button type="button" onClick={() => setSmall((v) => !v)} aria-expanded={!small} className="flex items-center justify-between gap-3 text-left">
+              <span className="flex items-center gap-2 text-base font-semibold">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 7h12l-1 13H7L6 7Z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
+                {t("Your basket")}
+                <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: accent, color: accentText }}>{count}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="text-lg font-bold">{money(total)}</span>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`transition ${small ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+              </span>
+            </button>
+            {!small && (
+              <ul className="max-h-40 space-y-1.5 overflow-y-auto border-t pt-3 text-sm">
+                {lines.map((l) => (
+                  <li key={l.key} className="flex items-center justify-between gap-2">
+                    <span>
+                      {l.qty} × {l.label}
+                      {l.length ? ` ${l.length}"` : ""}
+                    </span>
+                    <button type="button" onClick={() => value.remove(l.key)} className="min-h-[32px] shrink-0 rounded-lg px-2 text-xs text-[#6b6474] underline">
+                      {t("Remove")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!small && (
+              <p className="-mt-1 text-xs text-[#6b6474]">
+                {count} {t(count === 1 ? "item · before shipping" : "items · before shipping")}
+                {currency !== "USD" && ` · $${total.toFixed(2)} USD`}
+              </p>
+            )}
+            {checkoutToken && (
+              <button type="button" onClick={() => setPaying(true)} className="ob-checkout inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold shadow-lg transition hover:brightness-110" style={{ background: accent, color: accentText }}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                {t("Checkout")} · {money(total)}
+              </button>
+            )}
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className={`inline-flex w-full items-center justify-center rounded-2xl px-5 font-semibold ${checkoutToken ? "min-h-[44px] border border-[#25D366] text-sm text-[#0b5d2a]" : "min-h-[56px] bg-[#25D366] text-base text-[#062b14]"}`}>
+                {t(checkoutToken ? "Order on WhatsApp" : "Send order on WhatsApp")}
+              </a>
+            ) : !checkoutToken ? (
+              <span className="text-xs" style={{ color: accent }}>
+                {contained ? "Add your WhatsApp number in settings" : t("Online ordering is not open yet. Please contact the store.")}
+              </span>
+            ) : null}
           </div>
-          <span className="sr-only" style={{ color: accentText }} />
         </div>
       )}
       {checkoutToken && paying && count > 0 && <CheckoutPanel token={checkoutToken} lines={lines.map((l) => ({ key: l.key, qty: l.qty, label: `${l.label}${l.length ? ` ${l.length}"` : ""}` }))} onClose={() => setPaying(false)} />}

@@ -26,10 +26,6 @@ export const POLISH_CSS = `
 .ob-sending .ob-plane{animation:ob-plane .7s ease-in-out infinite}
 @keyframes ob-bar-in{from{transform:translateY(110%)}to{transform:none}}
 .ob-buybar{animation:ob-bar-in .3s cubic-bezier(.2,.8,.2,1) both}
-.ob-heart{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.ob-heart:active{transform:scale(.85)}
-.ob-heart .ob-fill{transition:clip-path .45s cubic-bezier(.2,.8,.2,1);clip-path:inset(100% 0 0 0)}
-.ob-heart[aria-pressed=true] .ob-fill{clip-path:inset(0 0 0 0)}
 @media (prefers-reduced-motion: reduce){
 .ob-polish *{animation:none!important;transition:none!important}
 .ob-polish .ob-img img{opacity:1!important}
@@ -172,14 +168,38 @@ export function Plane() {
   );
 }
 
+/** The save heart works on every theme, with or without the premium touches. */
+export const HEART_CSS = `.ob-heart{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.ob-heart:active{transform:scale(.85)}
+.ob-heart .ob-fill{transition:clip-path .45s cubic-bezier(.2,.8,.2,1);clip-path:inset(100% 0 0 0)}
+.ob-heart[aria-pressed=true] .ob-fill{clip-path:inset(0 0 0 0)}
+`;
+
 const SAVED_KEY = "ob-saved";
-function readSaved(): string[] {
+const SAVED_EVENT = "ob-saved-change";
+export function readSaved(): string[] {
   try {
     const v = JSON.parse(window.localStorage.getItem(SAVED_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 200) : [];
   } catch {
     return [];
   }
+}
+
+/** The ids this shopper saved, kept up to date as hearts are tapped. Empty until the page has loaded. */
+export function useSavedIds(): string[] | null {
+  const [ids, setIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    const read = () => setIds(readSaved());
+    read();
+    window.addEventListener(SAVED_EVENT, read);
+    window.addEventListener("storage", read);
+    return () => {
+      window.removeEventListener(SAVED_EVENT, read);
+      window.removeEventListener("storage", read);
+    };
+  }, []);
+  return ids;
 }
 
 /** 10: a heart that fills like a glass. Remembered on this shopper's device only. */
@@ -197,6 +217,7 @@ export function SaveHeart({ id, label, className = "" }: { id: string; label: st
       /* private mode: the heart still fills for this visit */
     }
     setSaved(next.includes(id));
+    window.dispatchEvent(new Event(SAVED_EVENT));
   };
   return (
     <button
