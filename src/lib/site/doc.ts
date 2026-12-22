@@ -7,7 +7,8 @@
 // ============================================================
 
 import { cleanHandle, cleanSite, cleanUrl, THEMES, type ThemeId } from './config'
-import { isPremium, PREMIUM_COPY, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
+import { isPalette, isPremium, PREMIUM_COPY, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
+import { PALETTE_IDS, PALETTES, paletteSchemes, type PaletteId } from './premium-palettes'
 import { fieldDefaults, SECTIONS, TEMPLATE_IDS, type Field, type GroupId, type TemplateId } from './schema'
 
 export interface Block {
@@ -78,7 +79,7 @@ export const MAX_BLOCKS = 50
 // ---------- colour schemes per theme preset ----------
 // [background, text, button background, button text, card surface]
 export type Scheme = [string, string, string, string, string]
-export const SCHEMES: Record<ThemeId, Scheme[]> = {
+const BASE_SCHEMES: Record<Exclude<ThemeId, PaletteId>, Scheme[]> = {
   lustre: [
     ['#0b0a08', '#f3ead8', '#c9a45c', '#0b0a08', '#16130f'],
     ['#000000', '#f3ead8', '#c9a45c', '#000000', '#121010'],
@@ -206,9 +207,13 @@ export const SCHEMES: Record<ThemeId, Scheme[]> = {
     ['#ece6da', '#26302b', '#5e7a68', '#ffffff', '#faf7f2'],
   ],
 }
+export const SCHEMES: Record<ThemeId, Scheme[]> = {
+  ...(Object.fromEntries(PALETTE_IDS.map((id) => [id, paletteSchemes(PALETTES[id])])) as Record<PaletteId, Scheme[]>),
+  ...BASE_SCHEMES,
+}
 export const SERIF_STACK = 'var(--font-site-serif), Georgia, serif'
 export const SANS_STACK = 'var(--font-site-sans), Inter, system-ui, sans-serif'
-export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> = {
+const BASE_FONTS: Record<Exclude<ThemeId, PaletteId>, { heading: string; serif: boolean }> = {
   lustre: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   maison: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   wholesale: { heading: 'Inter, system-ui, sans-serif', serif: false },
@@ -227,6 +232,11 @@ export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> 
   tresses: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
   gloss: { heading: 'var(--font-site-sans), Inter, system-ui, sans-serif', serif: false },
   bloom: { heading: 'var(--font-site-serif), Georgia, serif', serif: true },
+}
+
+export const PRESET_FONTS: Record<ThemeId, { heading: string; serif: boolean }> = {
+  ...(Object.fromEntries(PALETTE_IDS.map((id) => [id, PALETTES[id].serif ? { heading: SERIF_STACK, serif: true } : { heading: SANS_STACK, serif: false }])) as Record<PaletteId, { heading: string; serif: boolean }>),
+  ...BASE_FONTS,
 }
 
 // ---------- ids ----------
@@ -349,6 +359,24 @@ const PRESET_LOOK: Partial<Record<ThemeId, Partial<ThemeSettings>>> = {
   tresses: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Large' },
   gloss: { buttons: 'Pill', card_style: 'Card', card_ratio: 'Portrait' },
   bloom: { buttons: 'Rounded', spacing: 'Spacious', card_ratio: 'Portrait' },
+  couture: { buttons: 'Pill', card_ratio: 'Portrait', heading_scale: 'Large', spacing: 'Spacious' },
+  soundwave: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large', width: 'Wide' },
+  aurora: { buttons: 'Pill', width: 'Wide', heading_scale: 'Large', card_ratio: 'Portrait' },
+  velour: { buttons: 'Pill', card_style: 'Card', spacing: 'Spacious', card_ratio: 'Portrait' },
+  aubergine: { buttons: 'Pill', heading_scale: 'Large', card_style: 'Card' },
+  neon: { buttons: 'Square', heading_scale: 'Large', width: 'Wide', card_style: 'Card' },
+  hydra: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
+  summit: { buttons: 'Rounded', width: 'Wide', card_style: 'Card', heading_scale: 'Large' },
+  nocturne: { buttons: 'Pill', card_ratio: 'Portrait', spacing: 'Spacious', heading_scale: 'Large' },
+  marmalade: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
+  grove: { buttons: 'Pill', card_style: 'Card', width: 'Wide' },
+  velvet: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Large', spacing: 'Spacious' },
+  pistachio: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
+  harbor: { buttons: 'Pill', card_ratio: 'Portrait', spacing: 'Spacious' },
+  petal: { buttons: 'Square', card_ratio: 'Portrait', heading_scale: 'Large' },
+  voyage: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
+  crunch: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
+  citrus: { buttons: 'Pill', card_style: 'Card', heading_scale: 'Large' },
 }
 
 export function defaultTheme(preset: ThemeId): ThemeSettings {
@@ -380,6 +408,7 @@ function defaultThemeBase(preset: ThemeId): ThemeSettings {
   }
 }
 const THEME_NAMES: Record<ThemeId, string> = {
+  ...(Object.fromEntries(PALETTE_IDS.map((id) => [id, PALETTES[id].name])) as Record<PaletteId, string>),
   lustre: 'Lustre',
   maison: 'Maison',
   wholesale: 'Wholesale',
@@ -426,6 +455,7 @@ const PRESET_ANNOUNCEMENT: Partial<Record<ThemeId, BlockSeed[]>> = {
   aurum: PREMIUM_COPY.aurum.announce.map((t) => ann(t)),
   volt: PREMIUM_COPY.volt.announce.map((t) => ann(t)),
   verdant: PREMIUM_COPY.verdant.announce.map((t) => ann(t)),
+  ...(Object.fromEntries(PALETTE_IDS.map((id) => [id, PALETTES[id].announce.map((t) => ann(t))])) as Record<PaletteId, BlockSeed[]>),
 }
 
 // Premium themes: every section the editor offers, filled with the
@@ -437,8 +467,12 @@ function premiumHome(id: PremiumId): Section[] {
   const cats = [...new Set(PREMIUM_DEMO[id].products.map((x) => x.category))]
   const catImg = (cat: string) => img(`p${PREMIUM_DEMO[id].products.findIndex((x) => x.category === cat) + 1}`)
   const dark = id === 'ember' || id === 'kinetic'
+  const pal = isPalette(id) ? PALETTES[id] : null
+  const hero = pal
+    ? makeSection('split_hero', { scheme: 1, frame: pal.serif ? 'Arch' : 'Glow' }, pal.hero.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), eyebrow: x.eyebrow, heading: x.heading, accent: x.accent, text: x.text, button_label: x.button, button_link: '/collections/all' } })))
+    : makeSection('slideshow', { height: 'Large', overlay: dark ? 45 : 30 }, c.slides.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), heading: x.heading, text: x.text, button_label: x.button, button_link: '/collections/all' } })))
   return [
-    makeSection('slideshow', { height: 'Large', overlay: dark ? 45 : 30 }, c.slides.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), heading: x.heading, text: x.text, button_label: x.button, button_link: '/collections/all' } }))),
+    hero,
     makeSection('trust_badges', { columns: 4, scheme: dark ? 1 : 4 }, c.badges.map(([v, l]) => badge(v, l))),
     makeSection('collection_list', { heading: c.categories, columns: Math.min(4, Math.max(2, cats.length)), count: 8 }, cats.slice(0, 4).map((cat) => ({ type: 'collection', settings: { collection: collectionHandle(cat), image: catImg(cat) } }))),
     makeSection('featured_collection', { heading: c.best, count: 6, columns: 3 }),

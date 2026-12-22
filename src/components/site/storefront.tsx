@@ -384,6 +384,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
     }
     case "slideshow":
       return <Slideshow sec={sec} ctx={ctx} first={isFirst} />;
+    case "split_hero":
+      return <SplitHero sec={sec} ctx={ctx} first={isFirst} />;
     case "multicolumn": {
       const cols = sec.blocks.filter((b) => b.on);
       const a = ALIGN[s(st.align)] ?? ALIGN.Center;
@@ -1088,6 +1090,72 @@ function Slideshow({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boolean
         </div>
       )}
     </div>
+  );
+}
+
+/** Headline on one side, photo on the other, numbered slides (01 02 03). Colours come from the section's scheme. */
+function SplitHero({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boolean }) {
+  const slides = sec.blocks.filter((b) => b.on);
+  const st = sec.settings;
+  const [i, setI] = useState(0);
+  const auto = st.autoplay !== false && !ctx.editor && slides.length > 1;
+  const speed = n(st.speed, 6);
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => setI((x) => (x + 1) % slides.length), speed * 1000);
+    return () => clearInterval(t);
+  }, [auto, speed, slides.length]);
+  if (!slides.length) return null;
+  const k = i % slides.length;
+  const cur = slides[k];
+  const img = s(cur.settings.image);
+  const T = first ? "h1" : "h2";
+  const left = st.side === "Left";
+  const frame = s(st.frame) || "Glow";
+  const tall = st.height === "Medium" ? "@3xl:min-h-[460px]" : "@3xl:min-h-[600px]";
+  const shape = frame === "Arch" ? "rounded-t-full" : frame === "Rounded" ? "rounded-[28px]" : "";
+  return (
+    <Wrap>
+      <div aria-roledescription="carousel" aria-label="Featured" className={`grid items-center gap-8 @3xl:grid-cols-2 @3xl:gap-12 ${tall}`}>
+        <div key={cur.id} aria-roledescription="slide" aria-label={`${k + 1} of ${slides.length}`} className={`flex flex-col items-start gap-5 ${left ? "@3xl:order-2" : ""}`}>
+          {s(cur.settings.eyebrow) && (
+            <span className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] opacity-80">
+              {s(cur.settings.eyebrow)}
+              <span aria-hidden className="h-px w-10" style={{ background: "currentColor" }} />
+            </span>
+          )}
+          <T className="m-0 text-[clamp(2.6rem,7vw,5.4rem)] leading-[0.95]" style={HEAD_STYLE}>
+            {s(cur.settings.heading)}
+            {s(cur.settings.accent) && (
+              <span className="block italic" style={{ color: "var(--btn)" }}>{s(cur.settings.accent)}</span>
+            )}
+          </T>
+          <Rich text={s(cur.settings.text)} ctx={ctx} className="max-w-md text-base opacity-85" />
+          <Btn label={s(cur.settings.button_label) ? `${s(cur.settings.button_label)} →` : ""} link={s(cur.settings.button_link)} ctx={ctx} />
+          {slides.length > 1 && (
+            <div className="mt-4 flex items-center gap-4">
+              {slides.map((b, j) => (
+                <button key={b.id} type="button" aria-label={`Go to slide ${j + 1}`} aria-current={j === k} onClick={() => setI(j)} className="flex min-h-9 flex-col items-start gap-1 border-0 bg-transparent p-0 text-xs font-semibold" style={{ color: "inherit", opacity: j === k ? 1 : 0.5 }}>
+                  {String(j + 1).padStart(2, "0")}
+                  <span aria-hidden className="h-0.5 w-6" style={{ background: j === k ? "var(--btn)" : "transparent" }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className={`relative flex items-center justify-center ${left ? "@3xl:order-1" : ""}`}>
+          {frame === "Glow" && (
+            <span aria-hidden className="absolute aspect-square w-[78%] rounded-full blur-[2px]" style={{ background: "radial-gradient(circle, var(--btn) 0%, transparent 70%)", opacity: 0.45 }} />
+          )}
+          {img ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img} alt={s(cur.settings.heading)} className={`relative w-full max-w-[560px] object-cover ${shape} ${frame === "Glow" ? "aspect-square rounded-full" : "aspect-[4/5]"}`} fetchPriority={first ? "high" : undefined} />
+          ) : (
+            <div className={`relative flex aspect-[4/5] w-full max-w-[560px] items-center justify-center text-sm opacity-60 ${shape}`} style={{ background: "var(--surface)" }}>{ctx.editor ? "Add a photo to this slide" : ""}</div>
+          )}
+        </div>
+      </div>
+    </Wrap>
   );
 }
 

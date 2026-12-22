@@ -407,6 +407,38 @@ export const SECTIONS: Record<string, SectionDef> = {
       { type: 'slide', settings: { heading: 'New arrivals are here', button_label: 'Shop now', button_link: '/collections/all' } },
     ],
   },
+  split_hero: {
+    name: 'Split hero',
+    group: 'template',
+    description: 'Big headline on one side, product photo on the other, with numbered slides',
+    fields: [
+      { type: 'toggle', id: 'autoplay', label: 'Change slides automatically', default: true },
+      { type: 'range', id: 'speed', label: 'Seconds per slide', min: 3, max: 10, default: 6, unit: 's' },
+      { type: 'select', id: 'side', label: 'Photo side', options: ['Right', 'Left'], default: 'Right' },
+      { type: 'select', id: 'frame', label: 'Photo frame', options: ['Glow', 'Arch', 'Rounded', 'Plain'], default: 'Glow' },
+      { type: 'select', id: 'height', label: 'Height', options: ['Medium', 'Large'], default: 'Large' },
+      scheme(1),
+      ...padding(48, 48),
+    ],
+    blocks: {
+      slide: {
+        name: 'Slide',
+        fields: [
+          { type: 'image', id: 'image', label: 'Image' },
+          { type: 'text', id: 'eyebrow', label: 'Small text above', default: 'New collection', max: 60 },
+          { type: 'text', id: 'heading', label: 'Heading', default: 'Your big idea', max: 80 },
+          { type: 'text', id: 'accent', label: 'Accent words (second line, in the button colour)', default: '', max: 60 },
+          { type: 'richtext', id: 'text', label: 'Text', default: '' },
+          { type: 'text', id: 'button_label', label: 'Button label', default: 'Shop now', max: 40 },
+          { type: 'link', id: 'button_link', label: 'Button link', default: '/collections/all' },
+        ],
+        limit: 6,
+      },
+    },
+    defaultBlocks: [
+      { type: 'slide', settings: { eyebrow: 'New collection', heading: 'Made to be', accent: 'noticed', text: 'Tell buyers in one line why they will love it.' } },
+    ],
+  },
   multicolumn: {
     name: 'Multicolumn',
     group: 'template',

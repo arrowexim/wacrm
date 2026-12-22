@@ -6,7 +6,11 @@
 // and the page all agree on what a valid config is.
 // ============================================================
 
-export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism', 'hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant', 'tresses', 'gloss', 'bloom'] as const
+import { PALETTE_IDS, PALETTES, type PaletteId } from './premium-palettes'
+
+export const THEMES = ['lustre', 'maison', 'wholesale', 'velocity', 'spark', 'atelier', 'launch', 'saffron', 'prism', 'hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant', 'tresses', 'gloss', 'bloom',
+  'couture', 'soundwave', 'aurora', 'velour', 'aubergine', 'neon', 'hydra', 'summit', 'nocturne',
+  'marmalade', 'grove', 'velvet', 'pistachio', 'harbor', 'petal', 'voyage', 'crunch', 'citrus'] as const
 export type ThemeId = (typeof THEMES)[number]
 
 export const ACCENTS = ['violet', 'rose', 'gold', 'teal', 'ink'] as const
@@ -37,7 +41,7 @@ export interface ThemeInfo {
   premium?: boolean
 }
 
-export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
+const BASE_THEME_INFO: Record<Exclude<ThemeId, PaletteId>, ThemeInfo> = {
   lustre: {
     id: 'lustre',
     name: 'Lustre',
@@ -182,6 +186,14 @@ export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
     features: ['Services menu', 'Booking request form', 'Salon story', 'Visit FAQ'],
     premium: true,
   },
+}
+
+export const THEME_INFO: Record<ThemeId, ThemeInfo> = {
+  ...(Object.fromEntries(PALETTE_IDS.map((id) => {
+    const t = PALETTES[id]
+    return [id, { id, name: t.name, industry: t.industry, description: t.description, features: t.features, premium: true }]
+  })) as Record<PaletteId, ThemeInfo>),
+  ...BASE_THEME_INFO,
 }
 
 export interface FaqItem {

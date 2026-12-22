@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { THEME_INFO } from './config'
 import { cleanDoc, defaultDoc } from './doc'
 import { premiumDemoStore, docPhotos } from './demo'
-import { PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
+import { isPalette, photoFolder, PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
+import { PALETTES, contrast, paletteSchemes } from './premium-palettes'
 import type { StoreData } from './data'
 
 const ALL = ['slideshow', 'trust_badges', 'collection_list', 'featured_collection', 'image_with_text', 'featured_product', 'multicolumn', 'image_banner', 'collage', 'rich_text', 'video', 'photo_gallery', 'faq', 'blog_posts', 'newsletter', 'contact_form']
@@ -16,7 +17,7 @@ describe('premium themes', () => {
       expect(THEME_INFO[id].premium).toBe(true)
       const doc = defaultDoc({ title: PREMIUM_DEMO[id].brand, theme: id })
       const types = new Set(doc.templates.home.map((s) => s.type))
-      for (const t of ALL) expect(types, t).toContain(t)
+      for (const t of ALL) expect(types, t).toContain(isPalette(id) && t === 'slideshow' ? 'split_hero' : t)
       expect(doc.templates.about.length).toBeGreaterThan(2)
       expect(doc.templates.contact.map((s) => s.type)).toContain('contact_form')
       // survives cleaning (what gets saved)
@@ -25,12 +26,22 @@ describe('premium themes', () => {
       // every photo is the theme's own and exists in public/
       const photos = docPhotos(doc).filter(Boolean)
       expect(photos.length).toBeGreaterThan(6)
-      for (const u of photos) expect(u).toMatch(new RegExp(`^https://.+/themes/${id}/[a-z0-9-]+\\.jpg$`))
-      for (const f of FILES) expect(existsSync(join(process.cwd(), 'public/themes', id, `${f}.jpg`)), `${id}/${f}`).toBe(true)
+      const folders = new Set(FILES.map((f) => photoFolder(id, f)).concat(id))
+      for (const u of photos) expect([...folders].some((d) => u.includes(`/themes/${d}/`)), u).toBe(true)
+      for (const f of FILES) expect(existsSync(join(process.cwd(), 'public/themes', photoFolder(id, f), `${f}.jpg`)), `${id}/${f}`).toBe(true)
       // no hair words in a non-hair theme
       if (id !== 'tresses' && id !== 'bloom') expect(JSON.stringify(PREMIUM_COPY[id]) + JSON.stringify(PREMIUM_DEMO[id])).not.toMatch(/\bhair|wig|bundle\b/i)
     })
   }
+
+  it('palette themes: readable text on every scheme', () => {
+    for (const [id, t] of Object.entries(PALETTES)) {
+      paletteSchemes(t).forEach(([bg, text, btn, btnText], i) => {
+        expect(contrast(bg, text), `${id} scheme ${i} text`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(btn, btnText), `${id} scheme ${i} button`).toBeGreaterThanOrEqual(3)
+      })
+    }
+  })
 
   it('demo store swaps in the theme brand, products and journal', () => {
     const base = { title: 'Arrow', whatsapp: '1', products: [], collections: [], gallery: [], priceRows: [{}] } as unknown as StoreData

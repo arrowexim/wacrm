@@ -6,17 +6,32 @@
 
 import { MORE_COPY, MORE_DEMO, MORE_IDS } from './premium-more'
 import { BEAUTY_COPY, BEAUTY_DEMO, BEAUTY_IDS } from './premium-beauty'
+import { PALETTE_IDS, PALETTES, paletteCopy, paletteDemo, type PaletteId } from './premium-palettes'
 
 const NEW_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
 /** Every theme is premium: new ones first, then the original nine. */
-export const PREMIUM_IDS = [...NEW_IDS, ...BEAUTY_IDS, ...MORE_IDS] as const
+export const PREMIUM_IDS = [...PALETTE_IDS, ...NEW_IDS, ...BEAUTY_IDS, ...MORE_IDS] as const
 export type PremiumId = (typeof PREMIUM_IDS)[number]
 
 const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/+$/, '')
 
+/** Photos a palette theme has of its own; the rest come from its base theme's set. */
+export const PALETTE_OWN_PHOTOS: Partial<Record<PaletteId, readonly string[]>> = {}
+
+/** Folder a theme's photo file lives in. */
+export function photoFolder(id: PremiumId, file: string): string {
+  if (!(id in PALETTES)) return id
+  const own = PALETTE_OWN_PHOTOS[id as PaletteId] ?? []
+  return own.includes(file) ? id : PALETTES[id as PaletteId].base
+}
+
 /** Absolute link to one of a premium theme's photos (theme sections only keep https links). */
 export function themeImage(id: PremiumId, file: string): string {
-  return `${APP}/themes/${id}/${file}.jpg`
+  return `${APP}/themes/${photoFolder(id, file)}/${file}.jpg`
+}
+
+export function isPalette(id: string): id is PaletteId {
+  return id in PALETTES
 }
 
 export interface DemoProduct {
@@ -316,5 +331,8 @@ const NEW_COPY: Record<(typeof NEW_IDS)[number], PremiumCopy> = {
   },
 }
 
-export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = { ...NEW_DEMO, ...BEAUTY_DEMO, ...MORE_DEMO }
-export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = { ...NEW_COPY, ...BEAUTY_COPY, ...MORE_COPY }
+const BASE_DEMO = { ...NEW_DEMO, ...BEAUTY_DEMO, ...MORE_DEMO }
+const BASE_COPY = { ...NEW_COPY, ...BEAUTY_COPY, ...MORE_COPY }
+const PALETTE_DEMO = paletteDemo(BASE_DEMO)
+export const PREMIUM_DEMO: Record<PremiumId, PremiumDemo> = { ...PALETTE_DEMO, ...BASE_DEMO }
+export const PREMIUM_COPY: Record<PremiumId, PremiumCopy> = { ...paletteCopy(BASE_COPY, BASE_DEMO), ...BASE_COPY }
