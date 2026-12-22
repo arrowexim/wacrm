@@ -31,8 +31,10 @@ describe('SEO & GEO', () => {
     expect(robotsTxt(defaultSeo(), 'https://x/sitemap.xml', false)).toContain('Disallow: /')
     const open = robotsTxt(defaultSeo(), 'https://x/sitemap.xml', true)
     expect(open).toContain('Sitemap: https://x/sitemap.xml')
-    expect(open).not.toContain('GPTBot')
-    expect(robotsTxt({ ...defaultSeo(), ai_crawlers: false }, 'https://x/s', true)).toContain('User-agent: GPTBot\nDisallow: /')
+    // AI training crawlers are always kept out; AI search assistants only when the store says so.
+    expect(open).toContain('User-agent: GPTBot\nDisallow: /')
+    expect(open).not.toContain('OAI-SearchBot')
+    expect(robotsTxt({ ...defaultSeo(), ai_crawlers: false }, 'https://x/s', true)).toContain('User-agent: OAI-SearchBot\nDisallow: /')
   })
   it('builds sitemap and llms.txt', () => {
     const d = store()

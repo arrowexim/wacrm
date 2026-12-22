@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { PROTECTED_PATHS, safeNextPath } from '@/lib/auth/safe-next'
 import { BUYER_PATH, isAppHost } from '@/lib/store/domains'
+import { isAiScraper } from '@/lib/site/ai-scrapers'
 
 // Custom store domains: shop.example.com → the store at /c/<token>.
 // Looked up with the service key (only the token is read) and cached.
@@ -61,12 +62,17 @@ export async function middleware(request: NextRequest) {
     // to the app as before.
     const token = path.startsWith('/api/') || path.startsWith('/_next/') || BUYER_PATH.test(path) ? null : await storeTokenFor(host)
     if (token) {
+      if (path !== '/robots.txt' && isAiScraper(request.headers.get('user-agent'))) return new NextResponse('AI training crawlers are not allowed on this store.', { status: 403 })
       const url = request.nextUrl.clone()
       if (!path.startsWith(`/c/${token}`)) url.pathname = `/c/${token}${path === '/' ? '' : path}`
       const headers = new Headers(request.headers)
       headers.set('x-orchidra-domain', host)
       return NextResponse.rewrite(url, { request: { headers } })
     }
+  }
+  // Store pages on the app's own address (/c/<store>) refuse AI training crawlers too.
+  if (/^\/c\/[^/]+/.test(request.nextUrl.pathname) && !/\/robots\.txt$/.test(request.nextUrl.pathname) && isAiScraper(request.headers.get('user-agent'))) {
+    return new NextResponse('AI training crawlers are not allowed on this store.', { status: 403 })
   }
   let supabaseResponse = NextResponse.next({ request })
 

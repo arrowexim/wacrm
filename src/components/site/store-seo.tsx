@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { Switch } from "@/components/ui/switch";
 import type { StoreContent } from "@/lib/site/content";
-import { AI_BOTS, BUSINESS_TYPES, seoChecks, seoScore, type SeoGeo } from "@/lib/site/seo";
+import { BUSINESS_TYPES, seoChecks, seoScore, type SeoGeo } from "@/lib/site/seo";
+import { AI_SEARCH_BOTS, AI_TRAINING_BOTS } from "@/lib/site/ai-scrapers";
 
 interface Audit { products: number; withDesc: number; withImg: number; posts: number; domain: string | null; enabled?: boolean; storeUrl: string | null }
 type Tab = "health" | "search" | "ai" | "local";
@@ -244,7 +245,7 @@ export function StoreSeo() {
           <div className="flex flex-col gap-4">
             <div className={`${card} flex flex-col gap-3`}>
               <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-[#4f46e5]" /> AI visibility</h2>
-              <Toggle on={seo.ai_crawlers} set={(v) => setSeo({ ai_crawlers: v })} title="Let AI assistants read the store" text="Allows ChatGPT, Claude, Perplexity, Gemini and Apple Intelligence crawlers in robots.txt." />
+              <Toggle on={seo.ai_crawlers} set={(v) => setSeo({ ai_crawlers: v })} title="Let AI assistants read the store" text="Lets ChatGPT search, Claude and Perplexity look up your pages to answer shoppers. Crawlers that copy sites to train AI (GPTBot, CCBot, Bytespider and others) are always blocked." />
               <Toggle on={seo.llms} set={(v) => setSeo({ llms: v })} title="Publish llms.txt" text="A plain summary of your business, products and FAQs that AI tools can read in one go." />
             </div>
             <div className={`${card} flex flex-col gap-3`}>
@@ -276,14 +277,24 @@ export function StoreSeo() {
           </div>
           <div className={`${card} lg:sticky lg:top-4 lg:self-start`}>
             <h2 className="mb-3 font-semibold">AI crawlers</h2>
+            <p className="mb-1.5 text-xs font-medium text-[#6b6280]">AI search (answers shoppers)</p>
             <ul className="flex flex-col gap-1.5 text-sm">
-              {AI_BOTS.map((b) => (
+              {AI_SEARCH_BOTS.map((b) => (
                 <li key={b} className="flex items-center justify-between"><span className="font-mono text-xs">{b}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${seo.ai_crawlers && seo.index ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{seo.ai_crawlers && seo.index ? "Allowed" : "Blocked"}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-[#6b6280]">Applies on your own domain through robots.txt. Blocking them keeps your store out of AI answers.</p>
+            <p className="mb-1.5 mt-4 text-xs font-medium text-[#6b6280]">AI training and scrapers (copy sites)</p>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {AI_TRAINING_BOTS.slice(0, 8).map((b) => (
+                <li key={b} className="flex items-center justify-between"><span className="font-mono text-xs">{b}</span>
+                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">Always blocked</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-[#6b6280]">and {AI_TRAINING_BOTS.length - 8} more.</p>
+            <p className="mt-3 text-xs text-[#6b6280]">AI search applies on your own domain through robots.txt; blocking it keeps your store out of AI answers. Training crawlers are refused on every store page, even if they ignore robots.txt.</p>
           </div>
         </div>
       )}

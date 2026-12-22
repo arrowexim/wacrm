@@ -1,12 +1,11 @@
 // SEO & GEO: search-engine and AI-search settings for a store, and the files
 // built from them (robots.txt, sitemap.xml, llms.txt, JSON-LD).
 import type { StoreData } from './data'
+import { AI_SEARCH_BOTS, AI_TRAINING_BOTS } from './ai-scrapers'
 
 export const BUSINESS_TYPES = ['Online store', 'Local shop', 'Online and local'] as const
 export type BusinessType = (typeof BUSINESS_TYPES)[number]
 
-/** AI crawlers a store can let in or keep out. */
-export const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider'] as const
 
 export interface SeoFaq { q: string; a: string }
 export interface SeoGeo {
@@ -123,8 +122,10 @@ export function robotsTxt(seo: SeoGeo, sitemap: string, ownDomain: boolean): str
     lines.push('User-agent: *', 'Disallow: /', '')
     return lines.join('\n')
   }
+  // Crawlers that copy sites to train AI are always kept out of stores.
+  for (const bot of AI_TRAINING_BOTS) lines.push(`User-agent: ${bot}`, 'Disallow: /', '')
   if (!seo.ai_crawlers) {
-    for (const bot of AI_BOTS) lines.push(`User-agent: ${bot}`, 'Disallow: /', '')
+    for (const bot of AI_SEARCH_BOTS) lines.push(`User-agent: ${bot}`, 'Disallow: /', '')
   }
   lines.push('User-agent: *', 'Allow: /', 'Disallow: /checkout', 'Disallow: /search', '', `Sitemap: ${sitemap}`, '')
   return lines.join('\n')
