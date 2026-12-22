@@ -1471,7 +1471,7 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
 // Scroll-in animation without JavaScript: sections fade up as they enter
 // the screen, where the browser supports scroll-driven animations.
 const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px)}to{opacity:1;transform:none}}
-@supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
+@supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% entry 55%}}}`;
 
 
 // ---------- buyer-guide sections ----------
