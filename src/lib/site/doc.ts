@@ -7,7 +7,7 @@
 // ============================================================
 
 import { cleanHandle, cleanSite, cleanUrl, THEMES, type ThemeId } from './config'
-import { isPalette, isPremium, PREMIUM_COPY, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
+import { isPalette, isPremium, PREMIUM_COPY, PREMIUM_IDS, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
 import { PALETTE_IDS, PALETTE_SECTION_SCHEMES, PALETTES, paletteSchemes, type PaletteId } from './premium-palettes'
 import { fieldDefaults, SECTIONS, TEMPLATE_IDS, type Field, type GroupId, type TemplateId } from './schema'
 
@@ -471,6 +471,8 @@ function premiumHome(id: PremiumId): Section[] {
   const catImg = (cat: string) => img(`p${PREMIUM_DEMO[id].products.findIndex((x) => x.category === cat) + 1}`)
   const dark = id === 'ember' || id === 'kinetic'
   const pal = isPalette(id) ? PALETTES[id] : null
+  // Each theme gets its own look for the buyer-guide sections, in turn.
+  const look = <T,>(opts: T[]): T => opts[Math.max(0, PREMIUM_IDS.indexOf(id)) % opts.length]
   const hero = pal
     ? makeSection('split_hero', { scheme: 1, frame: pal.serif ? 'Arch' : 'Glow' }, pal.hero.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), eyebrow: x.eyebrow, heading: x.heading, accent: x.accent, text: x.text, button_label: x.button, button_link: '/collections/all' } })))
     : makeSection('slideshow', { height: 'Large', overlay: dark ? 45 : 30 }, c.slides.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), heading: x.heading, text: x.text, button_label: x.button, button_link: '/collections/all' } })))
@@ -479,7 +481,13 @@ function premiumHome(id: PremiumId): Section[] {
     makeSection('trust_badges', { columns: 4, scheme: dark ? 1 : 4 }, c.badges.map(([v, l]) => badge(v, l))),
     makeSection('collection_list', { heading: c.categories, columns: Math.min(4, Math.max(2, cats.length)), count: 8 }, cats.slice(0, 4).map((cat) => ({ type: 'collection', settings: { collection: collectionHandle(cat), image: catImg(cat) } }))),
     makeSection('featured_collection', { heading: c.best, count: 6, columns: 3 }),
+    makeSection('style_guide', { eyebrow: 'Find your match', heading: 'Which one is right for you?', layout: look(['Cards', 'Circles', 'Strip']) }, PREMIUM_DEMO[id].products.slice(0, 4).map((x, i) => ({ type: 'style', settings: { title: x.name, text: x.description.split('. ')[0].replace(/\.$/, '') + '.', image: img(`p${i + 1}`), tag: i === 0 ? 'Bestseller' : '', link: `/collections/${collectionHandle(x.category)}` } }))),
     makeSection('image_with_text', { image: img('story'), placement: 'Image first', align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text), btn(c.story.button, '/pages/about', 'Outline')]),
+    makeSection('process_steps', { eyebrow: 'How we work', heading: 'From our hands to yours', layout: look(['Timeline', 'Cards', 'Big numbers']), image: look(['Timeline', 'Cards', 'Big numbers']) === 'Timeline' ? img('feature') : '', scheme: dark ? 1 : 0 }, [
+      { type: 'step', settings: { title: 'Chosen with care', text: 'We pick every material ourselves and turn away what is not good enough.' } },
+      { type: 'step', settings: { title: 'Made and checked', text: 'Each piece is finished and checked by hand before it is packed.' } },
+      { type: 'step', settings: { title: 'Packed for the journey', text: 'Wrapped with care and sent on its way to you.' } },
+    ]),
     makeSection('featured_product', { heading: c.spotlight, media: 'Left' }, [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }, { type: 'description' }]),
     makeSection('multicolumn', { heading: c.columnsHeading, columns: 3, image_ratio: id === 'verdant' || id === 'hearth' ? 'Round' : 'Square' }, c.columns.map(([t, x], i) => ({ type: 'column', settings: { title: t, text: x, image: img(`p${i + 1}`) } }))),
     makeSection('image_banner', { image: img('hero-2'), height: 'Medium', overlay: 35, scheme: 1 }, [h(c.slides[1].heading, 'Large'), p(c.slides[1].text), btn(c.slides[1].button, '/collections/all')]),
@@ -489,13 +497,14 @@ function premiumHome(id: PremiumId): Section[] {
       { type: 'image', settings: { image: img('p5'), caption: PREMIUM_DEMO[id].products[4].name, link: '/collections/all' } },
     ]),
     makeSection('rich_text', { align: 'Center', pad_top: 64, pad_bottom: 64 }, [h(c.about.heading, 'Small'), p(c.about.text), btn(c.story.button, '/pages/about', 'Outline')]),
-    makeSection('featured_collection', { heading: c.fresh, count: 8, columns: 4 }),
+    makeSection('collection_tabs', { heading: c.fresh, count: 8, columns: 4 }),
+    makeSection('wholesale_invite', { layout: look(['Band', 'Split', 'Card']), image: img('hero'), scheme: look(['Band', 'Split', 'Card']) === 'Band' ? 2 : dark ? 1 : 4 }),
     makeSection('image_with_text', { image: img('feature'), placement: 'Image second', align: 'Left', scheme: dark ? 1 : 4 }, [h(c.feature.heading), p(c.feature.text), btn(c.feature.button, '/collections/all')]),
     makeSection('video', { heading: c.video.heading, cover: img('hero'), description: c.video.text }),
     makeSection('photo_gallery', { heading: c.gallery, columns: 4 }),
     makeSection('faq', { heading: c.faqHeading }, c.faq.map(([a, b]) => q(a, b))),
     makeSection('blog_posts', { heading: c.journal, count: 3 }),
-    makeSection('newsletter', { heading: c.newsletter.heading, text: c.newsletter.text, scheme: dark ? 1 : 4 }),
+    makeSection('newsletter', { heading: c.newsletter.heading, text: c.newsletter.text, whatsapp: true, scheme: dark ? 1 : 4 }),
     makeSection('contact_form', { heading: c.contact.heading, text: c.contact.text }),
   ]
 }

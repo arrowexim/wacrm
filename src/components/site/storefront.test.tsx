@@ -19,6 +19,20 @@ const data = (doc = defaultDoc({ title: 'ARROW EXIM' })): StoreData => ({
 })
 
 describe('Storefront', () => {
+  it('renders the buyer-guide sections in every premium theme', () => {
+    for (const theme of ['tresses', 'couture', 'hearth'] as const) {
+      const d = data(defaultDoc({ title: 'Shop', theme }))
+      const html = renderToStaticMarkup(<Storefront data={d} template="home" base="/c/tok" />)
+      expect(html, theme).toContain('Which one is right for you?')
+      expect(html, theme).toContain('From our hands to yours')
+      expect(html, theme).toContain('Buy wholesale')
+      expect(html, theme).toContain('Message us on WhatsApp')
+    }
+  })
+  it('sends the wholesale invite to the wholesale page when the store has one', () => {
+    const d = { ...data(defaultDoc({ title: 'Shop', theme: 'tresses' })), wholesale: true }
+    expect(renderToStaticMarkup(<Storefront data={d} template="home" base="/c/tok" />)).toContain('href="/c/tok/wholesale"')
+  })
   it('shows filters and sort on a collection with several products', () => {
     const d = data()
     d.products = [

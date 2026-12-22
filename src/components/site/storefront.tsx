@@ -498,6 +498,14 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         </Wrap>
       );
     }
+    case "style_guide":
+      return <StyleGuide sec={sec} ctx={ctx} />;
+    case "process_steps":
+      return <ProcessSteps sec={sec} ctx={ctx} />;
+    case "wholesale_invite":
+      return <WholesaleInvite sec={sec} ctx={ctx} />;
+    case "collection_tabs":
+      return <CollectionTabs sec={sec} ctx={ctx} />;
     case "collage": {
       const tiles = sec.blocks.filter((b) => b.on).slice(0, 3);
       if (!tiles.length) return null;
@@ -1449,6 +1457,12 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
           </form>
         )}
         {err && <p role="alert" className="m-0 text-sm" style={{ color: "#e5484d" }}>{err}</p>}
+        {news && st.whatsapp === true && waLink(ctx, "Hi!") && (
+          <p className="m-0 text-sm opacity-85">
+            {ctx.t("Prefer chat?")}{" "}
+            <a href={waLink(ctx, "Hi!")!} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4" style={{ color: "inherit" }}>{ctx.t("Message us on WhatsApp")}</a>
+          </p>
+        )}
       </div>
     </Wrap>
   );
@@ -1458,6 +1472,230 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
 // the screen, where the browser supports scroll-driven animations.
 const SITE_CSS = `@keyframes site-fade{from{opacity:.0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @supports (animation-timeline: view()){@media (prefers-reduced-motion: no-preference){.site-anim > section{animation:site-fade linear both;animation-timeline:view();animation-range:entry 0% cover 18%}}}`;
+
+
+// ---------- buyer-guide sections ----------
+
+function Eyebrow({ text }: { text: string }) {
+  if (!text) return null;
+  return <span className="text-xs font-semibold uppercase tracking-[0.2em] opacity-70">{text}</span>;
+}
+
+/** Textures, finishes or styles side by side: cards, circles or a scrolling strip. */
+function StyleGuide({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const items = sec.blocks.filter((b) => b.on && (s(b.settings.title) || ctx.editor));
+  if (!items.length) return null;
+  const layout = s(st.layout) || "Cards";
+  const tile = (b: Block) => {
+    const img = s(b.settings.image);
+    const tag = s(b.settings.tag);
+    if (layout === "Circles") {
+      return (
+        <a key={b.id} href={href(ctx, s(b.settings.link) || "/collections/all")} className="group flex flex-col items-center gap-3 text-center no-underline" style={{ color: "var(--text)" }}>
+          <span className="relative block aspect-square w-full max-w-44 overflow-hidden rounded-full" style={{ background: img ? `${cssUrl(img)} center/cover` : "var(--gradient)", boxShadow: "0 0 0 1px var(--border), 0 0 0 6px var(--bg), 0 0 0 7px var(--btn)" }}>
+            {tag && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 text-[10px] font-semibold uppercase" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{tag}</span>}
+          </span>
+          <span className="text-base font-semibold group-hover:underline" style={HEAD_STYLE}>{s(b.settings.title)}</span>
+          {s(b.settings.text) && <span className="max-w-48 text-sm opacity-75">{s(b.settings.text)}</span>}
+        </a>
+      );
+    }
+    return (
+      <a key={b.id} href={href(ctx, s(b.settings.link) || "/collections/all")} className={`group relative flex flex-col overflow-hidden no-underline ${layout === "Strip" ? "w-64 shrink-0 snap-start" : ""}`} style={{ color: "var(--text)", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
+        <span className="block aspect-[4/5] w-full overflow-hidden" style={{ background: "var(--gradient)" }}>
+          {img && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          )}
+        </span>
+        {tag && <span className="absolute left-3 top-3 px-2 py-1 text-[11px] font-semibold uppercase" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{tag}</span>}
+        <span className="flex flex-col gap-1 p-4">
+          <span className="flex items-center justify-between gap-2 text-lg" style={HEAD_STYLE}>{s(b.settings.title)}<span aria-hidden className="text-sm transition-transform group-hover:translate-x-1">→</span></span>
+          {s(b.settings.text) && <span className="text-sm opacity-75">{s(b.settings.text)}</span>}
+        </span>
+      </a>
+    );
+  };
+  return (
+    <Wrap>
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Eyebrow text={s(st.eyebrow)} />
+          <Heading text={s(st.heading)} size="Medium" />
+          <Rich text={s(st.text)} ctx={ctx} className="max-w-2xl opacity-80" />
+        </div>
+        {layout === "Strip" ? (
+          <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2">{items.map(tile)}</div>
+        ) : (
+          <div className={`grid gap-6 ${layout === "Circles" ? "grid-cols-2 @3xl:grid-cols-4 justify-items-center" : "grid-cols-2 @3xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"}`} style={{ "--cols": Math.min(4, items.length) } as CSSProperties}>
+            {items.map(tile)}
+          </div>
+        )}
+      </div>
+    </Wrap>
+  );
+}
+
+/** Numbered steps: a timeline, cards or big numbers, with an optional photo. */
+function ProcessSteps({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const steps = sec.blocks.filter((b) => b.on && (s(b.settings.title) || ctx.editor));
+  if (!steps.length) return null;
+  const layout = s(st.layout) || "Timeline";
+  const img = s(st.image);
+  const num = (i: number) => String(i + 1).padStart(2, "0");
+  const list =
+    layout === "Cards" ? (
+      <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 @2xl:grid-cols-2 @4xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": img ? 2 : Math.min(4, steps.length) } as CSSProperties}>
+        {steps.map((b, i) => (
+          <li key={b.id} className="flex flex-col gap-3 p-6" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
+            <span className="grid h-10 w-10 place-items-center text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "999px" }}>{i + 1}</span>
+            <h3 className="m-0 text-lg" style={HEAD_STYLE}>{s(b.settings.title)}</h3>
+            <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-80" />
+          </li>
+        ))}
+      </ol>
+    ) : layout === "Big numbers" ? (
+      <ol className="m-0 grid list-none grid-cols-1 gap-8 p-0 @2xl:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]" style={{ "--cols": img ? 1 : Math.min(4, steps.length) } as CSSProperties}>
+        {steps.map((b, i) => (
+          <li key={b.id} className="flex flex-col gap-2 pt-4" style={{ borderTop: "2px solid var(--btn)" }}>
+            <span className="text-5xl leading-none opacity-90" style={HEAD_STYLE}>{num(i)}</span>
+            <h3 className="m-0 text-lg" style={HEAD_STYLE}>{s(b.settings.title)}</h3>
+            <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-80" />
+          </li>
+        ))}
+      </ol>
+    ) : (
+      <ol className="relative m-0 flex list-none flex-col gap-8 p-0 pl-10">
+        <span aria-hidden className="absolute bottom-2 left-[15px] top-2 w-px" style={{ background: "var(--border)" }} />
+        {steps.map((b, i) => (
+          <li key={b.id} className="relative flex flex-col gap-1">
+            <span className="absolute -left-10 top-0 grid h-8 w-8 place-items-center text-xs font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "999px" }}>{i + 1}</span>
+            <h3 className="m-0 text-lg" style={HEAD_STYLE}>{s(b.settings.title)}</h3>
+            <Rich text={s(b.settings.text)} ctx={ctx} className="text-sm opacity-80" />
+          </li>
+        ))}
+      </ol>
+    );
+  return (
+    <Wrap>
+      <div className={`grid items-center gap-10 ${img ? "@3xl:grid-cols-2" : ""}`}>
+        {img && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover" style={{ borderRadius: "var(--radius)" }} />
+        )}
+        <div className="flex flex-col gap-8">
+          <div className={`flex flex-col gap-2 ${img ? "" : "items-center text-center"}`}>
+            <Eyebrow text={s(st.eyebrow)} />
+            <Heading text={s(st.heading)} size="Medium" />
+            <Rich text={s(st.text)} ctx={ctx} className="max-w-2xl opacity-80" />
+          </div>
+          {list}
+        </div>
+      </div>
+    </Wrap>
+  );
+}
+
+/** Invite trade buyers: the store's wholesale page when it has one, else WhatsApp. */
+function WholesaleInvite({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const target = ctx.data.wholesale ? href(ctx, "/wholesale") : waLink(ctx, "Hi, I'd like to buy wholesale.");
+  if (!target && !ctx.editor) return null;
+  const perks = s(st.perks).split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 6);
+  const layout = s(st.layout) || "Band";
+  const img = s(st.image);
+  const ext = !ctx.data.wholesale;
+  const cta = (
+    <a href={target ?? "#"} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-12 items-center justify-center gap-2 self-start px-7 text-sm font-semibold no-underline" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+      {s(st.button) || ctx.t("Apply for wholesale")} <span aria-hidden>→</span>
+    </a>
+  );
+  const words = (
+    <div className="flex flex-col gap-4">
+      <Eyebrow text={s(st.eyebrow)} />
+      <Heading text={s(st.heading)} size="Large" />
+      <Rich text={s(st.text)} ctx={ctx} className="max-w-xl opacity-85" />
+      {perks.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+          {perks.map((x) => <li key={x} className="flex items-center gap-2"><span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center text-[10px]" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "999px" }}>✓</span>{x}</li>)}
+        </ul>
+      )}
+      {cta}
+    </div>
+  );
+  if (layout === "Split") {
+    return (
+      <Wrap>
+        <div className="grid items-center gap-10 @3xl:grid-cols-2">
+          <div className="aspect-[5/4] w-full overflow-hidden" style={{ background: img ? `${cssUrl(img)} center/cover` : "var(--gradient)", borderRadius: "var(--radius)" }} />
+          {words}
+        </div>
+      </Wrap>
+    );
+  }
+  if (layout === "Card") {
+    return (
+      <Wrap>
+        <div className="grid gap-8 p-8 @3xl:grid-cols-[1.3fr_1fr] @3xl:p-12" style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "calc(var(--radius) * 2)" }}>
+          {words}
+          <div className="hidden items-center justify-center @3xl:flex">
+            <span className="text-[7rem] leading-none opacity-15" style={HEAD_STYLE} aria-hidden>B2B</span>
+          </div>
+        </div>
+      </Wrap>
+    );
+  }
+  return (
+    <Wrap>
+      <div className="flex flex-col items-start justify-between gap-8 @3xl:flex-row @3xl:items-center">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <Eyebrow text={s(st.eyebrow)} />
+          <Heading text={s(st.heading)} size="Large" />
+          <Rich text={s(st.text)} ctx={ctx} className="opacity-85" />
+          {perks.length > 0 && <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-sm opacity-90">{perks.map((x) => <span key={x}>✓ {x}</span>)}</p>}
+        </div>
+        {cta}
+      </div>
+    </Wrap>
+  );
+}
+
+/** Products from a few collections, with tabs. */
+function CollectionTabs({ sec, ctx }: { sec: Section; ctx: Ctx }) {
+  const st = sec.settings;
+  const fromBlocks = sec.blocks.filter((b) => b.on).map((b) => ({ handle: s(b.settings.collection) || "all", label: s(b.settings.label) }));
+  const tabs = (fromBlocks.length ? fromBlocks : ctx.data.collections.slice(0, 4).map((c) => ({ handle: c.handle, label: "" })))
+    .map((t) => ({ ...t, label: t.label || (t.handle === "all" ? ctx.t("All") : ctx.data.collections.find((c) => c.handle === t.handle)?.name ?? t.handle) }))
+    .filter((t) => t.handle === "all" || ctx.data.products.some((p) => p.handle === t.handle));
+  const [at, setAt] = useState(0);
+  if (!tabs.length) return null;
+  const cur = tabs[Math.min(at, tabs.length - 1)];
+  const list = ctx.data.products.filter((p) => cur.handle === "all" || p.handle === cur.handle).slice(0, n(st.count, 4));
+  return (
+    <Wrap>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <Heading text={s(st.heading)} size="Medium" />
+          {tabs.length > 1 && (
+            <div role="tablist" className="flex flex-wrap justify-center gap-2">
+              {tabs.map((t, i) => (
+                <button key={t.handle + i} type="button" role="tab" aria-selected={t === cur} onClick={() => setAt(i)} className="min-h-10 px-4 text-sm" style={t === cur ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)", border: "1px solid var(--btn)" } : { border: "1px solid var(--border)", color: "var(--text)", background: "transparent", borderRadius: "var(--btn-radius)" }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <Grid cols={n(st.columns, 4)} className="gap-x-4 gap-y-8">
+          {list.map((p) => <ProductCard key={p.id} p={p} ctx={ctx} />)}
+        </Grid>
+        <div className="flex justify-center"><Btn label="View all" link={`/collections/${cur.handle}`} outline ctx={ctx} /></div>
+      </div>
+    </Wrap>
+  );
+}
 
 // ---------- page ----------
 

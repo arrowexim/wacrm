@@ -318,9 +318,10 @@ function rebrand<T>(value: T, from: string, to: string): T {
 
 /** Colour scheme of each home section, in premiumHome's order, so the palette runs down the whole page. */
 export const PALETTE_SECTION_SCHEMES: Record<string, number[]> = {
-  // split_hero, trust_badges, collection_list, featured_collection, image_with_text, featured_product, multicolumn,
-  // image_banner, collage, rich_text, featured_collection, image_with_text, video, photo_gallery, faq, blog_posts, newsletter, contact_form
-  home: [1, 2, 0, 0, 4, 3, 0, 1, 0, 2, 4, 3, 0, 4, 0, 0, 2, 3],
+  // split_hero, trust_badges, collection_list, featured_collection, style_guide, image_with_text, process_steps,
+  // featured_product, multicolumn, image_banner, collage, rich_text, collection_tabs, wholesale_invite, image_with_text,
+  // video, photo_gallery, faq, blog_posts, newsletter, contact_form
+  home: [1, 2, 0, 0, 0, 4, 0, 3, 0, 1, 0, 2, 4, 1, 3, 0, 4, 0, 0, 2, 3],
 }
 
 export function paletteDemo(base: Record<string, PremiumDemo>): Record<PaletteId, PremiumDemo> {
