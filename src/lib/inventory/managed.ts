@@ -19,6 +19,16 @@ export async function managedVariantIds(db: Db, accountId: string, ids: string[]
 }
 
 /**
+ * Whole units a buyer can still order of an option with stock, or null when
+ * there is no number to go by. Zero or less says nothing by itself: it is
+ * "sold out" only for a tracked option (soldOutIds).
+ */
+export function unitsLeft(qty: unknown): number | null {
+  const n = Number(qty)
+  return n > 0 ? Math.floor(n) : null
+}
+
+/**
  * The options that are sold out (of `only`, or the whole account): their stock is tracked and
  * none is left. Tracked means the owner (or a connected shop) has put a
  * number on it: a purchase, production, count or adjustment. A sale or a

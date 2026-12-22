@@ -80,6 +80,16 @@ describe('sold-out products', () => {
     expect(page).not.toContain('Add to order')
     expect(page).toContain('Ask on WhatsApp')
   })
+  it('let a buyer pick no more than what is left', () => {
+    const d = data()
+    const page = (left?: number) => renderToStaticMarkup(<Storefront data={d} template="product" product={{ ...d.products[0], options: [{ id: 'v1', name: 'Standard', price: 5, left }] }} base="/c/tok" />)
+    expect(page(1)).toContain('1 in stock')
+    expect(page(1)).toMatch(/<button[^>]*aria-label="More"[^>]*disabled=""/)
+    for (const free of [page(5), page()]) {
+      expect(free).not.toContain('in stock')
+      expect(free).not.toMatch(/<button[^>]*aria-label="More"[^>]*disabled=""/)
+    }
+  })
   it('stay on sale while one option is left', () => {
     expect(render(true, 'home')).not.toContain('Sold out')
     expect(render(true, 'product')).toContain('Add to order')

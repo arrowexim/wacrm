@@ -902,13 +902,16 @@ function ImageWithText({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boo
 
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
   const p = product ?? ctx.product;
-  const { add } = useBasket();
+  const { add, lines } = useBasket();
   // Start on the first option that can be ordered.
   const [opt, setOpt] = useState(() => Math.max(0, p?.options.findIndex((x) => !x.soldOut) ?? 0));
-  const [qty, setQty] = useState(1);
+  const [picked, setQty] = useState(1);
   if (!p) return <Wrap><p className="m-0 text-sm opacity-70">This page shows a product. Add products in Products & stock to see one here.</p></Wrap>;
   const o = p.options[Math.min(opt, p.options.length - 1)];
   const right = sec.settings.media === "Right";
+  // Counted stock, less what is already in the basket.
+  const room = o.left === undefined ? 999 : Math.max(0, o.left - (lines.find((l) => l.key === `cat:${o.id}`)?.qty ?? 0));
+  const qty = Math.max(1, Math.min(picked, room));
   const label = p.options.length > 1 ? `${p.name} (${o.name})` : p.name;
   const wa = waLink(ctx, o.soldOut ? `Hi, ${label} is sold out in your store. When will it be back?` : `Hi, I'd like to order:\n${qty} x ${label}\nPlease send me the total with shipping.`);
   return (
@@ -950,10 +953,11 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                       <div className="flex items-center" style={{ border: "1px solid var(--border)" }}>
                         <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>−</button>
                         <span className="w-10 text-center" aria-live="polite">{qty}</span>
-                        <button type="button" aria-label="More" onClick={() => setQty(Math.min(999, qty + 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>+</button>
+                        <button type="button" aria-label="More" disabled={qty >= room} onClick={() => setQty(Math.min(room, qty + 1))} className="size-11 border-0 bg-transparent text-lg disabled:cursor-not-allowed disabled:opacity-30" style={{ color: "var(--text)" }}>+</button>
                       </div>
+                      {o.left !== undefined && qty >= room && <span className="text-sm opacity-80" role="status">{o.left} {ctx.t("in stock")}</span>}
                     </div>}
-                    {ctx.doc.theme.basket && <button type="button" disabled={o.soldOut} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+                    {ctx.doc.theme.basket && <button type="button" disabled={o.soldOut || room < 1} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
                       {ctx.t(o.soldOut ? "Sold out" : "Add to order")}
                     </button>}
                     {sec.settings.whatsapp !== false && wa && (

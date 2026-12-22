@@ -11,7 +11,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { soldOutIds } from '@/lib/inventory/managed'
+import { soldOutIds, unitsLeft } from '@/lib/inventory/managed'
 import { usdPrice, type StoreRate } from '@/lib/site/markets'
 import { CATALOG_CODE, type OrderInput } from './pricing'
 
@@ -117,10 +117,10 @@ export function pricedOptions<T extends { price: number | null }>(options: T[], 
   return Number(productPrice) > 0 ? options.map((v) => ({ ...v, price: Number(productPrice) })) : []
 }
 
-/** A tracked option with none left. */
+/** A tracked option with none left, or fewer than the buyer wants. */
 export class SoldOutError extends Error {
-  constructor(label: string) {
-    super(`${label} is sold out. Please remove it from your basket.`)
+  constructor(label: string, left = 0) {
+    super(left > 0 ? `Only ${left} left of ${label}. Please order ${left === 1 ? '1' : `${left} or fewer`}.` : `${label} is sold out. Please remove it from your basket.`)
   }
 }
 
@@ -141,7 +141,7 @@ export function catalogUnits(productName: string, optionName: string): number {
  * price, so the bot can never invoice a made-up item. Prices in another
  * currency are converted to US dollars with the store's own rates; without
  * a rate the item is not for sale. With `stock`, tracked options with none
- * left are refused too (the store checkout; the owner's bot still quotes them).
+ * left, or fewer than ordered, are refused too (the store checkout; the owner's bot still quotes them).
  */
 export async function resolveCatalogItems(db: SupabaseClient, accountId: string, order: OrderInput, rates: StoreRate[] = [], opts: { stock?: boolean } = {}): Promise<OrderInput> {
   const items = await Promise.all(
@@ -151,17 +151,19 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Catalog item without a valid variant_id')
       const { data } = await db
         .from('product_variants')
-        .select('id, name, price, products!inner(name, price, active, category, account_id, price_currency, product_variants(id, price))')
+        .select('id, name, price, qty, products!inner(name, price, active, category, account_id, price_currency, product_variants(id, price))')
         .eq('id', id)
         .eq('account_id', accountId)
         .maybeSingle()
-      const row = data as unknown as { name: string; products: { name: string; price: number | null; active: boolean; category: string | null; price_currency: string | null; product_variants: { id: string; price: number | null }[] } } | null
+      const row = data as unknown as { name: string; qty?: number | null; products: { name: string; price: number | null; active: boolean; category: string | null; price_currency: string | null; product_variants: { id: string; price: number | null }[] } } | null
       const own = row?.products ? pricedOptions(row.products.product_variants ?? [], row.products.price).find((v) => v.id === id) : undefined
       const unitPrice = own ? usdPrice(own.price, row?.products?.price_currency, rates) : null
       if (!row || !row.products?.active || unitPrice === null) throw new Error(`Catalog option ${id} not found or not for sale`)
       if (MARKETPLACE_CATEGORIES.includes(row.products.category ?? '')) throw new Error('Marketplace listing cannot be invoiced directly')
-      if (opts.stock && (await soldOutIds(db, accountId, [id])).has(id)) {
-        throw new SoldOutError(row.name === 'Default' ? row.products.name : `${row.products.name} (${row.name})`)
+      if (opts.stock) {
+        const label = row.name === 'Default' ? row.products.name : `${row.products.name} (${row.name})`
+        const left = unitsLeft(row.qty)
+        if (left === null ? (await soldOutIds(db, accountId, [id])).has(id) : Number(it.qty) > left) throw new SoldOutError(label, left ?? 0)
       }
       return {
         product: CATALOG_CODE,

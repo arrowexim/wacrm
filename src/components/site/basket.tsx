@@ -18,6 +18,8 @@ interface Line {
   length?: number;
   qty: number;
   unit: number;
+  /** Most that can be ordered (counted stock). */
+  max?: number;
 }
 interface Basket {
   lines: Line[];
@@ -42,9 +44,9 @@ export function BasketProvider({ children, whatsapp, accent, accentText, contain
       add: (l, qty = 1) =>
         setLines((cur) => {
           const i = cur.findIndex((x) => x.key === l.key);
-          if (i === -1) return [...cur, { ...l, qty }];
+          if (i === -1) return [...cur, { ...l, qty: Math.min(l.max ?? 999, qty) }];
           const next = [...cur];
-          next[i] = { ...next[i], qty: Math.min(999, next[i].qty + qty) };
+          next[i] = { ...next[i], qty: Math.min(l.max ?? 999, 999, next[i].qty + qty) };
           return next;
         }),
       remove: (key) => setLines((cur) => cur.filter((x) => x.key !== key)),

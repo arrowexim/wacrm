@@ -81,6 +81,14 @@ describe('what the store shows can be bought', () => {
     expect((await resolveCatalogItems(withStock([]), 'acc', order, [], { stock: true })).items[0].catalog).toMatchObject({ unitPrice: 24.5 })
     expect((await resolveCatalogItems(withStock([ID]), 'acc', order)).items[0].catalog).toMatchObject({ unitPrice: 24.5 })
   })
+  it('refuses more than what is left in the store checkout only', async () => {
+    const order = (qty: number) => ({ items: [{ product: 'catalog', variant_id: ID, qty }], shipping: 'standard' as const })
+    const left = (qty: number) => db({ ...row({ product: 24.5 }), qty })
+    await expect(resolveCatalogItems(left(2), 'acc', order(3), [], { stock: true })).rejects.toThrow('Only 2 left of Mug. Please order 2 or fewer.')
+    await expect(resolveCatalogItems(left(1.5), 'acc', order(2), [], { stock: true })).rejects.toThrow('Only 1 left of Mug. Please order 1.')
+    expect((await resolveCatalogItems(left(2), 'acc', order(2), [], { stock: true })).items[0].qty).toBe(2)
+    expect((await resolveCatalogItems(left(2), 'acc', order(3))).items[0].qty).toBe(3)
+  })
   it('gives every size the product price', () => {
     expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: null }], 10).map((v) => v.price)).toEqual([10, 10])
     expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: 12 }], 10).map((v) => v.id)).toEqual(['m'])

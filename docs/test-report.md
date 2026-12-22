@@ -40,6 +40,7 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 | 31 | Ads | A budget for an ad account in a currency without cents (such as yen) was sent to Meta 100 times too high. | Found in the code. | High | Yes |
 | 32 | Store orders | An order paid on the store does not lower the stock count, so a product only becomes "Sold out" when the stock is changed by hand or by a connected shop. | Found in the code. | High | Yes, checked live (migration 125 is run). A paid order lowers counted stock; a cancelled or refunded one puts back exactly what it took. Tested on a separate Postgres with 200 orders confirmed at the same moment |
 | 33 | Store orders | A paid order could not be cancelled or marked refunded anywhere in the app. | Online store → Orders → open a paid order. | Medium | Yes, checked live. "Mark as refunded" and "Cancel order" buttons (admins). They do not send money back |
+| 34 | Store checkout | A buyer could order more than what was left, for example 5 when 2 remained. | Order more than the stock of a counted product. | Medium | Yes. The product page stops at the stock, and the checkout refuses more ("Only 2 left of ..."). Products that are not counted have no limit |
 
 ## Decisions made (22 December 2026)
 
@@ -49,6 +50,7 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 4. Passwords need at least 8 characters everywhere.
 5. The home page counts its tool cards: 14.
 6. A paid store order lowers the stock, and a cancelled or refunded one puts it back, only for products whose stock is counted.
+7. Buyers cannot order more than what is left of a counted product.
 
 ## Decisions needed
 

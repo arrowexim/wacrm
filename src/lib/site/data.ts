@@ -9,7 +9,7 @@ import { MARKETPLACE_CATEGORIES, pricedOptions } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
 import { rateSet, storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
-import { soldOutIds } from '@/lib/inventory/managed'
+import { soldOutIds, unitsLeft } from '@/lib/inventory/managed'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export interface PriceRow {
@@ -25,8 +25,8 @@ export interface StoreProduct {
   category: string | null
   handle: string | null
   description: string
-  /** soldOut: stock is tracked and none is left (shown, but can't be ordered). */
-  options: { id: string; name: string; price: number; soldOut?: boolean }[]
+  /** soldOut: stock is tracked and none is left (shown, but can't be ordered). left: how many can be ordered. */
+  options: { id: string; name: string; price: number; soldOut?: boolean; left?: number }[]
 }
 export interface StoreData {
   title: string
@@ -63,7 +63,7 @@ interface ProductRow {
   image_url: string | null
   price: number | null
   price_currency: string | null
-  product_variants: { id: string; name: string; price: number | null; position: number | null }[]
+  product_variants: { id: string; name: string; price: number | null; position: number | null; qty?: number | null }[]
 }
 
 /**
@@ -76,7 +76,7 @@ async function storeProducts(db: SupabaseClient, accountId: string): Promise<{ d
   for (let from = 0; from < 5000; from += 1000) {
     const { data, error } = await db
       .from('products')
-      .select('id, name, category, description, image_url, price, price_currency, external_key, product_variants(id, name, price, position)')
+      .select('id, name, category, description, image_url, price, price_currency, external_key, product_variants(id, name, price, position, qty)')
       .eq('account_id', accountId)
       .eq('active', true)
       .order('name')
@@ -116,6 +116,10 @@ export async function loadStore(
     console.error('[store] stock check failed:', e)
     return new Set<string>()
   })
+  const stockOf = (qty: unknown) => {
+    const left = unitsLeft(qty)
+    return left === null ? {} : left > 0 ? { left } : { soldOut: true }
+  }
   const products: StoreProduct[] = ((prods ?? []) as ProductRow[])
     .filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
     .map((p) => {
@@ -123,7 +127,7 @@ export async function loadStore(
       // Stores show US dollars: other currencies are converted with the store's own rates.
       let options = pricedOptions(variants, p.price).flatMap((v) => {
         const price = usdPrice(v.price, p.price_currency, rates)
-        return price === null ? [] : [{ id: v.id, name: !v.name || v.name === 'Default' ? 'Standard' : v.name, price, ...(soldOut.has(v.id) ? { soldOut: true } : {}) }]
+        return price === null ? [] : [{ id: v.id, name: !v.name || v.name === 'Default' ? 'Standard' : v.name, price, ...(soldOut.has(v.id) ? { soldOut: true } : stockOf(v.qty)) }]
       })
       // Lengths and sizes ("10 inch", "16\"") read best in number order.
       const num = (x: string) => Number(/^\s*(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? NaN)
