@@ -34,7 +34,7 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 | 25 | Help | "1 options" on guide cards. | Open Help. | Low | Yes |
 | 26 | Sign up | Sign-up and password reset accept 6 characters; Settings asks for 8. | Compare the forms. | Low | No: your decision |
 | 27 | Home page | Says "13 tools" but shows 14 cards. The sharing pictures also say 13. | Open `/`. | Low | No: your decision |
-| 28 | Store themes | The 18 new palette themes have no photos yet (404). The photos are on the computer but not committed. | Store → Themes. | Medium | No: part of that separate work |
+| 28 | Store themes | The 18 new palette themes had no photos of their own (404). | Store → Themes. | Medium | Yes: photos added |
 | 29 | Hosting | One request returned "503 Service Unavailable". | Not repeatable. | Watch | No: needs the hosting logs |
 
 ## Decisions needed

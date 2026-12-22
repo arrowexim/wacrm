@@ -16,7 +16,7 @@ export type PremiumId = (typeof PREMIUM_IDS)[number]
 const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/+$/, '')
 
 /** Photos a palette theme has of its own; the rest come from its base theme's set. */
-export const PALETTE_OWN_PHOTOS: Partial<Record<PaletteId, readonly string[]>> = {}
+export const PALETTE_OWN_PHOTOS: Partial<Record<PaletteId, readonly string[]>> = Object.fromEntries(PALETTE_IDS.map((id) => [id, ['hero']]))
 
 /** Folder a theme's photo file lives in. */
 export function photoFolder(id: PremiumId, file: string): string {
