@@ -63,7 +63,7 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
   payglocal: {
     id: 'payglocal', site: 'payglocal.in', name: 'PayGlocal', checkoutLabel: 'Card, Apple Pay, Google Pay or UPI (PayGlocal)', tagline: 'Built for Indian exporters: international cards, Apple Pay, Google Pay and local methods, paid out to your Indian bank.',
     fees: "PayGlocal's own fees apply.", region: 'Worldwide', color: '#1D4ED8', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'SGD', 'AED', 'CHF', 'JPY', 'NZD', 'HKD', 'SAR', 'INR'], defaultCurrency: 'USD',
-    keyIdLabel: 'Merchant ID', secretLabel: 'API key', secretHint: 'From PayGlocal Control Center (GCC) → API keys. A private key file works too.', keysUrl: 'https://gcc.payglocal.in', requiresPhone: false,
+    keyIdLabel: 'Merchant ID', secretLabel: 'API key', secretHint: 'From PayGlocal Control Center (GCC) → API keys. A private key file works too.', keysUrl: 'https://gcc.prod.payglocal.in', requiresPhone: false,
     extraLabel: 'Private key ID (kid)', extraHint: 'Only if you pasted a private key file; leave empty for an API key', envChoice: true, buyerCurrency: true, secretIsKeyFile: true,
   },
   pingpong: {
