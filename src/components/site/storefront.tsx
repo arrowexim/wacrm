@@ -179,6 +179,9 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
         ) : (
           <div className="flex h-full w-full items-center justify-center p-3 text-xs opacity-60">{p.name}</div>
         )}
+        {t.card_under > 0 && min < t.card_under && (
+          <span className="absolute left-2 top-2 px-2 py-1 text-xs font-semibold leading-none" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Under")} {ctx.money(t.card_under)}</span>
+        )}
       </div>
       <span className="text-sm leading-snug">{p.name}</span>
       <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}{ctx.money(min)}</span>

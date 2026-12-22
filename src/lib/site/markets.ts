@@ -115,6 +115,7 @@ export const UI_STRINGS = [
   'All products',
   'All',
   'From',
+  'Under',
   'Tags:',
   'Thank you!',
   'Blog',

@@ -51,6 +51,20 @@ describe('Storefront', () => {
   })
 })
 
+describe('under-price badge', () => {
+  const render = (under: number) => {
+    const doc = defaultDoc()
+    doc.theme.card_under = under
+    doc.templates.home = [makeSection('featured_collection')]
+    return renderToStaticMarkup(<Storefront data={data(doc)} template="home" base="/c/tok" />)
+  }
+  it('shows only when the lowest price is below the amount', () => {
+    expect(render(83)).toContain('Under $83')
+    expect(render(82)).not.toContain('Under $')
+    expect(render(0)).not.toContain('Under $')
+  })
+})
+
 describe('draft preview', () => {
   it('keeps the draft on every store link and shows the preview bar', () => {
     const d = { ...data(), previewTheme: 't_abc123' }

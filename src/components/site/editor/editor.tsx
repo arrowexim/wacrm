@@ -471,6 +471,11 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
         <>
           {seg("Photo shape", CARD_RATIOS, doc.theme.card_ratio, (v) => setTheme({ card_ratio: v }))}
           {seg("Card style", CARD_STYLES, doc.theme.card_style, (v) => setTheme({ card_style: v }))}
+          <label className="flex flex-col gap-1 text-[13px]">
+            &quot;Under&quot; price badge (US dollars)
+            <input type="number" min={0} step="any" inputMode="decimal" value={doc.theme.card_under || ""} placeholder="Off" onChange={(e) => setTheme({ card_under: Math.max(0, Number(e.target.value) || 0) }, "card_under")} className="h-9 rounded-lg border border-[#8a8a8a]/60 px-2.5 text-[13px]" />
+          </label>
+          <p className="m-0 text-xs text-[#616161]">Type 50 to show an &quot;Under $50&quot; badge on products whose lowest price is below $50. Leave empty for no badge.</p>
         </>
       ))}
       {group("cart", "Order basket", (

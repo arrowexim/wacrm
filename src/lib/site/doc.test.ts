@@ -105,6 +105,11 @@ describe('cleanTheme', () => {
     expect(t.social.instagram).toBe('https://instagram.com/arrowexim')
     expect(t.social.facebook).toBe('')
   })
+  it('keeps a valid badge price and turns anything else off', () => {
+    expect(cleanTheme({}).card_under).toBe(0)
+    expect(cleanTheme({ card_under: 49.999 }).card_under).toBe(50)
+    for (const bad of ['', null, -5, 'abc']) expect(cleanTheme({ card_under: bad }).card_under).toBe(0)
+  })
   it('keeps edited colours and rejects bad ones', () => {
     const good = SCHEMES.lustre.map((x) => [...x])
     good[0][0] = '#ABCDEF'

@@ -55,6 +55,8 @@ export interface ThemeSettings {
   spacing: (typeof SPACINGS)[number]
   card_ratio: (typeof CARD_RATIOS)[number]
   card_style: (typeof CARD_STYLES)[number]
+  /** Cards of products whose lowest price is below this (US dollars) get an "Under $…" badge. 0 = off. */
+  card_under: number
   animations: boolean
   basket: boolean
   favicon: string
@@ -369,6 +371,7 @@ function defaultThemeBase(preset: ThemeId): ThemeSettings {
     spacing: 'Normal',
     card_ratio: 'Square',
     card_style: 'Plain',
+    card_under: 0,
     animations: true,
     basket: true,
     favicon: '',
@@ -748,6 +751,7 @@ export function cleanTheme(raw: unknown): ThemeSettings {
     : d.schemes
   const soc = (t.social && typeof t.social === 'object' ? t.social : {}) as Record<string, unknown>
   const size = Number(t.body_size)
+  const under = Number(t.card_under)
   return {
     name: str(t.name, 60) || d.name,
     preset,
@@ -761,6 +765,7 @@ export function cleanTheme(raw: unknown): ThemeSettings {
     spacing: pick(SPACINGS, t.spacing, d.spacing),
     card_ratio: pick(CARD_RATIOS, t.card_ratio, d.card_ratio),
     card_style: pick(CARD_STYLES, t.card_style, d.card_style),
+    card_under: Number.isFinite(under) && under > 0 ? Math.min(1_000_000, Math.round(under * 100) / 100) : 0,
     animations: typeof t.animations === 'boolean' ? t.animations : d.animations,
     basket: typeof t.basket === 'boolean' ? t.basket : d.basket,
     favicon: cleanUrl(t.favicon),
