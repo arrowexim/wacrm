@@ -43,11 +43,14 @@ export async function completeDomainOrder(db: SupabaseClient, cfg: RegistrarConf
     if (notes.length) await db.from('domain_orders').update({ error: `Registered. DNS: ${notes.join('; ')}`.slice(0, 500) }).eq('id', o.id)
     return { ok: true }
   }
-  const now = new Date().toISOString()
   const { data: hasMain } = await db.from('store_domains').select('id').eq('account_id', o.account_id).eq('is_primary', true).limit(1)
   for (const [i, d] of [o.domain, `www.${o.domain}`].entries()) {
+    // The ownership record is added here too, so the hourly check can confirm
+    // the name once DNS has spread and its HTTPS certificate is on.
+    const token = `orchidra-${randomBytes(12).toString('hex')}`
+    await createRecord(cfg, o.domain, { type: 'TXT', host: i === 0 ? '_orchidra' : '_orchidra.www', answer: token }).catch((e) => notes.push(e instanceof Error ? e.message : 'TXT record failed'))
     await db.from('store_domains').upsert(
-      { account_id: o.account_id, domain: d, verify_token: `orchidra-${randomBytes(12).toString('hex')}`, verified_at: now, is_primary: i === 0 && !(hasMain ?? []).length, last_check_at: now },
+      { account_id: o.account_id, domain: d, verify_token: token, verified_at: null, is_primary: i === 0 && !(hasMain ?? []).length, last_check_at: null, last_error: 'Setting up: DNS and the secure certificate (HTTPS) are on their way. This usually takes under an hour.' },
       { onConflict: 'domain', ignoreDuplicates: true },
     )
   }

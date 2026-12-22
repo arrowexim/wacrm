@@ -1,7 +1,8 @@
 name: Scheduler (every 30 min)
 
 # Calls the CRM's scheduled jobs: sales (paid-link check + follow-up
-# agent), automations (delayed steps) and flows (stale runs).
+# agent), automations (delayed steps), flows (stale runs) and business
+# domains not yet on HTTPS (each rechecked at most once an hour).
 # Needs repo secret CRON_SECRET = the AUTOMATION_CRON_SECRET env var
 # set on the server. Skips quietly until it is set.
 on:
@@ -26,7 +27,7 @@ jobs:
             exit 0
           fi
           fail=0
-          for path in /api/sales/cron /api/channels/cron /api/automations/cron /api/flows/cron /api/email/cron; do
+          for path in /api/sales/cron /api/channels/cron /api/automations/cron /api/flows/cron /api/email/cron /api/site/domains/cron; do
             code=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 240 \
               -H "x-cron-secret: $CRON_SECRET" "$CRM_URL$path" || echo 000)
             echo "$path -> $code $(head -c 300 /tmp/out.json 2>/dev/null)"
