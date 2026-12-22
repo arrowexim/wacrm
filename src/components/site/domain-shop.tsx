@@ -3,6 +3,7 @@
 // Stores → Domains: search and buy a new domain (Name.com through OrchidBird),
 // the domains bought, and, for the OrchidBird owner, the reseller connection.
 
+import { DomainDns } from "./domain-dns";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Search, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
@@ -160,6 +161,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [buy, setBuy] = useState<Hit | null>(null);
+  const [dnsFor, setDnsFor] = useState<string | null>(null);
   const load = useCallback(async () => {
     const d = await fetch("/api/site/domains/shop").then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (d) setInfo(d);
@@ -235,7 +237,13 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
                 {o.mode === "test" && <span className="text-[11px] text-amber-700">test</span>}
                 <span className="flex-1" />
                 <span className="text-xs text-[#6b6280]">{o.expires_at ? `Renews ${new Date(o.expires_at).toLocaleDateString()} · ${usd(o.renewal_usd)}` : `${usd(o.price_usd)} · ${o.years} yr`}</span>
+                {o.status === "registered" && (
+                  <button type="button" onClick={() => setDnsFor(dnsFor === o.domain ? null : o.domain)} className="min-h-8 rounded-lg border px-2.5 text-xs font-medium">
+                    {dnsFor === o.domain ? "Close DNS" : "DNS records"}
+                  </button>
+                )}
                 {o.error && <p className="w-full text-xs text-amber-800">{o.error}</p>}
+                {dnsFor === o.domain && <DomainDns domain={o.domain} />}
               </li>
             ))}
           </ul>

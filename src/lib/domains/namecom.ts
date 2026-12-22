@@ -113,6 +113,27 @@ export async function createRecord(c: NamecomCreds, domain: string, r: DnsRecord
   await call(c, 'POST', `/core/v1/domains/${encodeURIComponent(domain)}/records`, { ttl: 300, ...r })
 }
 
+export interface ZoneRecord extends DnsRecord { id: number; fqdn?: string }
+
+/** Every record in the domain's zone at Name.com. */
+export async function listRecords(c: NamecomCreds, domain: string): Promise<ZoneRecord[]> {
+  const out: ZoneRecord[] = []
+  for (let page = 1; page <= 20; page++) {
+    const j = await call<{ records?: ZoneRecord[]; nextPage?: number; lastPage?: number }>(c, 'GET', `/core/v1/domains/${encodeURIComponent(domain)}/records?page=${page}&perPage=1000`)
+    out.push(...(j.records ?? []))
+    if (!j.nextPage || j.nextPage <= page) break
+  }
+  return out
+}
+
+export async function updateRecord(c: NamecomCreds, domain: string, id: number, r: DnsRecord): Promise<void> {
+  await call(c, 'PUT', `/core/v1/domains/${encodeURIComponent(domain)}/records/${id}`, { ttl: 300, ...r })
+}
+
+export async function deleteRecord(c: NamecomCreds, domain: string, id: number): Promise<void> {
+  await call(c, 'DELETE', `/core/v1/domains/${encodeURIComponent(domain)}/records/${id}`)
+}
+
 export async function setAutorenew(c: NamecomCreds, domain: string, on: boolean): Promise<void> {
   await call(c, 'PATCH', `/core/v1/domains/${encodeURIComponent(domain)}`, { autorenewEnabled: on })
 }
