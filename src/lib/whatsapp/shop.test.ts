@@ -68,3 +68,12 @@ describe('findOrCreateCatalog', () => {
     await expect(findOrCreateCatalog({ ...base, wabaId: null }, 'Shop')).rejects.toThrow(/Reconnect WhatsApp/)
   })
 })
+
+describe('marketplace products', () => {
+  it('keeps marketplace listings out of the WhatsApp catalog and removes them', () => {
+    const r = catalogRequests([p({ id: 'w1', external_key: 'walmart:abc:1' }), p({ id: 'x1', external_key: 'wix:site:9' })], { productUrl: (id) => `https://x.test/${id}`, brand: 'B' })
+    expect(r.marketplace).toBe(1)
+    expect(r.requests.find((q) => q.data.id === 'w1')?.method).toBe('DELETE')
+    expect(r.requests.find((q) => q.data.id === 'x1')?.method).toBe('UPDATE')
+  })
+})

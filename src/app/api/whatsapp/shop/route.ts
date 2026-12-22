@@ -19,7 +19,7 @@ async function products(accountId: string): Promise<ShopProduct[]> {
   for (let from = 0; from < 10000; from += 1000) {
     const { data, error } = await db
       .from('products')
-      .select('id, name, description, image_url, price, price_currency, category, active, variants:product_variants(id, name, price, qty, sku, position)')
+      .select('id, name, description, image_url, price, price_currency, category, active, external_key, variants:product_variants(id, name, price, qty, sku, position)')
       .eq('account_id', accountId)
       .order('name')
       .range(from, from + 999)
@@ -123,10 +123,10 @@ export async function POST(request: Request) {
       shop.catalogId = made.id
     }
     if (!shop.catalogId) return NextResponse.json({ error: 'Link a catalog first.' }, { status: 400 })
-    const { requests, skipped } = catalogRequests(await products(accountId), { productUrl: (id) => `${APP}/c/${token ?? 'store'}/products/${id}`, brand })
+    const { requests, skipped, marketplace } = catalogRequests(await products(accountId), { productUrl: (id) => `${APP}/c/${token ?? 'store'}/products/${id}`, brand })
     const sent = await pushCatalog(shop.token, shop.catalogId, requests)
     const updated = requests.filter((r) => r.method === 'UPDATE').length
-    const note = `${created ? 'Your WhatsApp catalog is ready. ' : ''}${updated} item${updated === 1 ? '' : 's'} sent to the catalog${skipped.length ? `; ${skipped.length} skipped (no photo or price)` : ''}. Meta takes a few minutes to show them.`
+    const note = `${created ? 'Your WhatsApp catalog is ready. ' : ''}${updated} item${updated === 1 ? '' : 's'} sent to the catalog${skipped.length ? `; ${skipped.length} skipped (no photo or price)` : ''}${marketplace ? `; ${marketplace} marketplace listing${marketplace === 1 ? '' : 's'} (Walmart, Amazon…) kept out` : ''}. Meta takes a few minutes to show them.`
     await supabaseAdmin().from('whatsapp_config').update({ catalog_synced_at: new Date().toISOString(), catalog_sync_note: note }).eq('account_id', accountId)
     return NextResponse.json({ ok: true, sent, updated, skipped, note })
   } catch (e) {

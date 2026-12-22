@@ -11,6 +11,7 @@ import { Download, ExternalLink, ImageOff, Plus, Search, Sparkles, Tag } from "l
 import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th } from "./store-shell";
 import { isLow, money, useStoreData, type Product, type Variant } from "./store-data";
 import { AddOptions, MoveForm, NewProduct } from "@/components/inventory/products-manager";
+import { BulkEditor } from "./bulk-editor";
 import { cn } from "@/lib/utils";
 
 const num = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(Number(n));
@@ -145,6 +146,8 @@ export function StoreProducts() {
   const shown = rows?.slice(0, 500) ?? [];
   const allPicked = shown.length > 0 && shown.every((p) => picked.has(p.id));
 
+  const [editing, setEditing] = useState(false);
+
   async function bulk(action: string, extra: Record<string, unknown> = {}) {
     setBusy(true);
     const d = await storeSend("/api/products/bulk", { ids: [...picked], action, ...extra }, "POST");
@@ -228,9 +231,21 @@ export function StoreProducts() {
             ))}
           </select>
         </div>
+        {editing && (
+          <BulkEditor
+            products={(products ?? []).filter((p) => picked.has(p.id))}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              setPicked(new Set());
+              void reload();
+            }}
+          />
+        )}
         {picked.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-black/5 bg-[#f8f6fb] px-3 py-2 text-[13px] dark:border-white/10 dark:bg-[#1d1530]">
             <span className="font-medium">{picked.size} selected</span>
+            <button type="button" className={btnPrimary} disabled={busy} onClick={() => setEditing(true)}>Bulk edit</button>
             <button type="button" className={btn} disabled={busy} onClick={() => bulk("activate")}>Set as active</button>
             <button type="button" className={btn} disabled={busy} onClick={() => confirm(`Archive ${picked.size} products? They stop showing to buyers and the AI agent.`) && bulk("archive")}>Archive</button>
             <button

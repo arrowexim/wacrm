@@ -131,7 +131,17 @@ export interface ShopProduct {
   price_currency: string | null
   category: string | null
   active: boolean
+  /** "<channel>:<account>:<id>" for products copied in from a sales channel. */
+  external_key?: string | null
   variants: { id: string; name: string; price: number | null; qty: number | null; sku: string | null }[]
+}
+
+/** Marketplace listings copied into OrchidBird. They stay out of the WhatsApp shop: they duplicate your own products. */
+export const MARKETPLACES = ['amazon', 'ebay', 'etsy', 'walmart', 'tiktok'] as const
+
+export function isMarketplaceProduct(p: { external_key?: string | null }): boolean {
+  const kind = (p.external_key ?? '').split(':')[0]
+  return (MARKETPLACES as readonly string[]).includes(kind)
 }
 
 export interface CatalogRequest {
@@ -146,13 +156,20 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
  * Catalog changes for OrchidBird products: one item per option (grouped by
  * product), updated when the product can be sold, removed when it is
  * archived. Products without a photo or a price are skipped (Meta needs
- * both) and counted.
+ * both) and counted. Marketplace listings are kept out (see MARKETPLACES).
  */
-export function catalogRequests(products: ShopProduct[], o: { productUrl: (id: string) => string; brand: string }): { requests: CatalogRequest[]; skipped: { name: string; why: string }[] } {
+export function catalogRequests(products: ShopProduct[], o: { productUrl: (id: string) => string; brand: string }): { requests: CatalogRequest[]; skipped: { name: string; why: string }[]; marketplace: number } {
   const requests: CatalogRequest[] = []
   const skipped: { name: string; why: string }[] = []
+  let marketplace = 0
   for (const p of products) {
     const options = p.variants.length ? p.variants : [{ id: p.id, name: 'Default', price: p.price, qty: null, sku: null }]
+    // Marketplace copies (Walmart, Amazon…) never go in, and are taken out if they were sent before.
+    if (isMarketplaceProduct(p)) {
+      marketplace++
+      for (const v of options) requests.push({ method: 'DELETE', data: { id: v.id } })
+      continue
+    }
     if (!p.active) {
       for (const v of options) requests.push({ method: 'DELETE', data: { id: v.id } })
       continue
@@ -188,7 +205,7 @@ export function catalogRequests(products: ShopProduct[], o: { productUrl: (id: s
       })
     }
   }
-  return { requests, skipped }
+  return { requests, skipped, marketplace }
 }
 
 /** Send catalog changes in batches. Meta applies them in the background. */

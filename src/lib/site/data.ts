@@ -2,6 +2,7 @@
 // public pages and by the editor's live preview, so both render the same.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { isMarketplaceProduct } from '@/lib/whatsapp/shop'
 import { mergeBotPhotos, PRICE_PHOTO_KEY, type BotPhotoRow } from '@/lib/share'
 import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
@@ -62,6 +63,28 @@ interface ProductRow {
   product_variants: { id: string; name: string; price: number | null; position: number | null }[]
 }
 
+/**
+ * Every active product the store shows, in pages (a store can hold
+ * thousands). Marketplace copies (Walmart, Amazon…) are left out: they
+ * duplicate the shop's own products.
+ */
+async function storeProducts(db: SupabaseClient, accountId: string): Promise<{ data: ProductRow[] }> {
+  const out: ProductRow[] = []
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await db
+      .from('products')
+      .select('id, name, category, description, image_url, price, external_key, product_variants(id, name, price, position)')
+      .eq('account_id', accountId)
+      .eq('active', true)
+      .order('name')
+      .range(from, from + 999)
+    if (error || !data) break
+    out.push(...(data as (ProductRow & { external_key: string | null })[]).filter((p) => !isMarketplaceProduct(p)))
+    if (data.length < 1000) break
+  }
+  return { data: out }
+}
+
 export async function loadStore(
   db: SupabaseClient,
   link: { account_id: string; title: string | null; whatsapp: string | null; site?: unknown; store_content?: unknown },
@@ -70,13 +93,7 @@ export async function loadStore(
   const [{ data: account }, { data: own }, { data: prods }, hair] = await Promise.all([
     db.from('accounts').select('name').eq('id', link.account_id).maybeSingle(),
     db.from('bot_photos').select('key, image_url, caption, page_url').eq('account_id', link.account_id),
-    db
-      .from('products')
-      .select('id, name, category, description, image_url, price, product_variants(id, name, price, position)')
-      .eq('account_id', link.account_id)
-      .eq('active', true)
-      .order('name')
-      .limit(500),
+    storeProducts(db, link.account_id),
     // ARROW EXIM's built-in hair price list, sample kit and photos are for its own store only.
     usesHairCatalog(db, link.account_id),
   ])

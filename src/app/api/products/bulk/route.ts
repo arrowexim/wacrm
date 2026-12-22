@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
+import { cleanBulkEdits } from '@/lib/store/bulk-edit'
 
 // Change many products at once:
 //   { ids, action: 'archive' | 'activate' }
 //   { ids, action: 'category', category }            set one category
 //   { action: 'rename_category', from, to }           rename a collection everywhere
+//   { action: 'edit', products: [{id,name?,category?}], options: [{id,price?,sku?,low_stock_at?}] }
 export async function POST(request: Request) {
   let ctx
   try {
@@ -24,6 +26,35 @@ export async function POST(request: Request) {
     const { data, error } = await db.from('products').update({ category: to, updated_at: now }).eq('account_id', ctx.accountId).eq('category', from).select('id')
     if (error) return NextResponse.json({ error: 'Could not rename.' }, { status: 500 })
     return NextResponse.json({ ok: true, changed: data?.length ?? 0 })
+  }
+
+  if (b?.action === 'edit') {
+    const { products, options, error } = cleanBulkEdits(b)
+    if (error) return NextResponse.json({ error }, { status: 400 })
+    if (!products.length && !options.length) return NextResponse.json({ error: 'Nothing changed.' }, { status: 400 })
+    let changed = 0
+    let failed = 0
+    const run = async (jobs: (() => PromiseLike<{ data: unknown[] | null; error: unknown }>)[]) => {
+      for (let i = 0; i < jobs.length; i += 20) {
+        const res = await Promise.all(jobs.slice(i, i + 20).map((j) => j()))
+        for (const r of res) {
+          if (r.error) failed++
+          else changed += r.data?.length ?? 0
+        }
+      }
+    }
+    await run(
+      products.map(({ id, ...patch }) => () =>
+        db.from('products').update({ ...patch, updated_at: now }).eq('account_id', ctx.accountId).eq('id', id).select('id'),
+      ),
+    )
+    await run(
+      options.map(({ id, ...patch }) => () =>
+        db.from('product_variants').update(patch).eq('account_id', ctx.accountId).eq('id', id).select('id'),
+      ),
+    )
+    if (failed) return NextResponse.json({ error: `${failed} change${failed === 1 ? '' : 's'} could not be saved.`, changed }, { status: 500 })
+    return NextResponse.json({ ok: true, changed })
   }
 
   const ids = Array.isArray(b?.ids) ? (b.ids as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000) : []
