@@ -9,7 +9,8 @@ import { isAiScraper } from '@/lib/site/ai-scrapers'
 const domainCache = new Map<string, { token: string | null; at: number }>()
 async function storeTokenFor(host: string): Promise<string | null> {
   const hit = domainCache.get(host)
-  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.token
+  // A domain that just got connected should open its store within a minute.
+  if (hit && Date.now() - hit.at < (hit.token ? 5 * 60_000 : 60_000)) return hit.token
   let token: string | null = null
   try {
     const base = process.env.NEXT_PUBLIC_SUPABASE_URL
