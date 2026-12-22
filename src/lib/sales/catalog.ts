@@ -11,6 +11,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { usdPrice, type StoreRate } from '@/lib/site/markets'
 import { CATALOG_CODE, type OrderInput } from './pricing'
 
 /** Marketplace copies carry marked-up prices; the website list is the base. */
@@ -62,12 +63,13 @@ export function scoreProduct(name: string, chat: Set<string>): number {
 async function loadCatalog(db: SupabaseClient, accountId: string): Promise<ProductRow[]> {
   const { data, error } = await db
     .from('products')
-    .select('id, name, category, product_variants(id, name, price)')
+    .select('id, name, category, price_currency, product_variants(id, name, price)')
     .eq('account_id', accountId)
     .eq('active', true)
     .limit(1000)
   if (error || !data) return []
-  return (data as ProductRow[]).filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
+  // Quotes and invoices are in US dollars, so only dollar prices are offered.
+  return (data as (ProductRow & { price_currency: string | null })[]).filter((p) => (p.price_currency || 'USD').toUpperCase() === 'USD' && !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
 }
 
 /**
@@ -116,9 +118,11 @@ export function catalogUnits(productName: string, optionName: string): number {
 /**
  * Price every catalog item of an order from the CRM. Throws when an
  * option is unknown, belongs to another account, is hidden or has no
- * price, so the bot can never invoice a made-up item.
+ * price, so the bot can never invoice a made-up item. Prices in another
+ * currency are converted to US dollars with the store's own rates; without
+ * a rate the item is not for sale.
  */
-export async function resolveCatalogItems(db: SupabaseClient, accountId: string, order: OrderInput): Promise<OrderInput> {
+export async function resolveCatalogItems(db: SupabaseClient, accountId: string, order: OrderInput, rates: StoreRate[] = []): Promise<OrderInput> {
   const items = await Promise.all(
     order.items.map(async (it) => {
       if (it.product !== CATALOG_CODE) return it
@@ -126,12 +130,13 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Catalog item without a valid variant_id')
       const { data } = await db
         .from('product_variants')
-        .select('id, name, price, products!inner(name, active, category, account_id)')
+        .select('id, name, price, products!inner(name, active, category, account_id, price_currency)')
         .eq('id', id)
         .eq('account_id', accountId)
         .maybeSingle()
-      const row = data as { name: string; price: number | null; products: { name: string; active: boolean; category: string | null } } | null
-      if (!row || !row.products?.active || !(Number(row.price) > 0)) throw new Error(`Catalog option ${id} not found or not for sale`)
+      const row = data as { name: string; price: number | null; products: { name: string; active: boolean; category: string | null; price_currency: string | null } } | null
+      const unitPrice = row ? usdPrice(Number(row.price), row.products?.price_currency, rates) : null
+      if (!row || !row.products?.active || unitPrice === null) throw new Error(`Catalog option ${id} not found or not for sale`)
       if (MARKETPLACE_CATEGORIES.includes(row.products.category ?? '')) throw new Error('Marketplace listing cannot be invoiced directly')
       return {
         product: CATALOG_CODE,
@@ -139,7 +144,7 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
         qty: it.qty,
         catalog: {
           label: `${row.products.name} - ${row.name}`.slice(0, 190),
-          unitPrice: Number(row.price),
+          unitPrice,
           units: catalogUnits(row.products.name, row.name),
         },
       }

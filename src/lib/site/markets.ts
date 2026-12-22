@@ -303,6 +303,33 @@ export function translateContent(c: StoreContent, tr: Tr): StoreContent {
 
 // ---------- money ----------
 
+export type StoreRate = { code: string; rate: number }
+
+/** The store's own exchange rates (Markets) from its saved content: units of each currency per US dollar. */
+export function storeRates(storeContent: unknown): StoreRate[] {
+  const cur = ((storeContent ?? {}) as { markets?: { currencies?: unknown } }).markets?.currencies
+  if (!Array.isArray(cur)) return []
+  return cur.flatMap((c) => {
+    const o = (c ?? {}) as { code?: unknown; rate?: unknown }
+    return typeof o.code === 'string' && typeof o.rate === 'number' && o.rate > 0 ? [{ code: o.code.toUpperCase(), rate: o.rate }] : []
+  })
+}
+
+/**
+ * A product's price in US dollars, the currency stores show and charge from.
+ * Null when it is priced in a currency the store has no rate for: selling
+ * the bare number as dollars would charge the wrong amount.
+ */
+export function usdPrice(price: number, currency: string | null | undefined, rates: StoreRate[]): number | null {
+  const code = (currency || 'USD').toUpperCase()
+  if (!(price > 0)) return null
+  if (code === 'USD') return price
+  const rate = rates.find((r) => r.code === code)?.rate
+  if (!rate) return null
+  const usd = Math.round((price / rate) * 100) / 100
+  return usd > 0 ? usd : null
+}
+
 export function formatMoney(usd: number, currency: { code: string; rate: number } | null, locale = 'en'): string {
   if (!currency || currency.code === 'USD') return `$${Number.isInteger(usd) ? usd : usd.toFixed(2)}`
   const v = usd * currency.rate

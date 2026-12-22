@@ -58,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
   try {
-    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) })).catch((e) => {
+    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) }), link.rates).catch((e) => {
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
     })
     quote = quoteOrder(order)

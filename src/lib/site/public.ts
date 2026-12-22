@@ -4,6 +4,7 @@ import { loadPayments } from '@/lib/store/orders'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { loadStore, type StoreData } from './data'
+import { storeRates } from './markets'
 import { cleanLibrary } from './library'
 import { cookies, headers } from 'next/headers'
 import { sameHex, unlockCookieName, unlockCookieValue } from './password'
@@ -106,13 +107,7 @@ export async function checkoutLink(token: string): Promise<{ accountId: string; 
     title = (data?.name as string | undefined) || 'Store'
   }
   // The store's own exchange rates (Markets), for providers that charge in another currency.
-  const cur = ((link.store_content ?? {}) as { markets?: { currencies?: unknown } }).markets?.currencies
-  const rates = Array.isArray(cur)
-    ? cur.flatMap((c) => {
-        const o = (c ?? {}) as { code?: unknown; rate?: unknown }
-        return typeof o.code === 'string' && typeof o.rate === 'number' && o.rate > 0 ? [{ code: o.code.toUpperCase(), rate: o.rate }] : []
-      })
-    : []
+  const rates = storeRates(link.store_content)
   return { accountId: link.account_id, title: title.slice(0, 120), locked, rates }
 }
 

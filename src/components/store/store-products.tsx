@@ -12,6 +12,7 @@ import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th }
 import { isLow, money, useStoreData, type Product, type Variant } from "./store-data";
 import { AddOptions, MoveForm, NewProduct } from "@/components/inventory/products-manager";
 import { BulkEditor } from "./bulk-editor";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 const num = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(Number(n));
@@ -476,7 +477,7 @@ function ProductForm({ p, cats, onChange }: { p: Product; cats: string[]; onChan
             <h2 className="text-[13px] font-semibold">Product organisation</h2>
             <label className="flex flex-col gap-1 text-[13px] font-medium">
               Collection
-              <input list="store-cats" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={inputCls} placeholder="Bundles" />
+              <input list="store-cats" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={inputCls} placeholder="e.g. T-shirts" />
               <datalist id="store-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist>
             </label>
             <label className="flex flex-col gap-1 text-[13px] font-medium">SKU<input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} className={inputCls} /></label>
@@ -547,6 +548,7 @@ export function StoreNewProduct() {
 export function StoreInventory() {
   const sp = useSearchParams();
   const { products, reload } = useStoreData({ products: true });
+  const { defaultCurrency } = useAuth();
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [tab, setTab] = useState<"all" | "low" | "out">(sp.get("view") === "low" ? "low" : "all");
   const [moving, setMoving] = useState<string | null>(null);
@@ -564,7 +566,7 @@ export function StoreInventory() {
   return (
     <StorePage
       title="Inventory"
-      sub={products ? `Stock value at cost: ${money(value, products[0]?.cost_currency || "INR")}. Click a number to receive, sell, count or write off stock.` : undefined}
+      sub={products ? `Stock value at cost: ${money(value, products[0]?.cost_currency || defaultCurrency)}. Click a number to receive, sell, count or write off stock.` : undefined}
       wide
       actions={
         <button type="button" className={btn} disabled={!rows} onClick={() => download("inventory.csv", csv([["Product", "Variant", "SKU", "Available", "Alert at", "Avg cost"], ...(rows ?? []).map(({ p, v }) => [p.name, v.name, v.sku ?? "", Number(v.qty), Number(v.low_stock_at), Number(v.avg_cost)])]))}>

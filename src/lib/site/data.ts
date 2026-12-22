@@ -8,7 +8,7 @@ import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
-import { translateContent, translateDoc, translator, UI_STRINGS } from './markets'
+import { storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export interface PriceRow {
@@ -60,6 +60,7 @@ interface ProductRow {
   description: string | null
   image_url: string | null
   price: number | null
+  price_currency: string | null
   product_variants: { id: string; name: string; price: number | null; position: number | null }[]
 }
 
@@ -73,7 +74,7 @@ async function storeProducts(db: SupabaseClient, accountId: string): Promise<{ d
   for (let from = 0; from < 5000; from += 1000) {
     const { data, error } = await db
       .from('products')
-      .select('id, name, category, description, image_url, price, external_key, product_variants(id, name, price, position)')
+      .select('id, name, category, description, image_url, price, price_currency, external_key, product_variants(id, name, price, position)')
       .eq('account_id', accountId)
       .eq('active', true)
       .order('name')
@@ -107,12 +108,18 @@ export async function loadStore(
     photo: photos[PRICE_PHOTO_KEY[code]]?.image ?? null,
   }))
 
+  const rates = storeRates(link.store_content)
   const products: StoreProduct[] = ((prods ?? []) as ProductRow[])
     .filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
     .map((p) => {
       const variants = [...(p.product_variants ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-      let options = variants.filter((v) => typeof v.price === 'number' && v.price > 0).map((v) => ({ id: v.id, name: v.name || 'Standard', price: Number(v.price) }))
-      if (!options.length && typeof p.price === 'number' && p.price > 0 && variants[0]) options = [{ id: variants[0].id, name: 'Standard', price: Number(p.price) }]
+      // Stores show US dollars: other currencies are converted with the store's own rates.
+      const priced = (id: string, name: string, price: number | null) => {
+        const usd = usdPrice(Number(price), p.price_currency, rates)
+        return usd === null ? [] : [{ id, name, price: usd }]
+      }
+      let options = variants.flatMap((v) => priced(v.id, v.name || 'Standard', v.price))
+      if (!options.length && !variants.some((v) => Number(v.price) > 0) && variants[0]) options = priced(variants[0].id, 'Standard', p.price)
       // Lengths and sizes ("10 inch", "16\"") read best in number order.
       const num = (x: string) => Number(/^\s*(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? NaN)
       if (options.length > 1 && options.every((o) => Number.isFinite(num(o.name)))) options = [...options].sort((a, b) => num(a.name) - num(b.name))

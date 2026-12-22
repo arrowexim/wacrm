@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Combine, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import { useMenuPrefs } from "@/hooks/use-menu-prefs";
 
 interface Variant {
   id: string;
@@ -425,6 +427,8 @@ function L({ id, children }: { id: string; children: React.ReactNode }) {
 const OPTION_PRESETS = ["", "Size", "Colour", "Length", "Weight", "Model"];
 
 export function NewProduct({ onDone }: { onDone: () => void }) {
+  const { defaultCurrency } = useAuth();
+  const { prefs } = useMenuPrefs();
   const [f, setF] = useState({
     name: "",
     category: "",
@@ -432,20 +436,23 @@ export function NewProduct({ onDone }: { onDone: () => void }) {
     unit: "piece",
     price: "",
     price_currency: "USD",
-    cost_currency: "INR",
+    cost_currency: "", // empty = the workspace currency
     option_name: "",
     options: "",
     low_stock_at: "",
     opening_qty: "",
     opening_unit_cost: "",
   });
+  // ARROW EXIM buys in rupees whatever its workspace currency is.
+  const costIn = f.cost_currency || (prefs.hair ? "INR" : defaultCurrency);
+  const sellIn = (f.price_currency || "USD").toUpperCase();
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
   const save = async () => {
     setBusy(true);
     try {
-      await api("/api/products", { method: "POST", body: JSON.stringify(f) });
+      await api("/api/products", { method: "POST", body: JSON.stringify({ ...f, cost_currency: costIn }) });
       toast.success("Product added");
       onDone();
     } catch (e) {
@@ -481,9 +488,12 @@ export function NewProduct({ onDone }: { onDone: () => void }) {
           </div>
           <div>
             <L id="np-cc">Cost in</L>
-            <input id="np-cc" value={f.cost_currency} onChange={set("cost_currency")} maxLength={3} className={cn(fieldCls, "uppercase")} />
+            <input id="np-cc" value={costIn} onChange={set("cost_currency")} maxLength={3} className={cn(fieldCls, "uppercase")} />
           </div>
         </div>
+        {sellIn.length === 3 && sellIn !== "USD" && (
+          <p className="col-span-2 text-xs text-amber-700 dark:text-amber-400">Your online store shows and charges US dollars. This price is converted with your {sellIn} rate in Stores → Markets; without a rate there, the product stays off your store.</p>
+        )}
         <div>
           <L id="np-unit">Unit</L>
           <select id="np-unit" value={f.unit} onChange={set("unit")} className={fieldCls}>
