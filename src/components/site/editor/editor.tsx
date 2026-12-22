@@ -464,6 +464,7 @@ export function ThemeEditor({ themeId = null }: { themeId?: string | null }) {
           {seg("Page width", PAGE_WIDTHS, doc.theme.width, (v) => setTheme({ width: v }))}
           {seg("Space between sections", SPACINGS, doc.theme.spacing, (v) => setTheme({ spacing: v }))}
           {toggle("Fade sections in on scroll", doc.theme.animations, (v) => setTheme({ animations: v }))}
+          {toggle("Premium touches (button press, photo shimmer, basket fly, buy bar, save hearts, counting numbers)", doc.theme.polish, (v) => setTheme({ polish: v }))}
         </>
       ))}
       {group("buttons", "Buttons", seg("Button shape", BUTTON_SHAPES, doc.theme.buttons, (v) => setTheme({ buttons: v })))}

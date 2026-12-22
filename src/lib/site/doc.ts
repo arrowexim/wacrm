@@ -59,6 +59,8 @@ export interface ThemeSettings {
   /** Cards of products whose lowest price is below this (US dollars) get an "Under $…" badge. 0 = off. */
   card_under: number
   animations: boolean
+  /** Premium touches: button squeeze, photo shimmer, basket fly, sticky buy bar, form ticks, count-up numbers, save hearts. */
+  polish: boolean
   basket: boolean
   favicon: string
   social: Record<Social, string>
@@ -401,6 +403,7 @@ function defaultThemeBase(preset: ThemeId): ThemeSettings {
     card_style: 'Plain',
     card_under: 0,
     animations: true,
+    polish: true,
     basket: true,
     favicon: '',
     social: Object.fromEntries(SOCIALS.map((k) => [k, ''])) as Record<Social, string>,
@@ -826,6 +829,7 @@ export function cleanTheme(raw: unknown): ThemeSettings {
     card_style: pick(CARD_STYLES, t.card_style, d.card_style),
     card_under: Number.isFinite(under) && under > 0 ? Math.min(1_000_000, Math.round(under * 100) / 100) : 0,
     animations: typeof t.animations === 'boolean' ? t.animations : d.animations,
+    polish: typeof t.polish === 'boolean' ? t.polish : d.polish,
     basket: typeof t.basket === 'boolean' ? t.basket : d.basket,
     favicon: cleanUrl(t.favicon),
     social: Object.fromEntries(SOCIALS.map((k) => {

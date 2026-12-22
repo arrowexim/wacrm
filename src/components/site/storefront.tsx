@@ -6,7 +6,7 @@
 // Layout follows the width of the store frame (container queries), so
 // the editor's phone view looks like a real phone.
 
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { FOOTER_PAYMENTS, SECTIONS, type TemplateId } from "@/lib/site/schema";
@@ -16,6 +16,7 @@ import Script from "next/script";
 import { BasketProvider, PriceList, useBasket } from "./basket";
 import { searchProducts } from "@/lib/site/search";
 import { InstallApp } from "./install-app";
+import { Plane, POLISH_CSS, SaveHeart, StickyBuyBar, Tick, usePolish } from "./polish";
 import { StoreI18nProvider, useStoreI18n } from "./i18n";
 import { languageOf, type Tr } from "@/lib/site/markets";
 
@@ -177,8 +178,9 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
   const ratio = t.card_ratio === "Portrait" ? "aspect-[4/5]" : t.card_ratio === "Natural" ? "" : "aspect-square";
   const card = t.card_style === "Card";
   return (
-    <a href={href(ctx, `/products/${p.id}`)} className={`group flex flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
-      <div className={`relative w-full overflow-hidden ${ratio || "min-h-40"}`} style={{ background: "var(--surface)" }}>
+    <div className="relative" data-ob-product>
+    <a href={href(ctx, `/products/${p.id}`)} className={`group flex h-full flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
+      <div className={`ob-img relative w-full overflow-hidden ${ratio || "min-h-40"}`} style={{ background: "var(--surface)" }}>
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.image} alt={p.name} loading="lazy" className={`w-full transition-transform duration-300 group-hover:scale-[1.03] ${ratio ? "h-full object-cover" : "h-auto"}`} />
@@ -194,6 +196,8 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
       <span className="text-sm leading-snug">{p.name}</span>
       <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}{ctx.money(min)}</span>
     </a>
+    {t.polish && <SaveHeart id={p.id} label={p.name} className="absolute right-2 top-2" />}
+    </div>
   );
 }
 
@@ -252,7 +256,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
           <Grid cols={n(st.columns, 4)}>
             {sec.blocks.filter((b) => b.on && (ctx.editor || s(b.settings.value) || s(b.settings.label))).map((b) => (
               <div key={b.id} className="flex flex-col items-center gap-1 p-4 text-center" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-                <span className="text-2xl" style={HEAD_STYLE}>{s(b.settings.value) || (ctx.editor ? "—" : "")}</span>
+                <span className="text-2xl tabular-nums" style={HEAD_STYLE} data-countup>{s(b.settings.value) || (ctx.editor ? "—" : "")}</span>
                 <span className="text-xs opacity-75">{s(b.settings.label) || (ctx.editor ? "Add a badge" : "")}</span>
               </div>
             ))}
@@ -618,13 +622,13 @@ function FooterNewsletter({ sec, ctx }: { sec: Section; ctx: Ctx }) {
         {s(st.newsletter_text) && <p className="m-0 text-sm opacity-70">{s(st.newsletter_text)}</p>}
       </div>
       {state === "done" ? (
-        <p role="status" className="m-0 text-sm font-semibold">{ctx.t("Thank you!")}</p>
+        <p role="status" className="m-0 flex items-center gap-2 text-sm font-semibold">{ctx.doc.theme.polish && <Tick />}{ctx.t("Thank you!")}</p>
       ) : (
         <form onSubmit={submit} noValidate className="flex w-full flex-col gap-2">
           <div className="flex w-full items-stretch overflow-hidden border" style={{ borderColor: "color-mix(in srgb, currentColor 35%, transparent)", borderRadius: "var(--btn-radius)" }}>
             <label className="sr-only" htmlFor={`fn-${sec.id}`}>{ctx.t("Email")}</label>
             <input id={`fn-${sec.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder={ctx.t("Email")} className="min-h-12 min-w-0 flex-1 bg-transparent px-4 text-base outline-none placeholder:opacity-60" style={{ color: "inherit" }} />
-            <button type="submit" disabled={state === "sending"} className="min-h-12 shrink-0 px-5 text-sm font-semibold disabled:opacity-60" style={{ background: "var(--btn)", color: "var(--btn-text)" }}>{ctx.t("Subscribe")}</button>
+            <button type="submit" disabled={state === "sending"} className={`inline-flex min-h-12 shrink-0 items-center gap-2 px-5 text-sm font-semibold disabled:opacity-60 ${state === "sending" ? "ob-sending" : ""}`} style={{ background: "var(--btn)", color: "var(--btn-text)" }}>{ctx.doc.theme.polish && <Plane />}{ctx.t("Subscribe")}</button>
           </div>
           {err && <p role="alert" className="m-0 text-xs">{err}</p>}
         </form>
@@ -805,7 +809,7 @@ function HeaderBar({ sec, ctx }: { sec: Section; ctx: Ctx }) {
     </a>
   );
   const nav = (cls: string, color = "var(--text)") => (
-    <nav aria-label="Main menu" className={cls}>
+    <nav aria-label="Main menu" className={`ob-nav ${cls}`}>
       {links.map((b) => <a key={b.id} href={href(ctx, s(b.settings.link))} className="no-underline hover:underline" style={{ color }}>{s(b.settings.label)}</a>)}
     </nav>
   );
@@ -903,6 +907,7 @@ function ImageWithText({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boo
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
   const p = product ?? ctx.product;
   const { add, lines } = useBasket();
+  const buyRef = useRef<HTMLButtonElement | null>(null);
   // Start on the first option that can be ordered.
   const [opt, setOpt] = useState(() => Math.max(0, p?.options.findIndex((x) => !x.soldOut) ?? 0));
   const [picked, setQty] = useState(1);
@@ -916,12 +921,13 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
   const wa = waLink(ctx, o.soldOut ? `Hi, ${label} is sold out in your store. When will it be back?` : `Hi, I'd like to order:\n${qty} x ${label}\nPlease send me the total with shipping.`);
   return (
     <Wrap>
-      <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-2 @3xl:gap-14">
-        <div className={`aspect-square w-full overflow-hidden ${right ? "@3xl:order-2" : ""}`} style={{ background: "var(--surface)" }}>
+      <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-2 @3xl:gap-14" data-ob-product>
+        <div className={`ob-img relative aspect-square w-full overflow-hidden ${right ? "@3xl:order-2" : ""}`} style={{ background: "var(--surface)" }}>
           {p.image && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.image} alt={p.name} className="h-full w-full object-cover" />
           )}
+          {ctx.doc.theme.polish && <SaveHeart id={p.id} label={p.name} className="absolute right-3 top-3" />}
         </div>
         <div className="flex flex-col gap-5">
           {sec.blocks.filter((b) => b.on).map((b) => {
@@ -957,7 +963,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                       </div>
                       {o.left !== undefined && qty >= room && <span className="text-sm opacity-80" role="status">{o.left} {ctx.t("in stock")}</span>}
                     </div>}
-                    {ctx.doc.theme.basket && <button type="button" disabled={o.soldOut || room < 1} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+                    {ctx.doc.theme.basket && <button ref={buyRef} data-ob-add type="button" disabled={o.soldOut || room < 1} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
                       {ctx.t(o.soldOut ? "Sold out" : "Add to order")}
                     </button>}
                     {sec.settings.whatsapp !== false && wa && (
@@ -974,6 +980,12 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
             }
           })}
         </div>
+        {ctx.doc.theme.polish && ctx.doc.theme.basket && !ctx.editor && !o.soldOut && room > 0 && (
+          <StickyBuyBar watch={buyRef} raised={lines.length > 0}>
+            <span className="min-w-0 flex-1 truncate text-sm">{p.name}<span className="block text-xs opacity-70">{ctx.money(o.price)}</span></span>
+            <button type="button" data-ob-add onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price, max: o.left }, qty)} className="min-h-11 shrink-0 border-0 px-5 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Add to order")}</button>
+          </StickyBuyBar>
+        )}
       </div>
     </Wrap>
   );
@@ -1249,7 +1261,7 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
         <Heading text={s(st.heading)} size="Medium" />
         <Rich text={s(st.text)} ctx={ctx} className="opacity-85" />
         {state === "done" ? (
-          <p role="status" className="m-0 p-4 text-base" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>{s(st.thanks) || ctx.t("Thank you!")}</p>
+          <p role="status" className="m-0 flex items-center gap-3 p-4 text-base" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>{ctx.doc.theme.polish && <Tick size={26} />}{s(st.thanks) || ctx.t("Thank you!")}</p>
         ) : (
           <form onSubmit={submit} className={`flex w-full flex-col gap-3 ${news ? "@xl:flex-row" : ""}`} noValidate>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} className="absolute -left-[9999px] h-0 w-0 opacity-0" />
@@ -1272,8 +1284,8 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
             {!news && (
               <label className="flex flex-col gap-1 text-sm">{ctx.t("Message")}<textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className={`${field} py-2`} style={fieldStyle} /></label>
             )}
-            <button type="submit" disabled={state === "sending"} className={`min-h-12 border-0 px-6 text-sm font-semibold disabled:opacity-60 ${news ? "self-stretch @xl:self-end" : "self-start"}`} style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
-              {state === "sending" ? ctx.t("Sending…") : s(st.button) || ctx.t("Send")}
+            <button type="submit" disabled={state === "sending"} className={`inline-flex min-h-12 items-center justify-center gap-2 border-0 px-6 text-sm font-semibold disabled:opacity-60 ${news ? "self-stretch @xl:self-end" : "self-start"} ${state === "sending" ? "ob-sending" : ""}`} style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+              {ctx.doc.theme.polish && <Plane />}{state === "sending" ? ctx.t("Sending…") : s(st.button) || ctx.t("Send")}
             </button>
           </form>
         )}
@@ -1409,6 +1421,7 @@ function StoreBody({
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
   const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money };
+  usePolish(theme.polish);
   const language = languageOf(data.lang);
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;
   const root = {
@@ -1434,7 +1447,7 @@ function StoreBody({
 
   return (
     <div
-      className={`site-root @container min-h-full pb-28 ${theme.animations ? "site-anim" : ""}`}
+      className={`site-root @container min-h-full pb-28 ${theme.animations ? "site-anim" : ""} ${theme.polish ? "ob-polish" : ""}`}
       style={root}
       lang={language?.code ?? "en"}
       dir={language?.rtl ? "rtl" : undefined}
@@ -1446,7 +1459,7 @@ function StoreBody({
           <a href={base || "/"} className="underline" style={{ color: "#fff" }}>Exit preview</a>
         </div>
       )}
-      <style>{SITE_CSS + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
+      <style>{SITE_CSS + (theme.polish ? POLISH_CSS : "") + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
       <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket} checkoutToken={data.checkout && !editor && data.token ? data.token : null}>
         {groups.map(({ list, key }) =>
           list.filter((x) => x.on).map((sec) => {
