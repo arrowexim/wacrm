@@ -181,8 +181,8 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
   const ratio = t.card_ratio === "Portrait" ? "aspect-[4/5]" : t.card_ratio === "Natural" ? "" : "aspect-square";
   const card = t.card_style === "Card";
   return (
-    <div className="relative" data-ob-product>
-    <a href={href(ctx, `/products/${productSlug(p)}`)} className={`group flex h-full flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
+    <div className="relative flex h-full flex-col" data-ob-product>
+    <a href={href(ctx, `/products/${productSlug(p)}`)} className={`group flex flex-1 flex-col gap-2 text-center no-underline ${card ? "pb-4" : ""}`} style={{ color: "var(--text)", ...(card ? { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden" } : {}) }}>
       <div className={`ob-img relative w-full overflow-hidden ${ratio || "min-h-40"}`} style={{ background: "var(--surface)" }}>
         {p.image ? (
           // eslint-disable-next-line @next/next/no-img-element
