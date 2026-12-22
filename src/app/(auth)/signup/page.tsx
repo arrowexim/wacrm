@@ -1,5 +1,6 @@
 "use client";
 
+import { MIN_PASSWORD } from "@/lib/auth/password";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -56,7 +57,7 @@ function SignupPageInner() {
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < MIN_PASSWORD) {
       setError(t("passwordTooShort"));
       return;
     }

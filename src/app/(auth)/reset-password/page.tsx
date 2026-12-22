@@ -15,6 +15,7 @@
 // away from the very page they need.
 // ============================================================
 
+import { MIN_PASSWORD } from "@/lib/auth/password";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -64,7 +65,7 @@ export default function ResetPasswordPage() {
       return;
     }
     // Same floor as /signup.
-    if (password.length < 6) {
+    if (password.length < MIN_PASSWORD) {
       setError(t("passwordTooShort"));
       return;
     }

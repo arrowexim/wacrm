@@ -45,6 +45,9 @@ const TOOLS = [
   { icon: MapPin, name: "Google Business", text: "Post updates to your Google Business Profile from the same app.", color: "#dc2626" },
 ];
 
+/** Every tool card on the page: the list above plus the Reports and daily brief card. The sharing pictures and their alt texts say the same number. */
+export const TOOL_COUNT = TOOLS.length + 1;
+
 const STEPS = [
   { n: "1", title: "Sign up free", text: "Create your workspace in a minute. No card needed for the 14-day trial." },
   { n: "2", title: "Connect WhatsApp", text: "Link your WhatsApp Business number in one click, then add your products." },
@@ -102,7 +105,7 @@ export function Landing({ plans }: { plans: LandingPlan[] }) {
           <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/3 h-[360px] w-[460px] rounded-full bg-pink-200/40 blur-3xl" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-14 md:grid-cols-[1.1fr_1fr] md:pt-20">
             <div>
-              <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold tracking-wider text-indigo-600">13 TOOLS · 1 LOGIN</span>
+              <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold tracking-wider text-indigo-600">{TOOL_COUNT} TOOLS · 1 LOGIN</span>
               <h1 className="mt-5 text-5xl font-extrabold leading-[1.02] tracking-tight text-slate-900 sm:text-6xl">
                 Your business<br />in your <span className={GRAD}>pocket.</span>
               </h1>

@@ -1,5 +1,6 @@
 'use client';
 
+import { MIN_PASSWORD } from "@/lib/auth/password";
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, KeyRound } from 'lucide-react';
@@ -18,7 +19,6 @@ import {
 } from '@/components/ui/card';
 import { useTranslations } from 'next-intl';
 
-const MIN_PASSWORD = 8;
 
 export function PasswordForm() {
   const t = useTranslations('Settings.profile');

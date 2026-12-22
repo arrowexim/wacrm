@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <aside className="relative hidden overflow-hidden bg-[#fcfcff] lg:block">
           <Image
             src="/brand/orchidbird-showcase.jpg"
-            alt="OrchidBird: your business in your pocket. 13 tools on web and mobile."
+            alt="OrchidBird: your business in your pocket. 14 tools on web and mobile."
             fill
             priority
             sizes="50vw"
