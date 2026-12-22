@@ -48,6 +48,16 @@ async function pointsHere(domain: string): Promise<boolean> {
   }
 }
 
+/** True when https://domain answers with a valid certificate (any HTTP status). */
+async function opensSecurely(domain: string): Promise<boolean> {
+  try {
+    await fetch(`https://${domain}/`, { method: 'HEAD', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function POST(request: Request) {
   let ctx
   try {
@@ -75,14 +85,18 @@ export async function POST(request: Request) {
       owned = false
     }
     const pointed = await pointsHere(row.domain)
+    // DNS can be right while the hosting has no certificate for the name yet.
+    const secure = owned && pointed ? await opensSecurely(row.domain) : false
     const now = new Date().toISOString()
     const last_error = !owned
       ? `The TXT record ${verifyName(row.domain)} was not found yet. DNS changes can take up to a few hours.`
       : !pointed
         ? `Ownership checked. Now ${await pointText(row.domain)}, then check again.`
-        : null
-    await db.from('store_domains').update({ verified_at: owned && pointed ? now : null, last_check_at: now, last_error }).eq('id', row.id)
-    return NextResponse.json({ verified: owned && pointed, owned, pointed, message: last_error })
+        : !secure
+          ? `DNS is right. The secure certificate (HTTPS) for ${row.domain} isn't ready yet, so the store doesn't open there. OrchidBird has to add the domain on its servers: write to hello@orchidbird.com, then check again.`
+          : null
+    await db.from('store_domains').update({ verified_at: owned && pointed && secure ? now : null, last_check_at: now, last_error }).eq('id', row.id)
+    return NextResponse.json({ verified: owned && pointed && secure, owned, pointed, secure, message: last_error })
   }
 
   const domain = cleanDomain(b?.domain)

@@ -149,7 +149,7 @@ export function StoreDomains() {
                 { label: "Added", done: true },
                 { label: "DNS records", done: !!d.verified_at || !!d.last_check_at },
                 { label: "Verified", done: !!d.verified_at },
-                { label: "Live with HTTPS", done: !!d.verified_at },
+                { label: "Live with HTTPS", done: !!d.verified_at && !d.last_error },
               ];
               return (
                 <div key={d.id} className={`${card} flex flex-col gap-4`}>
