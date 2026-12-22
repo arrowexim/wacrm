@@ -37,10 +37,14 @@ export async function POST(request: Request) {
     const pids = Array.isArray(b.ids) ? (b.ids as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 3000) : []
     if (!pids.length) return NextResponse.json({ error: 'Pick some products first.' }, { status: 400 })
     const variants: { id: string; qty: number }[] = []
+    // Paged: a select returns at most 1000 rows.
     for (let i = 0; i < pids.length; i += 200) {
-      const { data, error } = await db.from('product_variants').select('id, qty').eq('account_id', ctx.accountId).in('product_id', pids.slice(i, i + 200))
-      if (error) return NextResponse.json({ error: 'Could not read stock.' }, { status: 500 })
-      variants.push(...((data ?? []) as { id: string; qty: number }[]))
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db.from('product_variants').select('id, qty').eq('account_id', ctx.accountId).in('product_id', pids.slice(i, i + 200)).order('id').range(from, from + 999)
+        if (error) return NextResponse.json({ error: 'Could not read stock.' }, { status: 500 })
+        variants.push(...((data ?? []) as { id: string; qty: number }[]))
+        if (!data || data.length < 1000) break
+      }
     }
     const todo = variants
       .map((v) => ({ id: v.id, change: target - Number(v.qty ?? 0) }))
