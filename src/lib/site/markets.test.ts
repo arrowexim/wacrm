@@ -68,12 +68,14 @@ describe('AI batches', () => {
 
 import { storeRates, usdPrice } from './markets'
 describe('product prices in other currencies', () => {
-  const rates = storeRates({ markets: { currencies: [{ code: 'inr', rate: 83 }, { code: 'EUR', rate: 0 }] } })
+  const rates = storeRates({ markets: { currencies: [{ code: 'inr', rate: 83 }, { code: 'EUR', rate: 0 }, { code: 'GBP', rate: 1 }] } })
   it('converts with the store rate and never sells the bare number as dollars', () => {
     expect(usdPrice(499, 'INR', rates)).toBe(6.01)
     expect(usdPrice(24.5, 'USD', rates)).toBe(24.5)
     expect(usdPrice(24.5, null, rates)).toBe(24.5)
     expect(usdPrice(499, 'EUR', rates)).toBeNull()
+    // 1 is where a new currency starts: not set, so never used.
+    expect(rates.map((r) => r.code)).toEqual(['INR'])
     expect(usdPrice(499, 'INR', [])).toBeNull()
     expect(usdPrice(0, 'USD', rates)).toBeNull()
   })

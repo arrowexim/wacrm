@@ -8,7 +8,7 @@ import { PRICE_LIST, SAMPLE_KIT } from '@/lib/sales/pricing'
 import { MARKETPLACE_CATEGORIES, pricedOptions } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
-import { storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
+import { rateSet, storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export interface PriceRow {
@@ -162,7 +162,8 @@ export async function loadStore(
     const keys = new Set<string>([...UI_STRINGS, ...priceRows.map((r) => r.label), SAMPLE_KIT.label])
     ui = Object.fromEntries(Object.entries(map).filter(([k]) => keys.has(k)))
   }
-  content = { ...content, markets: { ...content.markets, translations: {} } }
+  // A currency without a real rate would show (and charge) the wrong amount: leave it out.
+  content = { ...content, markets: { ...content.markets, currencies: content.markets.currencies.filter((c) => rateSet(c.rate)), translations: {} } }
 
   return {
     title,

@@ -307,13 +307,16 @@ export function translateContent(c: StoreContent, tr: Tr): StoreContent {
 
 export type StoreRate = { code: string; rate: number }
 
-/** The store's own exchange rates (Markets) from its saved content: units of each currency per US dollar. */
+/** A new currency starts at 1; no currency on offer is worth exactly one dollar, so 1 means "not set yet". */
+export const rateSet = (rate: number) => rate > 0 && rate !== 1
+
+/** The store's own exchange rates (Markets) from its saved content: units of each currency per US dollar. Unset rates are left out. */
 export function storeRates(storeContent: unknown): StoreRate[] {
   const cur = ((storeContent ?? {}) as { markets?: { currencies?: unknown } }).markets?.currencies
   if (!Array.isArray(cur)) return []
   return cur.flatMap((c) => {
     const o = (c ?? {}) as { code?: unknown; rate?: unknown }
-    return typeof o.code === 'string' && typeof o.rate === 'number' && o.rate > 0 ? [{ code: o.code.toUpperCase(), rate: o.rate }] : []
+    return typeof o.code === 'string' && typeof o.rate === 'number' && rateSet(o.rate) ? [{ code: o.code.toUpperCase(), rate: o.rate }] : []
   })
 }
 

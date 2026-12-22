@@ -381,11 +381,11 @@ function MarketsEditor({ content, set, dirty, reload, store }: { content: Conten
     }
   };
 
-  const fetchRates = async () => {
+  const fetchRates = async (list = m.currencies) => {
     setRatesBusy(true);
     try {
       const b = await call("/api/site/rates");
-      upd({ currencies: m.currencies.map((c) => (typeof b.rates?.[c.code] === "number" ? { ...c, rate: Math.round(b.rates[c.code] * 10000) / 10000 } : c)) });
+      upd({ currencies: list.map((c) => (typeof b.rates?.[c.code] === "number" ? { ...c, rate: Math.round(b.rates[c.code] * 10000) / 10000 } : c)) });
       toast.success("Rates updated. Save to use them.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -467,7 +467,7 @@ function MarketsEditor({ content, set, dirty, reload, store }: { content: Conten
           <h2 className="m-0 text-base font-semibold">Currencies</h2>
           {m.currencies.length > 0 && <button type="button" className={btn} disabled={ratesBusy} onClick={() => void fetchRates()}>{ratesBusy && <Loader2 className="size-4 animate-spin" />} Get today&apos;s rates</button>}
         </div>
-        <p className="m-0 text-xs text-muted-foreground">Your prices stay in US dollars. Buyers can switch to see an approximate price in their currency (shown with ≈); orders, WhatsApp messages and invoices stay in US dollars. Update rates now and then.</p>
+        <p className="m-0 text-xs text-muted-foreground">Your prices stay in US dollars. Buyers can switch to see an approximate price in their currency (shown with ≈); orders, WhatsApp messages and invoices stay in US dollars. Some card payment services charge the buyer in the currency they picked, at these rates, so keep them up to date.</p>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {m.currencies.map((c, i) => (
             <li key={c.code} className="flex items-center gap-2">
@@ -484,10 +484,10 @@ function MarketsEditor({ content, set, dirty, reload, store }: { content: Conten
               <option value="">Add a currency…</option>
               {CURRENCIES.filter((c) => !m.currencies.some((x) => x.code === c)).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <button type="button" className={btn} disabled={!addCur} onClick={() => { upd({ currencies: [...m.currencies, { code: addCur, rate: 1 }] }); setAddCur(""); }}><Plus className="size-4" /> Add</button>
+            <button type="button" className={btn} disabled={!addCur || ratesBusy} onClick={() => { const list = [...m.currencies, { code: addCur, rate: 1 }]; upd({ currencies: list }); setAddCur(""); void fetchRates(list); }}><Plus className="size-4" /> Add</button>
           </div>
         )}
-        {m.currencies.some((c) => c.rate === 1) && <p className="m-0 text-xs text-amber-600">Set each rate, or click Get today&apos;s rates, before you save.</p>}
+        {m.currencies.some((c) => c.rate === 1) && <p className="m-0 text-xs text-amber-600">A rate of 1 means it isn&apos;t set. Type the rate or click Get today&apos;s rates; until then buyers won&apos;t see that currency.</p>}
       </div>
     </>
   );
