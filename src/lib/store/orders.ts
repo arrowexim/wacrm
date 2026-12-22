@@ -4,6 +4,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { soldOutIds } from '@/lib/inventory/managed'
 import { alertOwner } from '@/lib/sales/owner-alert'
 import { capturePaypalOrder, getPaypalOrder, type PaypalCreds } from './paypal'
 import { getRazorpayLink, getStripeSession, type RazorpayCreds } from './providers'
@@ -127,11 +128,29 @@ export interface StoreOrderRow {
   charged_amount?: number | null
   charged_currency?: string | null
   discount_code?: string | null
+  lines?: unknown
 }
 
-const BASE = 'id, account_id, number, status, total, buyer_name, buyer_email, country, provider_order_id'
+const BASE = 'id, account_id, number, status, total, buyer_name, buyer_email, country, provider_order_id, lines'
 const SELECT = `${BASE}, discount_code, provider, charged_amount, charged_currency`
 
+/** Counted options of this order that are now below zero: more was sold than there is. */
+async function oversold(db: SupabaseClient, order: StoreOrderRow): Promise<string> {
+  try {
+    const ids = (Array.isArray(order.lines) ? (order.lines as { variantId?: unknown }[]) : []).map((l) => l?.variantId).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x))
+    if (!ids.length) return ''
+    const counted = [...(await soldOutIds(db, order.account_id, ids))]
+    if (!counted.length) return ''
+    const { data } = await db.from('product_variants').select('name, qty, products(name)').eq('account_id', order.account_id).in('id', counted).lt('qty', 0)
+    const names = ((data ?? []) as unknown as { name: string; qty: number; products: { name: string } | null }[]).map((v) => `${v.products?.name ?? 'Product'}${v.name === 'Default' ? '' : ` (${v.name})`}: ${Math.abs(Number(v.qty))} short`)
+    return names.length ? ` Sold more than you have in stock: ${names.join(', ')}.` : ''
+  } catch {
+    return ''
+  }
+}
+
+// The stock follows the status by itself: a database trigger (migration 125)
+// lowers it when an order becomes paid and puts it back on cancel or refund.
 async function markPaid(db: SupabaseClient, order: StoreOrderRow, captureId: string, how: string): Promise<'paid'> {
   const now = new Date().toISOString()
   const { data: won } = await db
@@ -147,7 +166,7 @@ async function markPaid(db: SupabaseClient, order: StoreOrderRow, captureId: str
       kind: 'payment',
       priority: 'high',
       title: `Website order ${order.number} paid: $${Number(order.total).toFixed(2)}`,
-      message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid ${how}. Pack and ship it from Online store → Orders.`,
+      message: `${order.buyer_name ?? 'A buyer'}${order.country ? ` (${order.country})` : ''} paid ${how}. Pack and ship it from Online store → Orders.${await oversold(db, order)}`,
       click: '/store/orders?view=unfulfilled',
     }).catch(() => undefined)
   }
@@ -231,6 +250,23 @@ export async function settleOrder(db: SupabaseClient, order: StoreOrderRow, pay:
 export async function markOrderPaidByHand(db: SupabaseClient, order: StoreOrderRow): Promise<string> {
   if (order.status !== 'awaiting_payment') return order.status
   return markPaid(db, order, `manual-${Date.now()}`, order.provider === 'cod' ? 'cash on delivery' : order.provider === 'whatsapp' ? 'for a WhatsApp order' : 'by transfer')
+}
+
+/**
+ * The merchant cancels an order, or records that they refunded it. No money
+ * moves here. Returns the new status, or null when the order can't be closed
+ * this way (for example someone else just did it).
+ */
+export async function closeOrder(db: SupabaseClient, order: StoreOrderRow, to: 'cancelled' | 'refunded'): Promise<string | null> {
+  const { data, error } = await db
+    .from('store_orders')
+    .update({ status: to, updated_at: new Date().toISOString() })
+    .eq('id', order.id)
+    .eq('account_id', order.account_id)
+    .in('status', to === 'refunded' ? ['paid'] : ['paid', 'awaiting_payment'])
+    .select('id')
+  if (error) throw new Error(error.message)
+  return data?.length ? to : null
 }
 
 /** Scheduler: settle orders the buyer approved but never came back from. Pending orders older than 3 days are closed. */

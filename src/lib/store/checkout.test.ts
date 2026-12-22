@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from './checkout'
+import { basketToOrder, cleanBuyer, orderNumber, withVariants, CheckoutError } from './checkout'
 import { buildPaypalOrder } from './paypal'
 import { quoteOrder } from '@/lib/sales/pricing'
 
@@ -18,6 +18,18 @@ describe('basketToOrder', () => {
     expect(() => basketToOrder([{ key: 'straight_1b:16', qty: 0 }], 'express')).toThrow(CheckoutError)
     expect(() => basketToOrder([{ key: 'cat:nope', qty: 1 }], 'express')).toThrow(CheckoutError)
     expect(() => basketToOrder([{ key: 'straight_1b:16', qty: 1 }], 'air')).toThrow(CheckoutError)
+  })
+})
+
+describe('withVariants', () => {
+  it('puts the option on catalog lines only, next to the right line', () => {
+    const id = '0B6F3C1E-1111-4222-8333-944455556666'
+    const order = basketToOrder([{ key: 'straight_1b:16', qty: 1 }, { key: `cat:${id}`, qty: 3 }], 'express')
+    order.items[1].catalog = { label: 'Mug', unitPrice: 26, units: 1 }
+    const lines = withVariants(quoteOrder(order).lines, order.items)
+    expect(lines[0]).not.toHaveProperty('variantId')
+    expect(lines[1]).toMatchObject({ description: 'Mug', qty: 3, variantId: id.toLowerCase() })
+    expect(() => withVariants(lines, [])).toThrow()
   })
 })
 

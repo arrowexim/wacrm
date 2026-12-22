@@ -2,7 +2,7 @@
 // The browser only sends keys and quantities; every price comes from the
 // server (the fixed price list or the CRM catalog), never from the page.
 
-import { CATALOG_CODE, SAMPLE_KIT, PRICE_LIST, cleanEmail, type OrderInput, type ShippingMethod } from '@/lib/sales/pricing'
+import { CATALOG_CODE, SAMPLE_KIT, PRICE_LIST, cleanEmail, type OrderInput, type QuoteLine, type ShippingMethod } from '@/lib/sales/pricing'
 import type { ShipTo } from './paypal'
 
 export const COUNTRY_CODES = (
@@ -54,6 +54,16 @@ export function basketToOrder(raw: unknown, shipping: unknown, opts: { hair?: bo
     items.push({ product: code, length, qty })
   }
   return { items, shipping: shipping as ShippingMethod }
+}
+
+/**
+ * The priced lines with the product option each one sells, saved on the order
+ * so the database can lower and restore that option's stock. A quote has one
+ * line per item, in the same order.
+ */
+export function withVariants(lines: QuoteLine[], items: OrderInput['items']): (QuoteLine & { variantId?: string })[] {
+  if (lines.length !== items.length) throw new Error('Quote lines and order items do not match')
+  return lines.map((l, i) => (items[i].variant_id ? { ...l, variantId: String(items[i].variant_id).toLowerCase() } : l))
 }
 
 export interface Buyer {

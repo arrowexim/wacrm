@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { findOrder, loadPayments, markOrderPaidByHand, settleOrder } from '@/lib/store/orders'
+import { closeOrder, findOrder, loadPayments, markOrderPaidByHand, settleOrder } from '@/lib/store/orders'
 
 // Update a website order: fulfillment and tracking, check a pending online
 // payment with its provider again ({ action: 'check' }), or confirm that a
-// cash-on-delivery or transfer order was paid ({ action: 'mark-paid' }, admins).
+// cash-on-delivery or transfer order was paid ({ action: 'mark-paid' }, admins),
+// or close it ({ action: 'cancel' | 'refund' }, admins; no money is moved).
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   let ctx
   try {
@@ -32,6 +33,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (ctx.role !== 'admin' && ctx.role !== 'owner') return NextResponse.json({ error: 'Only an admin can mark an order paid.' }, { status: 403 })
     if (order.status !== 'awaiting_payment') return NextResponse.json({ error: 'Only cash-on-delivery and transfer orders are marked paid by hand.' }, { status: 400 })
     return NextResponse.json({ status: await markOrderPaidByHand(db, order) })
+  }
+
+  if (b?.action === 'cancel' || b?.action === 'refund') {
+    if (ctx.role !== 'admin' && ctx.role !== 'owner') return NextResponse.json({ error: 'Only an admin can cancel or refund an order.' }, { status: 403 })
+    try {
+      const status = await closeOrder(db, order, b.action === 'refund' ? 'refunded' : 'cancelled')
+      if (!status) return NextResponse.json({ error: b.action === 'refund' ? 'Only a paid order can be marked refunded.' : 'This order can no longer be cancelled.' }, { status: 409 })
+      return NextResponse.json({ status })
+    } catch (e) {
+      console.error('[store orders] close failed', e)
+      return NextResponse.json({ error: 'Could not save.' }, { status: 500 })
+    }
   }
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }

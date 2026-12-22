@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { checkoutLink } from '@/lib/site/public'
-import { quoteOrder, QuoteError } from '@/lib/sales/pricing'
+import { quoteOrder, QuoteError, type OrderInput } from '@/lib/sales/pricing'
 import { resolveCatalogItems, SoldOutError } from '@/lib/sales/catalog'
-import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/store/checkout'
+import { basketToOrder, cleanBuyer, orderNumber, withVariants, CheckoutError } from '@/lib/store/checkout'
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
 import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMethod } from '@/lib/store/orders'
 import { alertOwner } from '@/lib/sales/owner-alert'
@@ -57,11 +57,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const jar = await cookies()
   const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
+  let items: OrderInput['items']
   try {
     const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) }), link.rates, { stock: true }).catch((e) => {
       if (e instanceof SoldOutError) throw new CheckoutError(e.message)
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
     })
+    items = order.items
     quote = quoteOrder(order)
     // The bulk discount is a store's own choice (off unless turned on).
     if (!settings.shipping.volume_discounts) quote = { ...quote, discountPct: 0, discount: 0 }
@@ -116,7 +118,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       number,
       status: 'pending',
       currency: 'USD',
-      lines: final.lines,
+      lines: withVariants(final.lines, items),
       pieces: final.pieces,
       subtotal: final.subtotal,
       discount: final.discount,

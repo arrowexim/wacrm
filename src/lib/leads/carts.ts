@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AbandonedCart } from '@/lib/channels/types'
 import { cleanPhone, cleanEmail } from './capture'
 import { logActivity } from './workflow'
+import { isAbandoned } from '@/lib/store/order-status'
 import { alertOwner } from '@/lib/sales/owner-alert'
 
 type Db = SupabaseClient
@@ -261,7 +262,7 @@ async function collectCarts(db: Db, cs: CartSettings, advanced: boolean): Promis
   if (advanced && cs.cart_website !== false) {
     const { data: orders } = await db
       .from('store_orders')
-      .select('id, status, created_at, buyer_name, buyer_email, buyer_phone, currency, total, lines, store_token')
+      .select('id, status, created_at, buyer_name, buyer_email, buyer_phone, currency, total, lines, store_token, provider, paid_at')
       .eq('account_id', cs.account_id)
       .gte('created_at', new Date(Date.now() - 7 * 86400_000).toISOString())
       .order('created_at', { ascending: true })
@@ -269,12 +270,12 @@ async function collectCarts(db: Db, cs: CartSettings, advanced: boolean): Promis
     const { data: acc } = await db.from('accounts').select('name').eq('id', cs.account_id).maybeSingle()
     const { buyerOrigin } = await import('@/lib/store/domains')
     const origin = await buyerOrigin(db, cs.account_id)
-    const rows = (orders ?? []) as { id: string; status: string; created_at: string; buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null; currency: string | null; total: number; lines: unknown; store_token: string | null }[]
+    const rows = (orders ?? []) as { id: string; status: string; created_at: string; buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null; currency: string | null; total: number; lines: unknown; store_token: string | null; provider: string | null; paid_at: string | null }[]
     // A later paid order by the same buyer recovers an earlier unpaid one.
     const paidBy = new Map<string, { at: string; total: number }>()
     for (const o of rows) if (o.status === 'paid') for (const k of [cleanEmail(o.buyer_email), cleanPhone(o.buyer_phone ?? '')]) if (k) paidBy.set(k, { at: o.created_at, total: Number(o.total) })
     for (const o of rows) {
-      if (!['pending', 'cancelled', 'failed', 'paid'].includes(o.status)) continue
+      if (o.status !== 'paid' && !isAbandoned(o)) continue
       if (!o.buyer_email && !o.buyer_phone) continue
       const cart = storeOrderCart(o, o.store_token ? `${origin}/c/${o.store_token}` : null)
       if (!cart.recovered) {

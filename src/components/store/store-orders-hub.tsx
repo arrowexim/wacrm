@@ -12,6 +12,7 @@ import { StoreEmpty, StorePage, btn, btnPrimary, card, inputCls, muted, td, th }
 import { money, unify, useStoreData, type AnyOrder } from "./store-data";
 import { sourceLabel } from "./store-home";
 import { Pill, SearchBox, Tabs, csv, download, storeSend, tableStyles } from "./store-products";
+import { isAbandoned } from "@/lib/store/order-status";
 import { cn } from "@/lib/utils";
 
 type View = "all" | "unfulfilled" | "unpaid" | "done";
@@ -154,6 +155,18 @@ export function StoreOrderPage({ id }: { id: string }) {
     }
   }
 
+  async function close(action: "cancel" | "refund") {
+    if (!w) return;
+    const paid = w.status === "paid";
+    const back = paid ? " Counted products go back into stock." : "";
+    const money = paid ? " This does not send money back: do that where you were paid." : "";
+    if (!confirm(`${action === "refund" ? `Mark order ${w.number} as refunded?` : `Cancel order ${w.number}?`}${back}${money}`)) return;
+    if (await storeSend(`/api/site/orders/${w.id}`, { action })) {
+      toast.success(action === "refund" ? "Marked as refunded" : "Order cancelled");
+      void reload();
+    }
+  }
+
   async function saveWeb() {
     if (!w) return;
     const body: Record<string, unknown> = {};
@@ -222,6 +235,8 @@ export function StoreOrderPage({ id }: { id: string }) {
               {w?.status === "awaiting_payment" && (
                 <button type="button" className={cn(btnPrimary, "ml-auto")} onClick={markPaid}>Mark as paid</button>
               )}
+              {w?.status === "paid" && <button type="button" className={cn(btn, "ml-auto")} onClick={() => close("refund")}>Mark as refunded</button>}
+              {(w?.status === "paid" || w?.status === "awaiting_payment") && <button type="button" className={btn} onClick={() => close("cancel")}>Cancel order</button>}
             </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[13px]">
               {w ? (
@@ -273,7 +288,7 @@ export function StoreOrderPage({ id }: { id: string }) {
 
 export function StoreAbandoned() {
   const { web, reload } = useStoreData({ orders: true });
-  const rows = useMemo(() => (web ?? []).filter((o) => o.status === "pending" || o.status === "cancelled" || o.status === "failed"), [web]);
+  const rows = useMemo(() => (web ?? []).filter(isAbandoned), [web]);
   async function check(id: string) {
     const d = await storeSend(`/api/site/orders/${id}`, { action: "check" });
     if (d) {
