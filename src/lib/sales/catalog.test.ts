@@ -69,6 +69,18 @@ describe('what the store shows can be bought', () => {
     await expect(buy(row({ product: 499, currency: 'INR' }))).rejects.toThrow('not for sale')
     expect(await buy(row({ product: 499, currency: 'INR' }), [{ code: 'INR', rate: 83 }])).toMatchObject({ unitPrice: 6.01 })
   })
+  it('refuses a sold-out item in the store checkout only', async () => {
+    // The stock read returns the tracked options with none left.
+    const withStock = (soldOut: string[]) => {
+      const q: Record<string, unknown> = { maybeSingle: async () => ({ data: row({ product: 24.5 }) }), range: async () => ({ data: soldOut.map((id) => ({ id })), error: null }) }
+      for (const k of ['select', 'eq', 'lte', 'in', 'limit', 'order']) q[k] = () => q
+      return { from: () => q } as unknown as SupabaseClient
+    }
+    const order = { items: [{ product: 'catalog', variant_id: ID, qty: 1 }], shipping: 'standard' as const }
+    await expect(resolveCatalogItems(withStock([ID]), 'acc', order, [], { stock: true })).rejects.toThrow('Mug is sold out')
+    expect((await resolveCatalogItems(withStock([]), 'acc', order, [], { stock: true })).items[0].catalog).toMatchObject({ unitPrice: 24.5 })
+    expect((await resolveCatalogItems(withStock([ID]), 'acc', order)).items[0].catalog).toMatchObject({ unitPrice: 24.5 })
+  })
   it('gives every size the product price', () => {
     expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: null }], 10).map((v) => v.price)).toEqual([10, 10])
     expect(pricedOptions([{ id: 's', price: null }, { id: 'm', price: 12 }], 10).map((v) => v.id)).toEqual(['m'])

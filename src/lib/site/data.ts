@@ -9,6 +9,7 @@ import { MARKETPLACE_CATEGORIES, pricedOptions } from '@/lib/sales/catalog'
 import { cleanDoc, collectionHandle, type SiteDoc } from './doc'
 import { cleanContent, liveContent, publicContent, type StoreContent } from './content'
 import { rateSet, storeRates, usdPrice, translateContent, translateDoc, translator, UI_STRINGS } from './markets'
+import { soldOutIds } from '@/lib/inventory/managed'
 import { usesHairCatalog } from '@/lib/account/hair-catalog'
 
 export interface PriceRow {
@@ -24,7 +25,8 @@ export interface StoreProduct {
   category: string | null
   handle: string | null
   description: string
-  options: { id: string; name: string; price: number }[]
+  /** soldOut: stock is tracked and none is left (shown, but can't be ordered). */
+  options: { id: string; name: string; price: number; soldOut?: boolean }[]
 }
 export interface StoreData {
   title: string
@@ -109,6 +111,11 @@ export async function loadStore(
   }))
 
   const rates = storeRates(link.store_content)
+  // If stock can't be read the store still opens; the checkout checks again.
+  const soldOut = await soldOutIds(db, link.account_id).catch((e) => {
+    console.error('[store] stock check failed:', e)
+    return new Set<string>()
+  })
   const products: StoreProduct[] = ((prods ?? []) as ProductRow[])
     .filter((p) => !MARKETPLACE_CATEGORIES.includes(p.category ?? ''))
     .map((p) => {
@@ -116,7 +123,7 @@ export async function loadStore(
       // Stores show US dollars: other currencies are converted with the store's own rates.
       let options = pricedOptions(variants, p.price).flatMap((v) => {
         const price = usdPrice(v.price, p.price_currency, rates)
-        return price === null ? [] : [{ id: v.id, name: !v.name || v.name === 'Default' ? 'Standard' : v.name, price }]
+        return price === null ? [] : [{ id: v.id, name: !v.name || v.name === 'Default' ? 'Standard' : v.name, price, ...(soldOut.has(v.id) ? { soldOut: true } : {}) }]
       })
       // Lengths and sizes ("10 inch", "16\"") read best in number order.
       const num = (x: string) => Number(/^\s*(\d+(?:\.\d+)?)/.exec(x)?.[1] ?? NaN)

@@ -11,6 +11,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { soldOutIds } from '@/lib/inventory/managed'
 import { usdPrice, type StoreRate } from '@/lib/site/markets'
 import { CATALOG_CODE, type OrderInput } from './pricing'
 
@@ -116,6 +117,13 @@ export function pricedOptions<T extends { price: number | null }>(options: T[], 
   return Number(productPrice) > 0 ? options.map((v) => ({ ...v, price: Number(productPrice) })) : []
 }
 
+/** A tracked option with none left. */
+export class SoldOutError extends Error {
+  constructor(label: string) {
+    super(`${label} is sold out. Please remove it from your basket.`)
+  }
+}
+
 /** Shipping weight in 100 g units for a catalog item. */
 export function catalogUnits(productName: string, optionName: string): number {
   const n = productName.toLowerCase()
@@ -132,9 +140,10 @@ export function catalogUnits(productName: string, optionName: string): number {
  * option is unknown, belongs to another account, is hidden or has no
  * price, so the bot can never invoice a made-up item. Prices in another
  * currency are converted to US dollars with the store's own rates; without
- * a rate the item is not for sale.
+ * a rate the item is not for sale. With `stock`, tracked options with none
+ * left are refused too (the store checkout; the owner's bot still quotes them).
  */
-export async function resolveCatalogItems(db: SupabaseClient, accountId: string, order: OrderInput, rates: StoreRate[] = []): Promise<OrderInput> {
+export async function resolveCatalogItems(db: SupabaseClient, accountId: string, order: OrderInput, rates: StoreRate[] = [], opts: { stock?: boolean } = {}): Promise<OrderInput> {
   const items = await Promise.all(
     order.items.map(async (it) => {
       if (it.product !== CATALOG_CODE) return it
@@ -151,6 +160,9 @@ export async function resolveCatalogItems(db: SupabaseClient, accountId: string,
       const unitPrice = own ? usdPrice(own.price, row?.products?.price_currency, rates) : null
       if (!row || !row.products?.active || unitPrice === null) throw new Error(`Catalog option ${id} not found or not for sale`)
       if (MARKETPLACE_CATEGORIES.includes(row.products.category ?? '')) throw new Error('Marketplace listing cannot be invoiced directly')
+      if (opts.stock && (await soldOutIds(db, accountId, [id])).has(id)) {
+        throw new SoldOutError(row.name === 'Default' ? row.products.name : `${row.products.name} (${row.name})`)
+      }
       return {
         product: CATALOG_CODE,
         variant_id: id,

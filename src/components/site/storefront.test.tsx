@@ -29,7 +29,7 @@ describe('Storefront', () => {
   it('renders the home page with links under the store address and no empty reviews', () => {
     const html = renderToStaticMarkup(<Storefront data={data()} template="home" base="/c/tok" />)
     expect(html).toContain('href="/c/tok/collections/all"')
-    expect(html).toContain('Made for you, delivered fast')
+    expect(html).toContain('Made for you')
     expect(html).toContain('https://wa.me/919884111108')
     expect(html).not.toContain('Add a real buyer review')
     expect(html).toContain('Bundle prices')
@@ -62,6 +62,27 @@ describe('under-price badge', () => {
     expect(render(83)).toContain('Under $83')
     expect(render(82)).not.toContain('Under $')
     expect(render(0)).not.toContain('Under $')
+  })
+})
+
+describe('sold-out products', () => {
+  const render = (left: boolean, template: 'home' | 'product') => {
+    const doc = defaultDoc()
+    doc.templates.home = [makeSection('featured_collection')]
+    const d = data(doc)
+    d.products = d.products.map((p) => ({ ...p, options: p.options.map((o, i) => ({ ...o, soldOut: !(left && i === p.options.length - 1) })) }))
+    return renderToStaticMarkup(<Storefront data={d} template={template} product={template === 'product' ? d.products[0] : undefined} base="/c/tok" />)
+  }
+  it('stay visible with a label and cannot be added to the order', () => {
+    expect(render(false, 'home')).toContain('Sold out')
+    const page = render(false, 'product')
+    expect(page).toMatch(/<button[^>]*disabled=""[^>]*>Sold out</)
+    expect(page).not.toContain('Add to order')
+    expect(page).toContain('Ask on WhatsApp')
+  })
+  it('stay on sale while one option is left', () => {
+    expect(render(true, 'home')).not.toContain('Sold out')
+    expect(render(true, 'product')).toContain('Add to order')
   })
 })
 

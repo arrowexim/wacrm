@@ -165,8 +165,14 @@ function ContentBlocks({ blocks, ctx, align, first }: { blocks: Block[]; ctx: Ct
   return <div className={`flex flex-col gap-5 ${a.items} ${a.text}`}>{out}</div>;
 }
 
+/** The lowest price a buyer can order at, and whether nothing is left. */
+function cardPrice(p: StoreProduct): { min: number; soldOut: boolean } {
+  const open = p.options.filter((o) => !o.soldOut);
+  return { min: Math.min(...(open.length ? open : p.options).map((o) => o.price)), soldOut: p.options.length > 0 && !open.length };
+}
+
 function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
-  const min = Math.min(...p.options.map((o) => o.price));
+  const { min, soldOut } = cardPrice(p);
   const t = ctx.doc.theme;
   const ratio = t.card_ratio === "Portrait" ? "aspect-[4/5]" : t.card_ratio === "Natural" ? "" : "aspect-square";
   const card = t.card_style === "Card";
@@ -179,7 +185,9 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
         ) : (
           <div className="flex h-full w-full items-center justify-center p-3 text-xs opacity-60">{p.name}</div>
         )}
-        {t.card_under > 0 && min < t.card_under && (
+        {soldOut ? (
+          <span className="absolute left-2 top-2 px-2 py-1 text-xs font-semibold leading-none" style={{ background: "var(--text)", color: "var(--bg)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Sold out")}</span>
+        ) : t.card_under > 0 && min < t.card_under && (
           <span className="absolute left-2 top-2 px-2 py-1 text-xs font-semibold leading-none" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Under")} {ctx.money(t.card_under)}</span>
         )}
       </div>
@@ -895,13 +903,14 @@ function ImageWithText({ sec, ctx, first }: { sec: Section; ctx: Ctx; first: boo
 function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: StoreProduct }) {
   const p = product ?? ctx.product;
   const { add } = useBasket();
-  const [opt, setOpt] = useState(0);
+  // Start on the first option that can be ordered.
+  const [opt, setOpt] = useState(() => Math.max(0, p?.options.findIndex((x) => !x.soldOut) ?? 0));
   const [qty, setQty] = useState(1);
   if (!p) return <Wrap><p className="m-0 text-sm opacity-70">This page shows a product. Add products in Products & stock to see one here.</p></Wrap>;
   const o = p.options[Math.min(opt, p.options.length - 1)];
   const right = sec.settings.media === "Right";
   const label = p.options.length > 1 ? `${p.name} (${o.name})` : p.name;
-  const wa = waLink(ctx, `Hi, I'd like to order:\n${qty} x ${label}\nPlease send me the total with shipping.`);
+  const wa = waLink(ctx, o.soldOut ? `Hi, ${label} is sold out in your store. When will it be back?` : `Hi, I'd like to order:\n${qty} x ${label}\nPlease send me the total with shipping.`);
   return (
     <Wrap>
       <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-2 @3xl:gap-14">
@@ -919,7 +928,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                   <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${p.id}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
                 ) : <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
               case "price":
-                return <p key={b.id} className="m-0 text-xl">{ctx.money(o.price)}</p>;
+                return <p key={b.id} className="m-0 text-xl">{ctx.money(o.price)}{o.soldOut && <span className="ml-3 px-2 py-1 align-middle text-xs font-semibold" style={{ background: "var(--text)", color: "var(--bg)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Sold out")}</span>}</p>;
               case "variant_picker":
                 return p.options.length > 1 ? (
                   <fieldset key={b.id} className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -927,7 +936,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                     <div className="flex flex-wrap gap-2">
                       {p.options.map((x, i) => (
                         <button key={x.id} type="button" aria-pressed={i === opt} onClick={() => setOpt(i)} className="min-h-10 px-4 text-sm" style={i === opt ? { background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)", border: "1px solid var(--btn)" } : { border: "1px solid var(--border)", borderRadius: "var(--btn-radius)", background: "transparent", color: "var(--text)" }}>
-                          {x.name}
+                          {x.soldOut ? <><s className="opacity-60">{x.name}</s> · {ctx.t("Sold out")}</> : x.name}
                         </button>
                       ))}
                     </div>
@@ -936,19 +945,19 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
               case "buy_buttons":
                 return (
                   <div key={b.id} className="flex flex-col gap-3">
-                    <div className="flex items-center gap-3">
+                    {!o.soldOut && <div className="flex items-center gap-3">
                       <span className="text-sm opacity-80">{ctx.t("Quantity")}</span>
                       <div className="flex items-center" style={{ border: "1px solid var(--border)" }}>
                         <button type="button" aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>−</button>
                         <span className="w-10 text-center" aria-live="polite">{qty}</span>
                         <button type="button" aria-label="More" onClick={() => setQty(Math.min(999, qty + 1))} className="size-11 border-0 bg-transparent text-lg" style={{ color: "var(--text)" }}>+</button>
                       </div>
-                    </div>
-                    {ctx.doc.theme.basket && <button type="button" onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
-                      {ctx.t("Add to order")}
+                    </div>}
+                    {ctx.doc.theme.basket && <button type="button" disabled={o.soldOut} onClick={() => add({ key: `cat:${o.id}`, label, unit: o.price }, qty)} className="min-h-12 border-0 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+                      {ctx.t(o.soldOut ? "Sold out" : "Add to order")}
                     </button>}
                     {sec.settings.whatsapp !== false && wa && (
-                      <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>{ctx.t("Order on WhatsApp")}</a>
+                      <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center bg-[#25D366] text-sm font-semibold text-[#062b14] no-underline" style={{ borderRadius: "var(--btn-radius)" }}>{ctx.t(o.soldOut ? "Ask on WhatsApp" : "Order on WhatsApp")}</a>
                     )}
                   </div>
                 );
@@ -1166,7 +1175,7 @@ function CollageTile({ b, ctx }: { b: Block; ctx: Ctx }) {
     if (!p) return null;
     return (
       <a href={href(ctx, `/products/${p.id}`)} className={tile} style={{ background: p.image ? `${cssUrl(p.image)} center/cover` : "var(--surface)", color: "#fff" }}>
-        <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · {ctx.money(Math.min(...p.options.map((o) => o.price)))}</span>
+        <span className="relative z-[1] self-start rounded-full bg-black/55 px-3 py-1.5 text-sm">{p.name} · {cardPrice(p).soldOut ? ctx.t("Sold out") : ctx.money(cardPrice(p).min)}</span>
       </a>
     );
   }

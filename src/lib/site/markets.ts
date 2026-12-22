@@ -116,6 +116,8 @@ export const UI_STRINGS = [
   'All',
   'From',
   'Under',
+  'Sold out',
+  'Ask on WhatsApp',
   'Tags:',
   'Thank you!',
   'Blog',

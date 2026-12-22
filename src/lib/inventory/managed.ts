@@ -18,6 +18,33 @@ export async function managedVariantIds(db: Db, accountId: string, ids: string[]
   return managed
 }
 
+/**
+ * The options that are sold out (of `only`, or the whole account): their stock is tracked and
+ * none is left. Tracked means the owner (or a connected shop) has put a
+ * number on it: a purchase, production, count or adjustment. A sale or a
+ * return alone doesn't start tracking, so a made-to-order option doesn't
+ * become "sold out" after its first sale.
+ */
+export async function soldOutIds(db: Db, accountId: string, only?: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  // One row per option, not per stock change. A read returns at most 1000 rows.
+  for (let from = 0; from < 50000; from += 1000) {
+    let q = db
+      .from('product_variants')
+      .select('id, inventory_moves!inner(id)')
+      .eq('account_id', accountId)
+      .lte('qty', 0)
+      .in('inventory_moves.reason', ['purchase', 'produce', 'count', 'adjust'])
+      .limit(1, { referencedTable: 'inventory_moves' })
+    if (only) q = q.in('id', only)
+    const { data, error } = await q.order('id').range(from, from + 999)
+    if (error) throw new Error(`Could not check stock: ${error.message}`)
+    for (const d of (data ?? []) as { id: string }[]) out.add(d.id)
+    if ((data ?? []).length < 1000) break
+  }
+  return out
+}
+
 export interface StockRow {
   id: string
   qty: number | string

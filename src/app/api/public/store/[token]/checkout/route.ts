@@ -3,7 +3,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
 import { checkoutLink } from '@/lib/site/public'
 import { quoteOrder, QuoteError } from '@/lib/sales/pricing'
-import { resolveCatalogItems } from '@/lib/sales/catalog'
+import { resolveCatalogItems, SoldOutError } from '@/lib/sales/catalog'
 import { basketToOrder, cleanBuyer, orderNumber, CheckoutError } from '@/lib/store/checkout'
 import { buildPaypalOrder, createPaypalOrder } from '@/lib/store/paypal'
 import { loadPayments, loadStoreSettings, METHOD_LABEL, publicOrigin, type PayMethod } from '@/lib/store/orders'
@@ -58,7 +58,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
   try {
-    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) }), link.rates).catch((e) => {
+    const order = await resolveCatalogItems(db, link.accountId, basketToOrder(body?.lines, body?.shipping, { hair: await usesHairCatalog(db, link.accountId) }), link.rates, { stock: true }).catch((e) => {
+      if (e instanceof SoldOutError) throw new CheckoutError(e.message)
       throw new CheckoutError(e instanceof Error && /not found|not for sale|Marketplace/.test(e.message) ? 'A product in your basket is no longer for sale.' : 'Your basket could not be priced.')
     })
     quote = quoteOrder(order)

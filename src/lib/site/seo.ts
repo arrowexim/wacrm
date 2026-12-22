@@ -255,6 +255,7 @@ export function productJsonLd(data: StoreData, id: string, abs: (path: string) =
   if (!pr) return []
   const prices = pr.options.map((o) => o.price).filter((n) => n > 0)
   const url = abs(`/products/${encodeURIComponent(pr.id)}`)
+  const availability = `https://schema.org/${pr.options.every((o) => o.soldOut) ? 'OutOfStock' : 'InStock'}`
   return [{
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -267,8 +268,8 @@ export function productJsonLd(data: StoreData, id: string, abs: (path: string) =
     ...(prices.length
       ? {
           offers: prices.length > 1
-            ? { '@type': 'AggregateOffer', priceCurrency: currency, lowPrice: money(Math.min(...prices)), highPrice: money(Math.max(...prices)), offerCount: prices.length, availability: 'https://schema.org/InStock', url }
-            : { '@type': 'Offer', priceCurrency: currency, price: money(prices[0]), availability: 'https://schema.org/InStock', url },
+            ? { '@type': 'AggregateOffer', priceCurrency: currency, lowPrice: money(Math.min(...prices)), highPrice: money(Math.max(...prices)), offerCount: prices.length, availability, url }
+            : { '@type': 'Offer', priceCurrency: currency, price: money(prices[0]), availability, url },
         }
       : {}),
   }]
