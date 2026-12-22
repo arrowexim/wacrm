@@ -6,8 +6,8 @@
 import { createHash, createPrivateKey, sign as rsaSign } from 'node:crypto'
 import { ProviderError } from './providers'
 
-export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'payglocal' | 'pingpong' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
-export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'payglocal', 'pingpong', 'mollie', 'cashfree', 'flutterwave', 'paystack']
+export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'payglocal' | 'pingpong' | 'sezzle' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
+export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'payglocal', 'pingpong', 'sezzle', 'mollie', 'cashfree', 'flutterwave', 'paystack']
 export const isGateway = (v: unknown): v is GatewayId => typeof v === 'string' && (GATEWAY_IDS as string[]).includes(v)
 
 export interface GatewayCreds {
@@ -101,6 +101,12 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     keyIdLabel: 'Client ID (merchant number)', secretLabel: 'Salt (signing secret)', secretHint: 'From PingPong Checkout → Developer settings', keysUrl: 'https://business.pingpongx.com', requiresPhone: false,
     extraLabel: 'Acc ID (shop number)', extraHint: 'The shop number PingPong gave you', extraRequired: true, envChoice: true, buyerCurrency: true,
   },
+  sezzle: {
+    id: 'sezzle', site: 'sezzle.com', name: 'Sezzle', checkoutLabel: 'Pay in 4 interest-free (Sezzle)', tagline: 'Buy now, pay later: buyers in the US and Canada split the order into 4 interest-free payments; you are paid in full.',
+    fees: "Sezzle's own fees apply.", region: 'US · CA', color: '#392558', currencies: ['USD', 'CAD'], defaultCurrency: 'USD',
+    keyIdLabel: 'Public key', secretLabel: 'Private key', secretHint: 'From Sezzle Merchant Dashboard → Settings → API Keys', keysUrl: 'https://dashboard.sezzle.com/merchant', requiresPhone: false,
+    envChoice: true, buyerCurrency: true,
+  },
   cashfree: {
     id: 'cashfree', site: 'cashfree.com', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
     fees: "Cashfree's own fees apply.", region: 'India', color: '#6933D3', currencies: ['INR', 'USD'], defaultCurrency: 'INR',
@@ -125,7 +131,7 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
 
 /** Keys that only move test money. */
 export function isTestKey(id: GatewayId, secret: string, c?: Partial<GatewayCreds>): boolean {
-  if (id === 'airwallex' || id === 'square' || id === 'payglocal' || id === 'pingpong') return c?.env === 'test'
+  if (id === 'airwallex' || id === 'square' || id === 'payglocal' || id === 'pingpong' || id === 'sezzle') return c?.env === 'test'
   if (id === 'adyen') return !c?.extra
   if (id === 'checkoutcom') return secret.startsWith('sk_sbox_')
   if (id === 'cashfree') return /_test_/i.test(secret)
@@ -143,6 +149,7 @@ export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
     : id === 'square' ? /^[A-Za-z0-9_-]{20,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
     : id === 'payglocal' ? !!pglKey(s) && !!c.keyId && /^[A-Za-z0-9_-]{3,60}$/.test(c.keyId) && !!c.extra && /^[A-Za-z0-9_-]{3,80}$/.test(c.extra)
     : id === 'pingpong' ? s.length >= 8 && s.length <= 200 && !/\s/.test(s) && !!c.keyId && /^[0-9]{6,40}$/.test(c.keyId) && !!c.extra && /^[0-9]{6,40}$/.test(c.extra)
+    : id === 'sezzle' ? /^[A-Za-z0-9_-]{10,200}$/.test(s) && !!c.keyId && /^[A-Za-z0-9_-]{10,200}$/.test(c.keyId)
     : id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
       : id === 'mollie' ? /^(live|test)_[A-Za-z0-9]{20,}$/.test(s)
         : id === 'flutterwave' ? /^FLWSECK(_TEST)?-[A-Za-z0-9]{10,}-X$/.test(s)
@@ -281,6 +288,19 @@ async function ppCall<T>(c: GatewayCreds, path: string, biz: unknown): Promise<T
   return biz2 as T
 }
 
+/* ----------------------------------------------------------------- Sezzle */
+// Sezzle API v2 (US/CA): keys are swapped for a 2-hour token; a session with
+// intent CAPTURE opens the checkout and Sezzle captures the full amount when
+// the buyer completes it; the order shows the captures.
+
+const szHost = (c: GatewayCreds) => (c.env === 'test' ? 'https://sandbox.gateway.sezzle.com/v2' : 'https://gateway.sezzle.com/v2')
+async function szToken(c: GatewayCreds): Promise<string> {
+  const { json } = await call<{ token?: string }>('Sezzle', `${szHost(c)}/authentication`, { method: 'POST', headers: {}, body: { public_key: c.keyId ?? '', private_key: c.secret } })
+  if (!json.token) throw new ProviderError('Sezzle did not accept these keys.')
+  return json.token
+}
+const szCents = (amount: number) => Math.round(amount * 100)
+
 /* ----------------------------------------------------------------- Mollie */
 
 const MOLLIE = 'https://api.mollie.com/v2'
@@ -320,6 +340,8 @@ export async function checkGateway(id: GatewayId, c: GatewayCreds): Promise<void
       const m = e instanceof Error ? e.message : ''
       if (/sign|auth|merchant|account|acc|client|permission/i.test(m) && !/not ?(exist|found)|no (such|record|transaction)/i.test(m)) throw e
     }
+  } else if (id === 'sezzle') {
+    await szToken(c)
   } else if (id === 'cashfree') {
     // A link that does not exist: 404 means the keys were accepted.
     await call('Cashfree', `${cfHost(c)}/pg/links/orchidbird-key-check`, { headers: cfHeaders(c) }, [404])
@@ -432,6 +454,24 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
     if (!biz.paymentUrl) throw new ProviderError('PingPong did not open a payment page.')
     return { id: ref, url: biz.paymentUrl }
   }
+  if (id === 'sezzle') {
+    const cents = szCents(amount)
+    if (cents < 100) throw new ProviderError('Sezzle needs an order of at least 1.00.')
+    const ref = `${o.reference}-${Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
+    const [first, ...rest] = o.name.trim().split(/\s+/)
+    const token = await szToken(c)
+    const { json } = await call<{ order?: { uuid?: string; checkout_url?: string } }>('Sezzle', `${szHost(c)}/session`, {
+      headers: { Authorization: `Bearer ${token}` },
+      body: {
+        cancel_url: { href: o.returnUrl, method: 'GET' },
+        complete_url: { href: o.returnUrl, method: 'GET' },
+        customer: { email: o.email, first_name: (first || 'Buyer').slice(0, 50), last_name: (rest.join(' ') || first || 'Buyer').slice(0, 50), ...(o.phone ? { phone: o.phone.replace(/[^\d]/g, '').slice(-15) } : {}) },
+        order: { intent: 'CAPTURE', reference_id: ref, description: purpose, order_amount: { amount_in_cents: cents, currency: o.currency } },
+      },
+    })
+    if (!json.order?.uuid || !json.order.checkout_url) throw new ProviderError('Sezzle did not open a payment page.')
+    return { id: json.order.uuid, url: json.order.checkout_url }
+  }
   if (id === 'cashfree') {
     const phone = (o.phone ?? '').replace(/[^\d]/g, '').slice(-10)
     if (phone.length < 10) throw new ProviderError('Cashfree needs a phone number. Please add one to pay this way.')
@@ -531,6 +571,16 @@ export async function getGatewayPayment(id: GatewayId, c: GatewayCreds, paymentI
     const s = String(biz.status ?? '').toUpperCase()
     const amt = Number(biz.amount)
     return { paid: s === 'SUCCESS', cancelled: s === 'FAILED' || s === 'CLOSED' || s === 'CANCEL', amount: biz.amount !== undefined && Number.isFinite(amt) ? amt : null, currency: biz.currency ?? null }
+  }
+  if (id === 'sezzle') {
+    const token = await szToken(c)
+    type Money = { amount_in_cents?: number; currency?: string }
+    const { json } = await call<{ order_amount?: Money; authorization?: { approved?: boolean; captures?: { amount?: Money }[]; releases?: { amount?: Money }[] } }>('Sezzle', `${szHost(c)}/order/${p}`, { headers: { Authorization: `Bearer ${token}` } })
+    const total = json.order_amount?.amount_in_cents ?? 0
+    const captured = (json.authorization?.captures ?? []).reduce((n, x) => n + (x.amount?.amount_in_cents ?? 0), 0)
+    const released = (json.authorization?.releases ?? []).reduce((n, x) => n + (x.amount?.amount_in_cents ?? 0), 0)
+    const paid = json.authorization?.approved === true && total > 0 && captured >= total
+    return { paid, cancelled: json.authorization?.approved === false || (total > 0 && released >= total), amount: paid ? captured / 100 : null, currency: json.order_amount?.currency ?? null }
   }
   if (id === 'cashfree') {
     const { json } = await call<{ link_status?: string; link_amount_paid?: number; link_currency?: string }>('Cashfree', `${cfHost(c)}/pg/links/${p}`, { headers: cfHeaders(c) })

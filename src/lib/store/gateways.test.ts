@@ -153,3 +153,30 @@ describe('PingPong', async () => {
     await expect(getGatewayPayment('pingpong', creds, p.id)).rejects.toThrow('PingPong: Signature verification failed')
   })
 })
+
+describe('Sezzle', () => {
+  const creds = { keyId: 'sz_pub_abcdefghij', secret: 'sz_pr_abcdefghijkl', env: 'test' as const }
+  const seq = (...bodies: unknown[]) => {
+    const f = vi.fn()
+    for (const b of bodies) f.mockImplementationOnce(async () => new Response(JSON.stringify(b), { status: 200 }))
+    return f
+  }
+
+  it('gets a token, opens a CAPTURE session in cents on the sandbox', async () => {
+    const f = seq({ token: 't1' }, { order: { uuid: 'o-1', checkout_url: 'https://sandbox.checkout.sezzle.com/?id=o-1' } })
+    vi.stubGlobal('fetch', f)
+    expect(await createGatewayPayment('sezzle', creds, { ...order, currency: 'USD' })).toEqual({ id: 'o-1', url: 'https://sandbox.checkout.sezzle.com/?id=o-1' })
+    expect(String(f.mock.calls[0][0])).toBe('https://sandbox.gateway.sezzle.com/v2/authentication')
+    expect(f.mock.calls[1][1].headers.Authorization).toBe('Bearer t1')
+    const body = JSON.parse(f.mock.calls[1][1].body)
+    expect(body.order).toMatchObject({ intent: 'CAPTURE', order_amount: { amount_in_cents: 1250, currency: 'USD' } })
+    expect(body.complete_url).toEqual({ href: order.returnUrl, method: 'GET' })
+  })
+
+  it('paid only when the whole amount is captured', async () => {
+    vi.stubGlobal('fetch', seq({ token: 't' }, { order_amount: { amount_in_cents: 1250, currency: 'USD' }, authorization: { approved: true, captures: [{ amount: { amount_in_cents: 1250 } }] } }))
+    expect(await getGatewayPayment('sezzle', creds, 'o-1')).toEqual({ paid: true, cancelled: false, amount: 12.5, currency: 'USD' })
+    vi.stubGlobal('fetch', seq({ token: 't' }, { order_amount: { amount_in_cents: 1250, currency: 'USD' } }))
+    expect((await getGatewayPayment('sezzle', creds, 'o-1')).paid).toBe(false)
+  })
+})
