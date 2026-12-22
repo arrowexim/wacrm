@@ -1,3 +1,4 @@
+import { getClientIp } from '@/lib/rate-limit'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isShareToken } from '@/lib/share'
@@ -204,7 +205,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     try {
       const info = GATEWAYS[method]
       const charge = buyerCharge(final.total, body?.currency, link.rates, (c) => info.buyerCurrency && info.currencies.includes(c), g.currency)
-      const p = await createGatewayPayment(method, g.creds, { amount: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, returnUrl: back, country: buyer.shipTo.country })
+      const p = await createGatewayPayment(method, g.creds, { amount: charge.amount, currency: charge.currency, reference: number, brand: link.title, name: buyer.name, email: buyer.email, phone: buyer.phone, returnUrl: back, country: buyer.shipTo.country, ip: getClientIp(request) })
       await db.from('store_orders').update({ provider_order_id: p.id, charged_currency: charge.currency, charged_amount: charge.amount, updated_at: new Date().toISOString() }).eq('id', row.id)
       return NextResponse.json({ url: p.url, number })
     } catch (e) {

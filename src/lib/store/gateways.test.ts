@@ -125,3 +125,31 @@ describe('PayGlocal', async () => {
     expect(pglReturn('https://shop.example/c/t/checkout/return?o=9')).toContain('/api/public/pay-return?to=')
   })
 })
+
+describe('PingPong', async () => {
+  const { createHash } = await import('node:crypto')
+  const { ppEnvelope } = await import('./gateways')
+  const creds = { keyId: '2018092714313010016', secret: 'salt123ABC', extra: '2018092714313010016291', env: 'test' as const }
+
+  it('signs salt + sorted key=value pairs, upper-case SHA-256', () => {
+    const e = ppEnvelope(creds, { a: '1' })
+    const canonical = `accId=${creds.extra}&bizContent={"a":"1"}&clientId=${creds.keyId}&signType=SHA256&version=1.0`
+    expect(e.sign).toBe(createHash('sha256').update('salt123ABC' + canonical).digest('hex').toUpperCase())
+    expect(e.bizContent).toBe('{"a":"1"}')
+  })
+
+  it('opens the hosted checkout on the sandbox and reads the status', async () => {
+    const f = reply(200, { code: '000000', bizContent: { paymentUrl: 'https://sandbox-acquirer-payment-ssr.pingpongx.com/v3/checkout?token=x' } })
+    vi.stubGlobal('fetch', f)
+    const p = await createGatewayPayment('pingpong', creds, { ...order, currency: 'USD', ip: '203.0.113.7' })
+    expect(p.url).toContain('pingpongx.com/v3/checkout')
+    expect(String(f.mock.calls[0][0])).toBe('https://sandbox-acquirer-payment.pingpongx.com/v4/payment/prePay')
+    const biz = JSON.parse(JSON.parse(f.mock.calls[0][1].body).bizContent)
+    expect(biz).toMatchObject({ amount: '12.50', currency: 'USD', shopperIP: '203.0.113.7', captureDelayHours: 0 })
+    await expect(createGatewayPayment('pingpong', creds, { ...order, ip: null })).rejects.toThrow(/PingPong/)
+    vi.stubGlobal('fetch', reply(200, { code: '001000', bizContent: JSON.stringify({ status: 'SUCCESS', amount: '12.500000', currency: 'USD' }) }))
+    expect(await getGatewayPayment('pingpong', creds, p.id)).toEqual({ paid: true, cancelled: false, amount: 12.5, currency: 'USD' })
+    vi.stubGlobal('fetch', reply(200, { code: '500000', description: 'Signature verification failed' }))
+    await expect(getGatewayPayment('pingpong', creds, p.id)).rejects.toThrow('PingPong: Signature verification failed')
+  })
+})

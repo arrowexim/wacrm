@@ -6,8 +6,8 @@
 import { createHash, createPrivateKey, sign as rsaSign } from 'node:crypto'
 import { ProviderError } from './providers'
 
-export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'payglocal' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
-export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'payglocal', 'mollie', 'cashfree', 'flutterwave', 'paystack']
+export type GatewayId = 'airwallex' | 'checkoutcom' | 'adyen' | 'square' | 'payglocal' | 'pingpong' | 'mollie' | 'cashfree' | 'flutterwave' | 'paystack'
+export const GATEWAY_IDS: GatewayId[] = ['airwallex', 'checkoutcom', 'adyen', 'square', 'payglocal', 'pingpong', 'mollie', 'cashfree', 'flutterwave', 'paystack']
 export const isGateway = (v: unknown): v is GatewayId => typeof v === 'string' && (GATEWAY_IDS as string[]).includes(v)
 
 export interface GatewayCreds {
@@ -30,6 +30,8 @@ export interface GatewayOrder {
   returnUrl: string
   /** Buyer's country (two letters), when known. */
   country?: string | null
+  /** Buyer's IP address, for gateways that require it (PingPong). */
+  ip?: string | null
 }
 
 export interface GatewayInfo {
@@ -93,6 +95,12 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
     keyIdLabel: 'Merchant ID', secretLabel: 'Private key', secretHint: 'The whole private key file text (-----BEGIN PRIVATE KEY-----…)', keysUrl: 'https://gcc.payglocal.in', requiresPhone: false,
     extraLabel: 'Private key ID (kid)', extraHint: 'Shown next to the key in PayGlocal Control Center', extraRequired: true, envChoice: true, buyerCurrency: true, secretIsKeyFile: true,
   },
+  pingpong: {
+    id: 'pingpong', site: 'pingpongx.com', name: 'PingPong', checkoutLabel: 'Card or local payment method (PingPong)', tagline: 'PingPong Checkout: international cards, Apple Pay, Google Pay and local wallets for cross-border sellers.',
+    fees: "PingPong's own fees apply.", region: 'Worldwide', color: '#FF6A00', currencies: ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'HKD', 'JPY', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN', 'AED', 'SAR', 'MYR', 'THB'], defaultCurrency: 'USD',
+    keyIdLabel: 'Client ID (merchant number)', secretLabel: 'Salt (signing secret)', secretHint: 'From PingPong Checkout → Developer settings', keysUrl: 'https://business.pingpongx.com', requiresPhone: false,
+    extraLabel: 'Acc ID (shop number)', extraHint: 'The shop number PingPong gave you', extraRequired: true, envChoice: true, buyerCurrency: true,
+  },
   cashfree: {
     id: 'cashfree', site: 'cashfree.com', name: 'Cashfree', checkoutLabel: 'UPI, cards and net banking (Cashfree)', tagline: 'UPI, cards, net banking and wallets. Popular in India.',
     fees: "Cashfree's own fees apply.", region: 'India', color: '#6933D3', currencies: ['INR', 'USD'], defaultCurrency: 'INR',
@@ -117,7 +125,7 @@ export const GATEWAYS: Record<GatewayId, GatewayInfo> = {
 
 /** Keys that only move test money. */
 export function isTestKey(id: GatewayId, secret: string, c?: Partial<GatewayCreds>): boolean {
-  if (id === 'airwallex' || id === 'square' || id === 'payglocal') return c?.env === 'test'
+  if (id === 'airwallex' || id === 'square' || id === 'payglocal' || id === 'pingpong') return c?.env === 'test'
   if (id === 'adyen') return !c?.extra
   if (id === 'checkoutcom') return secret.startsWith('sk_sbox_')
   if (id === 'cashfree') return /_test_/i.test(secret)
@@ -134,6 +142,7 @@ export function checkSecretShape(id: GatewayId, c: GatewayCreds): void {
     : id === 'adyen' ? s.length >= 20 && !!c.keyId && /^[A-Za-z0-9_-]{3,}$/.test(c.keyId) && (!c.extra || /^[a-z0-9-]{5,}$/i.test(c.extra))
     : id === 'square' ? /^[A-Za-z0-9_-]{20,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
     : id === 'payglocal' ? !!pglKey(s) && !!c.keyId && /^[A-Za-z0-9_-]{3,60}$/.test(c.keyId) && !!c.extra && /^[A-Za-z0-9_-]{3,80}$/.test(c.extra)
+    : id === 'pingpong' ? s.length >= 8 && s.length <= 200 && !/\s/.test(s) && !!c.keyId && /^[0-9]{6,40}$/.test(c.keyId) && !!c.extra && /^[0-9]{6,40}$/.test(c.extra)
     : id === 'cashfree' ? /^cfsk_ma_(prod|test)_[A-Za-z0-9_]{10,}$/.test(s) && !!c.keyId && /^[A-Za-z0-9]{6,}$/.test(c.keyId)
       : id === 'mollie' ? /^(live|test)_[A-Za-z0-9]{20,}$/.test(s)
         : id === 'flutterwave' ? /^FLWSECK(_TEST)?-[A-Za-z0-9]{10,}-X$/.test(s)
@@ -247,6 +256,31 @@ export function pglReturn(returnUrl: string): string {
 const PGL_PAID = new Set(['SENT_FOR_CAPTURE', 'CAPTURED', 'SETTLED'])
 const PGL_FAILED = new Set(['ISSUER_DECLINE', 'ABANDONED', 'REQUEST_ERROR', 'FAILED', 'DECLINED', 'CANCELLED', 'EXPIRED', 'AUTH_REVERSED'])
 
+/* --------------------------------------------------------------- PingPong */
+// PingPong Checkout v4: every call is an envelope of accId, clientId,
+// signType, version and bizContent (compact JSON text). The sign is the
+// upper-case hex SHA-256 of the salt followed by the other fields, sorted by
+// name, as key=value joined with &.
+
+const ppHost = (c: GatewayCreds) => (c.env === 'test' ? 'https://sandbox-acquirer-payment.pingpongx.com' : 'https://acquirer-payment.pingpongx.com')
+
+export function ppEnvelope(c: GatewayCreds, biz: unknown): Record<string, string> {
+  const env: Record<string, string> = { accId: c.extra ?? '', clientId: c.keyId ?? '', signType: 'SHA256', version: '1.0', bizContent: JSON.stringify(biz) }
+  const canonical = Object.keys(env).filter((k) => env[k].trim() !== '').sort().map((k) => `${k}=${env[k]}`).join('&')
+  return { ...env, sign: createHash('sha256').update(c.secret + canonical, 'utf8').digest('hex').toUpperCase() }
+}
+
+async function ppCall<T>(c: GatewayCreds, path: string, biz: unknown): Promise<T> {
+  const r = await fetch(`${ppHost(c)}${path}`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(ppEnvelope(c, biz)), cache: 'no-store' })
+  const json = (await r.json().catch(() => ({}))) as { code?: string; description?: string; bizContent?: unknown }
+  // 000000 accepted, 001000 query answered, 002000 accepted and still in progress.
+  if (!r.ok || !['000000', '001000', '002000'].includes(String(json.code))) {
+    throw new ProviderError(json.description ? `PingPong: ${json.description}` : `PingPong did not answer (${r.status}).`)
+  }
+  const biz2 = typeof json.bizContent === 'string' ? JSON.parse(json.bizContent || '{}') : json.bizContent ?? {}
+  return biz2 as T
+}
+
 /* ----------------------------------------------------------------- Mollie */
 
 const MOLLIE = 'https://api.mollie.com/v2'
@@ -278,6 +312,14 @@ export async function checkGateway(id: GatewayId, c: GatewayCreds): Promise<void
     // A payment that does not exist: a "not found" answer means the signature was accepted.
     const { status } = await pglCall(c, '/gl/v1/payments/gl-orchidbirdkeycheck/status', undefined, [400, 404, 422])
     if (status === 401 || status === 403) throw new ProviderError('PayGlocal did not accept these keys.')
+  } else if (id === 'pingpong') {
+    // Asking about an order that does not exist: a wrong salt or shop number is refused as a bad signature.
+    try {
+      await ppCall(c, '/v4/payment/query', { merchantTransactionId: 'orchidbird-key-check' })
+    } catch (e) {
+      const m = e instanceof Error ? e.message : ''
+      if (/sign|auth|merchant|account|acc|client|permission/i.test(m) && !/not ?(exist|found)|no (such|record|transaction)/i.test(m)) throw e
+    }
   } else if (id === 'cashfree') {
     // A link that does not exist: 404 means the keys were accepted.
     await call('Cashfree', `${cfHost(c)}/pg/links/orchidbird-key-check`, { headers: cfHeaders(c) }, [404])
@@ -370,6 +412,26 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
     if (!json.gid || !url) throw new ProviderError('PayGlocal did not open a payment page.')
     return { id: json.gid, url }
   }
+  if (id === 'pingpong') {
+    const ref = `${o.reference}-${Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
+    const ip = (o.ip ?? '').trim()
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) throw new ProviderError('PingPong could not start the payment from this connection. Please try another way to pay.')
+    const value = ZERO_DECIMAL.has(o.currency) ? String(Math.round(amount)) : amount.toFixed(2)
+    const origin = new URL(o.returnUrl).origin
+    const biz = await ppCall<{ paymentUrl?: string }>(c, '/v4/payment/prePay', {
+      amount: value,
+      currency: o.currency,
+      merchantTransactionId: ref,
+      captureDelayHours: 0,
+      shopperIP: ip,
+      payResultUrl: o.returnUrl.slice(0, 255),
+      payCancelUrl: o.returnUrl.slice(0, 255),
+      customer: { email: o.email, firstName: o.name.split(/\s+/)[0]?.slice(0, 50) || 'Buyer', lastName: o.name.split(/\s+/).slice(1).join(' ').slice(0, 50) || 'Buyer' },
+      goods: [{ name: purpose.slice(0, 120), unitPrice: value, number: '1', imgUrl: `${origin}/brand/orchidbird-mark.svg` }],
+    })
+    if (!biz.paymentUrl) throw new ProviderError('PingPong did not open a payment page.')
+    return { id: ref, url: biz.paymentUrl }
+  }
   if (id === 'cashfree') {
     const phone = (o.phone ?? '').replace(/[^\d]/g, '').slice(-10)
     if (phone.length < 10) throw new ProviderError('Cashfree needs a phone number. Please add one to pay this way.')
@@ -456,6 +518,19 @@ export async function getGatewayPayment(id: GatewayId, c: GatewayCreds, paymentI
     const s = String(d.status ?? json.status ?? '').toUpperCase()
     const amt = Number(d.totalAmount ?? d.amount)
     return { paid: PGL_PAID.has(s), cancelled: PGL_FAILED.has(s), amount: Number.isFinite(amt) && (d.totalAmount ?? d.amount) !== undefined ? amt : null, currency: d.txnCurrency ?? d.currency ?? null }
+  }
+  if (id === 'pingpong') {
+    let biz: { status?: string; amount?: string | number; currency?: string }
+    try {
+      biz = await ppCall(c, '/v4/payment/query', { merchantTransactionId: paymentId })
+    } catch (e) {
+      // Not paid yet: PingPong has no transaction until the buyer submits the checkout.
+      if (e instanceof Error && /not ?(exist|found)|no (such|record|transaction)/i.test(e.message)) return { paid: false, cancelled: false, amount: null, currency: null }
+      throw e
+    }
+    const s = String(biz.status ?? '').toUpperCase()
+    const amt = Number(biz.amount)
+    return { paid: s === 'SUCCESS', cancelled: s === 'FAILED' || s === 'CLOSED' || s === 'CANCEL', amount: biz.amount !== undefined && Number.isFinite(amt) ? amt : null, currency: biz.currency ?? null }
   }
   if (id === 'cashfree') {
     const { json } = await call<{ link_status?: string; link_amount_paid?: number; link_currency?: string }>('Cashfree', `${cfHost(c)}/pg/links/${p}`, { headers: cfHeaders(c) })
