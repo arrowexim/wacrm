@@ -6,12 +6,24 @@ import { cleanDoc, defaultDoc } from './doc'
 import { premiumDemoStore, docPhotos } from './demo'
 import { isPalette, photoFolder, PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
 import { PALETTES, contrast, paletteSchemes } from './premium-palettes'
+import { GUIDE_COPY, homeOrder, LAYOUTS } from './premium-layouts'
 import type { StoreData } from './data'
 
 const ALL = ['slideshow', 'trust_badges', 'collection_list', 'featured_collection', 'image_with_text', 'featured_product', 'multicolumn', 'image_banner', 'collage', 'rich_text', 'video', 'photo_gallery', 'faq', 'blog_posts', 'newsletter', 'contact_form']
 const FILES = ['hero', 'hero-2', 'story', 'feature', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6']
 
 describe('premium themes', () => {
+  it('no two themes share a home page order, guide heading or steps look', () => {
+    const orders = PREMIUM_IDS.map((id) => homeOrder(id).join())
+    expect(new Set(orders).size).toBe(PREMIUM_IDS.length)
+    for (const id of PREMIUM_IDS) expect(new Set(homeOrder(id)).size, id).toBe(21)
+    expect(new Set(PREMIUM_IDS.map((id) => GUIDE_COPY[id][1])).size).toBe(PREMIUM_IDS.length)
+    expect(Object.values(LAYOUTS).flatMap((l) => l.themes).sort()).toEqual([...PREMIUM_IDS].sort())
+  })
+  it('rebranded words are never doubled', () => {
+    for (const id of PREMIUM_IDS) expect(PREMIUM_COPY[id].gallery, id).not.toMatch(/#.*\s/)
+  })
+
   for (const id of PREMIUM_IDS) {
     it(`${id}: fully loaded home, pages and photos`, () => {
       expect(THEME_INFO[id].premium).toBe(true)

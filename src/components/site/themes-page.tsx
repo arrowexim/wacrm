@@ -4,6 +4,7 @@
 // and the themes you can start from. Publishing swaps a draft with the
 // live theme; the old live theme stays in the library.
 
+import { layoutOf } from "@/lib/site/premium-layouts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Eye, Loader2, MoreHorizontal, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -272,6 +273,7 @@ export function ThemesPage() {
                   <Thumb colors={SCHEMES[t].map((x) => x[0])} />
                 </div>
                 <span className="text-xs text-[#6b6280]">{THEME_INFO[t].industry} · {THEME_INFO[t].description}</span>
+                <span className="mt-1 text-xs font-medium text-[#5b3df0]">{layoutOf(t).name} layout</span>
                 {THEME_INFO[t].features && (
                   <ul className="m-0 mt-1 flex flex-wrap gap-1 p-0">
                     {THEME_INFO[t].features!.map((f) => <li key={f} className="list-none rounded-full bg-[#f4f0f9] px-2 py-0.5 text-[11px] text-[#6b6280]">{f}</li>)}

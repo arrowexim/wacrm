@@ -4,6 +4,7 @@
 // "base"), renamed to its own sample brand. Everything is sample content the
 // owner replaces; no prices, reviews or claims about a real store.
 import type { PremiumCopy, PremiumDemo } from './premium'
+import type { HomeKey } from './premium-layouts'
 
 type Base = 'prism' | 'volt' | 'hearth' | 'spark' | 'kinetic' | 'verdant' | 'velocity' | 'lustre' | 'launch' | 'wholesale' | 'atelier' | 'saffron' | 'aurum' | 'maison' | 'ember'
 
@@ -316,12 +317,10 @@ function rebrand<T>(value: T, from: string, to: string): T {
   return JSON.parse(json) as T
 }
 
-/** Colour scheme of each home section, in premiumHome's order, so the palette runs down the whole page. */
-export const PALETTE_SECTION_SCHEMES: Record<string, number[]> = {
-  // split_hero, trust_badges, collection_list, featured_collection, style_guide, image_with_text, process_steps,
-  // featured_product, multicolumn, image_banner, collage, rich_text, collection_tabs, wholesale_invite, image_with_text,
-  // video, photo_gallery, faq, blog_posts, newsletter, contact_form
-  home: [1, 2, 0, 0, 0, 4, 0, 3, 0, 1, 0, 2, 4, 1, 3, 0, 4, 0, 0, 2, 3],
+/** Colour scheme of each home section, by section, so the palette runs down the whole page in any order. */
+export const PALETTE_HOME: Record<HomeKey, number> = {
+  hero: 1, badges: 2, cats: 0, best: 0, guide: 0, story: 4, steps: 0, spot: 3, columns: 0, banner: 1, collage: 0, about: 2,
+  tabs: 4, trade: 1, feature: 3, video: 0, gallery: 4, faq: 0, journal: 0, news: 2, contact: 3,
 }
 
 export function paletteDemo(base: Record<string, PremiumDemo>): Record<PaletteId, PremiumDemo> {
@@ -338,6 +337,7 @@ export function paletteCopy(base: Record<string, PremiumCopy>, demo: Record<stri
     const c = rebrand(base[t.base], demo[t.base].brand, t.brand)
     return [id, {
       ...c,
+      gallery: c.gallery.startsWith('#') ? `Life with ${t.brand}` : c.gallery,
       announce: t.announce,
       slides: t.hero.map((x) => ({ heading: `${x.heading} ${x.accent}`, text: x.text, button: x.button })),
     }]

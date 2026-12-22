@@ -526,6 +526,8 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
       );
     }
     case "video":
+      // Without a video there is nothing to play: buyers don't see an empty heading.
+      if (!s(st.url) && !ctx.editor) return null;
       return (
         <Wrap>
           <div className={`mx-auto flex flex-col gap-6 ${st.full_width ? "" : "max-w-4xl"}`}>
@@ -1403,7 +1405,7 @@ function StoreForm({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const [f, setF] = useState({ name: "", email: "", phone: "", company: "", country: "", message: "", website: "" });
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
-  const token = ctx.base.startsWith("/c/") ? ctx.base.slice(3) : "";
+  const token = ctx.base.startsWith("/c/") ? ctx.base.slice(3) : (ctx.data.token ?? "");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (ctx.editor) return setErr("Forms send on your live store, not in the editor.");
@@ -1601,14 +1603,14 @@ function ProcessSteps({ sec, ctx }: { sec: Section; ctx: Ctx }) {
 /** Invite trade buyers: the store's wholesale page when it has one, else WhatsApp. */
 function WholesaleInvite({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const st = sec.settings;
-  const target = ctx.data.wholesale ? href(ctx, "/wholesale") : waLink(ctx, "Hi, I'd like to buy wholesale.");
-  if (!target && !ctx.editor) return null;
+  const wa = waLink(ctx, "Hi, I'd like to buy wholesale.");
+  const target = ctx.data.wholesale ? href(ctx, "/wholesale") : wa ?? href(ctx, "/pages/contact");
   const perks = s(st.perks).split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 6);
   const layout = s(st.layout) || "Band";
   const img = s(st.image);
-  const ext = !ctx.data.wholesale;
+  const ext = !ctx.data.wholesale && !!wa;
   const cta = (
-    <a href={target ?? "#"} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-12 items-center justify-center gap-2 self-start px-7 text-sm font-semibold no-underline" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
+    <a href={target} {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-12 items-center justify-center gap-2 self-start px-7 text-sm font-semibold no-underline" style={{ background: "var(--btn)", color: "var(--btn-text)", borderRadius: "var(--btn-radius)" }}>
       {s(st.button) || ctx.t("Apply for wholesale")} <span aria-hidden>→</span>
     </a>
   );
