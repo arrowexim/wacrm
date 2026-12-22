@@ -22,3 +22,13 @@ describe('isAppHost', () => {
     expect(isAppHost('shop.example.com')).toBe(false)
   })
 })
+
+describe('isRootDomain', async () => {
+  const { isRootDomain } = await import('./domains')
+  it('tells a root domain from a subdomain', () => {
+    expect(isRootDomain('thehumanhairstore.com')).toBe(true)
+    expect(isRootDomain('brand.co.uk')).toBe(true)
+    expect(isRootDomain('www.thehumanhairstore.com')).toBe(false)
+    expect(isRootDomain('shop.brand.co.uk')).toBe(false)
+  })
+})

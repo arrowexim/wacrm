@@ -3,7 +3,7 @@ import { resolveTxt, resolveCname, resolve4 } from 'node:dns/promises'
 import { randomBytes } from 'node:crypto'
 import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { appHosts, cleanDomain, verifyName } from '@/lib/store/domains'
+import { appHosts, cleanDomain, isRootDomain, verifyName } from '@/lib/store/domains'
 
 // Custom domains for the online store.
 //   GET                      list, with the DNS records to add
@@ -13,13 +13,20 @@ import { appHosts, cleanDomain, verifyName } from '@/lib/store/domains'
 //   DELETE ?id=              remove
 
 const target = () => appHosts()[0]
+/** The address a root domain's A record points at: the app's own. */
+const targetIp = async () => (await resolve4(target()).catch(() => [] as string[]))[0] ?? null
+const pointText = async (domain: string) => {
+  if (!isRootDomain(domain)) return `point ${domain} at ${target()} (CNAME)`
+  const ip = await targetIp()
+  return ip ? `add an A record for ${domain} with the value ${ip} (and remove its other A records)` : `point ${domain} at the same address as ${target()} (A record)`
+}
 
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
     const { data, error } = await supabase.from('store_domains').select('id, domain, verify_token, verified_at, is_primary, last_check_at, last_error, created_at').eq('account_id', accountId).order('created_at')
     if (error) return NextResponse.json({ domains: [], missing: true, target: target() })
-    return NextResponse.json({ domains: data ?? [], target: target() })
+    return NextResponse.json({ domains: data ?? [], target: target(), targetIp: await targetIp() })
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -72,7 +79,7 @@ export async function POST(request: Request) {
     const last_error = !owned
       ? `The TXT record ${verifyName(row.domain)} was not found yet. DNS changes can take up to a few hours.`
       : !pointed
-        ? `Ownership checked. Now point ${row.domain} at ${target()} (CNAME), then check again.`
+        ? `Ownership checked. Now ${await pointText(row.domain)}, then check again.`
         : null
     await db.from('store_domains').update({ verified_at: owned && pointed ? now : null, last_check_at: now, last_error }).eq('id', row.id)
     return NextResponse.json({ verified: owned && pointed, owned, pointed, message: last_error })

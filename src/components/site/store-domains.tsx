@@ -1,5 +1,7 @@
 "use client";
 
+import { isRootDomain } from "@/lib/store/domains";
+
 // Online store → Domains: open the store on the merchant's own domain.
 
 import Link from "next/link";
@@ -37,6 +39,7 @@ function Copy({ text }: { text: string }) {
 export function StoreDomains() {
   const [list, setList] = useState<Domain[] | null>(null);
   const [target, setTarget] = useState("");
+  const [targetIp, setTargetIp] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -50,6 +53,7 @@ export function StoreDomains() {
     const d = await fetch("/api/site/domains").then((r) => r.json()).catch(() => ({}));
     setMissing(!!d.missing);
     setTarget(d.target ?? "");
+    setTargetIp(d.targetIp ?? null);
     setList(d.domains ?? []);
   }, []);
   useEffect(() => {
@@ -192,10 +196,21 @@ export function StoreDomains() {
                               <td className="p-3"><Copy text={d.verify_token} /></td>
                             </tr>
                             <tr className="border-t">
-                              <td className="p-3 font-mono">CNAME</td>
-                              <td className="p-3 font-mono">{d.domain}</td>
-                              <td className="p-3 font-mono">{target}</td>
-                              <td className="p-3"><Copy text={target} /></td>
+                              {isRootDomain(d.domain) && targetIp ? (
+                                <>
+                                  <td className="p-3 font-mono">A</td>
+                                  <td className="p-3 font-mono">{d.domain} <span className="font-sans text-xs text-[#6b6280]">(often @; remove its other A records)</span></td>
+                                  <td className="p-3 font-mono">{targetIp}</td>
+                                  <td className="p-3"><Copy text={targetIp} /></td>
+                                </>
+                              ) : (
+                                <>
+                                  <td className="p-3 font-mono">CNAME</td>
+                                  <td className="p-3 font-mono">{d.domain}</td>
+                                  <td className="p-3 font-mono">{target}</td>
+                                  <td className="p-3"><Copy text={target} /></td>
+                                </>
+                              )}
                             </tr>
                           </tbody>
                         </table>

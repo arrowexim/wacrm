@@ -66,3 +66,8 @@ export async function buyerOrigin(
     return site
   }
 }
+
+/** Two-part endings where the domain itself has three labels (brand.co.uk). */
+const TWO_PART = /\.(co|com|org|net|ac|gov|ltd|plc)\.[a-z]{2}$/i
+/** A root domain (brand.com, brand.co.uk), which takes an A record, not a CNAME. */
+export const isRootDomain = (domain: string) => domain.split('.').length === (TWO_PART.test(domain) ? 3 : 2)
