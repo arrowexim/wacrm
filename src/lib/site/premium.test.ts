@@ -43,6 +43,19 @@ describe('premium themes', () => {
     }
   })
 
+  it('palette themes: the palette runs down the whole page', () => {
+    for (const id of Object.keys(PALETTES)) {
+      const doc = defaultDoc({ theme: id as never })
+      const used = new Set(doc.templates.home.map((s) => s.settings.scheme))
+      for (const n of [0, 1, 2, 3, 4]) expect(used, `${id} scheme ${n}`).toContain(n)
+      expect(doc.footer[0].settings.scheme).toBe(3)
+      const [deep, light, accent] = PALETTES[id as keyof typeof PALETTES].palette
+      const bgs = doc.theme.schemes.map((x) => x[0])
+      expect(bgs.some((b) => b === deep || b === light), id).toBe(true)
+      expect(doc.theme.schemes.some((x) => x.includes(accent)), id).toBe(true)
+    }
+  })
+
   it('demo store swaps in the theme brand, products and journal', () => {
     const base = { title: 'Arrow', whatsapp: '1', products: [], collections: [], gallery: [], priceRows: [{}] } as unknown as StoreData
     const s = premiumDemoStore('ember', base)

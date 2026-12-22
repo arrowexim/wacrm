@@ -26,8 +26,8 @@ export interface PaletteTheme {
   palette: [string, string, string]
   /** Starts dark (deep background) or light. */
   mode: 'light' | 'dark'
-  /** Background of the split hero, when it is not the deep or light colour. */
-  heroBg?: string
+  /** A fourth colour from the reference palette: the hero and feature bands use it. */
+  extra?: string
   serif: boolean
   hero: [PaletteHero, PaletteHero]
   announce: string[]
@@ -44,7 +44,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Couture', base: 'prism', brand: 'Maison Ambre', industry: 'Fashion & couture',
     description: 'Mocha, champagne and burnt amber: an editorial fashion house with a dramatic split hero.',
     features: ['Editorial split hero', 'Lookbook collage', 'Serif headlines', 'Numbered slides'],
-    palette: ['#5b4632', '#fbf3e4', '#c8792c'], mode: 'dark', serif: true,
+    palette: ['#5b4632', '#fbf3e4', '#c8792c'], extra: '#f4d9a0', mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'The couture edit', heading: 'Form in', accent: 'motion', text: 'Sculptural silhouettes. A softer kind of statement.', button: 'Explore the collection' },
       { eyebrow: 'New season', heading: 'Draped in', accent: 'champagne', text: 'Pieces cut to move with you, from day to evening.', button: 'Shop new in' },
@@ -55,7 +55,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Soundwave', base: 'volt', brand: 'Echo Audio', industry: 'Audio & gadgets',
     description: 'Charcoal, lemon and electric lavender: bold product-first pages for headphones and tech.',
     features: ['Product-first split hero', 'Spec highlights', 'Bold sans headings', 'Comparison FAQ'],
-    palette: ['#171717', '#fafaf5', '#a66bff'], mode: 'light', heroBg: '#fff9c2', serif: false,
+    palette: ['#171717', '#ffffff', '#a66bff'], extra: '#fff21a', mode: 'light', serif: false,
     hero: [
       { eyebrow: 'Premium audio', heading: 'Sound', accent: 'redefined', text: 'Immersive sound, iconic design and all-day comfort.', button: 'Explore now' },
       { eyebrow: 'All-day battery', heading: 'Hear every', accent: 'detail', text: 'Deep bass, clear highs and 40 hours of play.', button: 'Shop audio' },
@@ -66,7 +66,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Aurora', base: 'hearth', brand: 'Northform Studio', industry: 'Interiors & architecture',
     description: 'Charcoal, aurora green and crimson: a dark, cinematic look for interiors, studios and real estate.',
     features: ['Cinematic dark hero', 'Project gallery', 'Studio story', 'Enquiry form'],
-    palette: ['#171717', '#f2f2ef', '#39c95a'], mode: 'dark', serif: true,
+    palette: ['#171717', '#f2f2ef', '#39c95a'], extra: '#a31c1b', mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'Modern spaces', heading: 'Built', accent: 'differently', text: 'Pieces that blend form, function and a finer way of living.', button: 'Explore projects' },
       { eyebrow: 'Made to last', heading: 'Light, wood', accent: 'and stone', text: 'Natural materials, shaped with care.', button: 'Shop the range' },
@@ -77,7 +77,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Velour', base: 'hearth', brand: 'Velour Living', industry: 'Furniture & home',
     description: 'Mocha brown, platinum and pale lavender: soft, modern living with flowing serif headlines.',
     features: ['Room-style split hero', 'Shop by room', 'Material story', 'Care FAQ'],
-    palette: ['#6f4e37', '#f6f3f8', '#b9a3d9'], mode: 'dark', serif: true,
+    palette: ['#6f4e37', '#e5e4e2', '#e6e0f0'], extra: '#e6e0f0', mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'Furniture collection', heading: 'Modern', accent: 'living', text: 'Comfort meets contemporary, in every room.', button: 'Explore the collection' },
       { eyebrow: 'New in', heading: 'Soft lines,', accent: 'warm woods', text: 'Pieces made to be lived with.', button: 'Shop new in' },
@@ -88,7 +88,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Aubergine', base: 'spark', brand: 'Quiet Hours', industry: 'Wellness & sleep',
     description: 'Ice silver, deep aubergine and marigold: a calm, confident look for one hero product.',
     features: ['One-product hero', 'Big typography', 'Why it works', 'Simple FAQ'],
-    palette: ['#3a0f34', '#eef2f5', '#eaaa00'], mode: 'light', serif: false,
+    palette: ['#3a0f34', '#dde3e8', '#eaaa00'], mode: 'light', serif: false,
     hero: [
       { eyebrow: 'A calmer tomorrow', heading: 'Slow is a', accent: 'new power', text: 'A mindful approach to better rest, every night.', button: 'Explore now' },
       { eyebrow: 'Made for rest', heading: 'Sleep', accent: 'deeper', text: 'Simple, comfortable and made to last.', button: 'Shop now' },
@@ -99,7 +99,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Neon', base: 'kinetic', brand: 'Pulse Athletics', industry: 'Streetwear & activewear',
     description: 'Deep black, electric blue and neon rose: loud, high-energy pages for drops and streetwear.',
     features: ['Neon split hero', 'Drop countdown look', 'Wide grids', 'Size FAQ'],
-    palette: ['#000000', '#f5f5f5', '#fc1d95'], mode: 'dark', serif: false,
+    palette: ['#000000', '#f5f5f5', '#fc1d95'], extra: '#00a3fe', mode: 'dark', serif: false,
     hero: [
       { eyebrow: 'New drop', heading: 'Build. Grow.', accent: 'Scale.', text: 'Gear for every rep, run and recovery.', button: 'Shop the drop' },
       { eyebrow: 'Limited release', heading: 'Move', accent: 'louder', text: 'Bold colours, built to perform.', button: 'Shop now' },
@@ -110,7 +110,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Hydra', base: 'verdant', brand: 'Hydra Botanics', industry: 'Skincare & wellness',
     description: 'Forest green, sand and electric purple: fresh, natural and a little bold.',
     features: ['Fresh split hero', 'Routine steps', 'Ingredient story', 'Skin FAQ'],
-    palette: ['#1f3d2b', '#f6f1e6', '#8b5cf6'], mode: 'dark', serif: false,
+    palette: ['#1f3d2b', '#e8dcc4', '#8b5cf6'], mode: 'dark', serif: false,
     hero: [
       { eyebrow: 'Stay refreshed', heading: 'Verve', accent: 'flow', text: 'Pure hydration, every day.', button: 'Shop now' },
       { eyebrow: 'Rooted in nature', heading: 'Glow,', accent: 'naturally', text: 'Gentle botanical formulas for calm skin.', button: 'Build your routine' },
@@ -132,7 +132,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Nocturne', base: 'lustre', brand: 'Nocturne Paris', industry: 'Perfume & fragrance',
     description: 'Midnight black, deep blue and lime: a mysterious, spaced-out luxury look for scents.',
     features: ['Dark glow hero', 'Scent notes', 'Gift sets', 'Fragrance FAQ'],
-    palette: ['#0b0b0c', '#eef0f4', '#c6f432'], mode: 'dark', heroBg: '#0a1a33', serif: true,
+    palette: ['#0b0b0c', '#eef0f4', '#c6f432'], extra: '#093e78', mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'The scent of', heading: 'Power', accent: 'after dark', text: 'A bold signature for the night.', button: 'Explore the collection' },
       { eyebrow: 'Eau de parfum', heading: 'Wear the', accent: 'night', text: 'Deep woods, cool citrus and a trail that lingers.', button: 'Shop scents' },
@@ -143,7 +143,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Marmalade', base: 'launch', brand: 'Marmalade Pets', industry: 'Pets & toys',
     description: 'Navy, sandal and orange: a playful character-studio look for pet brands and toys.',
     features: ['Playful split hero', 'Rounded cards', 'Brand story', 'Care FAQ'],
-    palette: ['#1b274a', '#f3e9d6', '#f38c2b'], mode: 'light', heroBg: '#e7d7ba', serif: false,
+    palette: ['#1b274a', '#e7d7ba', '#f38c2b'], mode: 'light', serif: false,
     hero: [
       { eyebrow: 'Character studio', heading: 'Small creatures,', accent: 'big feelings', text: 'Toys and treats made for little characters.', button: 'Explore the studio' },
       { eyebrow: 'Made to play', heading: 'Happy', accent: 'paws', text: 'Safe, sturdy and loved by pets.', button: 'Shop now' },
@@ -154,7 +154,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Grove', base: 'wholesale', brand: 'Grove Trade Co.', industry: 'B2B & trade supplies',
     description: 'Forest green, cream and coral: a trustworthy, modern look for wholesale and trade.',
     features: ['Big-word hero', 'Bulk price list', 'Trust badges', 'Trade FAQ'],
-    palette: ['#2d493b', '#f6f0e4', '#ff7f50'], mode: 'light', serif: false,
+    palette: ['#2d493b', '#f3eadb', '#ff7f50'], mode: 'light', serif: false,
     hero: [
       { eyebrow: 'Trade supplies', heading: 'Innovation', accent: '& reliability', text: 'Bulk supplies at trade prices, shipped on time.', button: 'Get a quote' },
       { eyebrow: 'For businesses', heading: 'Buy more,', accent: 'pay less', text: 'Better prices on bigger orders.', button: 'See the price list' },
@@ -165,7 +165,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Velvet', base: 'atelier', brand: 'Velvet Room', industry: 'Luxury fashion & accessories',
     description: 'Charcoal, dusty purple and gold: a regal look for sarees, ethnic wear and luxury accessories.',
     features: ['Regal split hero', 'Collection lookbook', 'Gold accents', 'Care FAQ'],
-    palette: ['#2c2830', '#f4eff6', '#f3bf4c'], mode: 'dark', heroBg: '#2c2830', serif: true,
+    palette: ['#2c2830', '#f4eff6', '#f3bf4c'], extra: '#6b587c', mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'Spring – Summer', heading: 'Velvet', accent: 'room', text: 'Drapes for the modern muse.', button: 'Explore the collection' },
       { eyebrow: 'Festive edit', heading: 'Made to', accent: 'celebrate', text: 'Rich colours, fine finishes, made to be treasured.', button: 'Shop the edit' },
@@ -176,7 +176,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Pistachio', base: 'saffron', brand: 'Pistachio & Co.', industry: 'Food, sweets & desserts',
     description: 'Pistachio green, ink and raspberry: a fresh, punchy look for sweets, food and treats.',
     features: ['Bold food hero', 'Flavour grid', 'Our kitchen story', 'Delivery FAQ'],
-    palette: ['#141414', '#f6f9f0', '#e9145e'], mode: 'light', heroBg: '#bdda9f', serif: false,
+    palette: ['#141414', '#f6f9f0', '#e9145e'], extra: '#bdda9f', mode: 'light', serif: false,
     hero: [
       { eyebrow: 'Artisan made', heading: 'Made', accent: 'daily', text: 'Fresh ingredients, bold flavours, family recipes.', button: 'Explore flavours' },
       { eyebrow: 'Small batch', heading: 'Taste the', accent: 'difference', text: 'Made by hand in small batches.', button: 'Shop now' },
@@ -187,7 +187,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Harbor', base: 'aurum', brand: 'Harbor & Gold', industry: 'Jewellery & gifts',
     description: 'Navy, cream and amber: classic and warm, with arched photos and soft serif type.',
     features: ['Arched photo hero', 'Gift guide', 'Atelier story', 'Client care FAQ'],
-    palette: ['#16284c', '#f6f1e7', '#ffb547'], mode: 'dark', serif: true,
+    palette: ['#16284c', '#f4ede4', '#ffb547'], mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'Spring – Summer', heading: 'Home', accent: 'collections', text: 'Curated pieces for timeless living.', button: 'Explore the collection' },
       { eyebrow: 'Made by hand', heading: 'Gifts to', accent: 'treasure', text: 'Every piece arrives ready to give.', button: 'Shop gifts' },
@@ -198,7 +198,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Petal', base: 'maison', brand: 'Petal & Stem', industry: 'Flowers & gifts',
     description: 'Blush, deep wine and kelly green: a lush, romantic look for florists and gift shops.',
     features: ['Blooming split hero', 'Occasion grid', 'Same-day note', 'Delivery FAQ'],
-    palette: ['#4a0f24', '#fff6f8', '#2dc92a'], mode: 'light', heroBg: '#f6cbd4', serif: true,
+    palette: ['#4a0f24', '#fff6f8', '#2dc92a'], extra: '#f6cbd4', mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Spring – Summer', heading: 'The bloom', accent: 'edit', text: 'A collection where couture meets nature.', button: 'Explore the collection' },
       { eyebrow: 'Hand tied', heading: 'Say it with', accent: 'flowers', text: 'Fresh bouquets, delivered with care.', button: 'Shop bouquets' },
@@ -209,7 +209,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Voyage', base: 'atelier', brand: 'Voyage Co.', industry: 'Travel & leather goods',
     description: 'Cream, ink and red-orange: an adventurous, map-and-compass look for travel brands.',
     features: ['Explorer split hero', 'Collection grid', 'Craft story', 'Shipping FAQ'],
-    palette: ['#050505', '#fdfbe4', '#ff4d00'], mode: 'light', serif: true,
+    palette: ['#050505', '#fdfbd4', '#ff4d00'], mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Explore the', heading: 'World', accent: 'in style', text: 'Bags and goods made for the journey.', button: 'Plan your journey' },
       { eyebrow: 'Built to travel', heading: 'Pack', accent: 'lighter', text: 'Durable pieces that age beautifully.', button: 'Shop travel' },
@@ -220,7 +220,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Crunch', base: 'saffron', brand: 'Golden Crunch', industry: 'Snacks & packaged food',
     description: 'Deep teal, cream and orange: a natural, appetising look for snacks and pantry brands.',
     features: ['Snack split hero', 'Flavour picker', 'Natural ingredients', 'Order FAQ'],
-    palette: ['#013230', '#f6efe3', '#ff6a1f'], mode: 'light', serif: true,
+    palette: ['#013230', '#f3ebdd', '#ff6a1f'], mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Pure natural snacks', heading: 'Crispy', accent: 'by nature', text: 'Real ingredients, perfect crunch.', button: 'Shop now' },
       { eyebrow: 'Small batch', heading: 'Snack', accent: 'better', text: 'Made with care and no shortcuts.', button: 'See flavours' },
@@ -231,7 +231,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     name: 'Citrus', base: 'ember', brand: 'Citrus Co.', industry: 'Coffee, juice & drinks',
     description: 'Glacier blue, navy and lemon: bright and refreshing for drinks, coffee and beverages.',
     features: ['Splash split hero', 'Drinks grid', 'Sourcing story', 'Subscription FAQ'],
-    palette: ['#0c1b48', '#eef6fd', '#f2ea1e'], mode: 'light', heroBg: '#62a7ea', serif: true,
+    palette: ['#0c1b48', '#eef6fd', '#f2ea1e'], extra: '#62a7ea', mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Pure · fresh · natural', heading: 'Fresh', accent: 'splash', text: 'Real ingredients. Pure refreshment in every sip.', button: 'Shop now' },
       { eyebrow: 'Made fresh', heading: 'Sip', accent: 'brighter', text: 'Small batches, big flavour.', button: 'See the range' },
@@ -274,7 +274,9 @@ type Scheme = [string, string, string, string, string]
 
 /** The best text colour of the candidates on bg, and bg nudged until that text reads (4.5:1). */
 function readable(bg: string, candidates: string[]): [string, string] {
-  const text = candidates.reduce((a, b) => (contrast(bg, b) > contrast(bg, a) ? b : a))
+  // the palette's own colours first, plain black or white only when neither reads
+  const own = candidates.slice(0, 2).filter((c) => contrast(bg, c) >= 4.5).sort((a, b) => contrast(bg, b) - contrast(bg, a))
+  const text = own[0] ?? candidates.reduce((a, b) => (contrast(bg, b) > contrast(bg, a) ? b : a))
   const away = lum(text) > 0.5 ? '#000000' : '#ffffff'
   let out = bg
   for (let t = 0.05; contrast(out, text) < 4.5 && t <= 1; t += 0.05) out = mix(bg, away, t)
@@ -283,14 +285,15 @@ function readable(bg: string, candidates: string[]): [string, string] {
 /** A button colour and its label colour that read (3:1), preferring the accent. */
 function button(bg: string, accent: string, deep: string, light: string): [string, string] {
   if (contrast(bg, accent) >= 1.6) {
-    const label = [deep, light, '#111111', '#ffffff'].reduce((a, b) => (contrast(accent, b) > contrast(accent, a) ? b : a))
+    const own = [deep, light].filter((c) => contrast(accent, c) >= 3).sort((a, b) => contrast(accent, b) - contrast(accent, a))
+    const label = own[0] ?? [deep, light, '#111111', '#ffffff'].reduce((a, b) => (contrast(accent, b) > contrast(accent, a) ? b : a))
     if (contrast(accent, label) >= 3) return [accent, label]
   }
   const solid = contrast(bg, deep) >= contrast(bg, light) ? deep : light
   return [solid, solid === deep ? light : deep]
 }
 
-/** Five schemes from a palette: 0 main, 1 hero, 2 accent band, 3 deepest, 4 soft. */
+/** Five schemes from a palette: 0 main, 1 hero (fourth colour), 2 accent band, 3 the opposite of main, 4 soft. */
 export function paletteSchemes(t: PaletteTheme): Scheme[] {
   const [deep, light, accent] = t.palette
   const make = (raw: string): Scheme => {
@@ -298,11 +301,10 @@ export function paletteSchemes(t: PaletteTheme): Scheme[] {
     return [bg, text, ...button(bg, accent, deep, light), mix(bg, text, 0.07)]
   }
   const main = make(t.mode === 'dark' ? deep : light)
-  const hero = make(t.heroBg ?? (t.mode === 'dark' ? deep : light))
+  const hero = make(t.extra ?? (t.mode === 'dark' ? deep : light))
   const band = make(accent)
-  const deepest = make(mix(deep, '#000000', 0.35))
-  const soft = make(mix(light, accent, 0.1))
-  soft[4] = light
+  const deepest = make(t.mode === 'dark' ? light : deep)
+  const soft = make(t.extra && t.extra !== hero[0] ? t.extra : mix(light, accent, 0.12))
   return [main, hero, band, deepest, soft]
 }
 
@@ -312,6 +314,13 @@ function rebrand<T>(value: T, from: string, to: string): T {
   let json = JSON.stringify(value).split(from).join(to)
   if (short.length > 3 && short !== from) json = json.replace(new RegExp(`\\b${short}\\b`, 'g'), to.split(/[\s&.]/)[0] || to)
   return JSON.parse(json) as T
+}
+
+/** Colour scheme of each home section, in premiumHome's order, so the palette runs down the whole page. */
+export const PALETTE_SECTION_SCHEMES: Record<string, number[]> = {
+  // split_hero, trust_badges, collection_list, featured_collection, image_with_text, featured_product, multicolumn,
+  // image_banner, collage, rich_text, featured_collection, image_with_text, video, photo_gallery, faq, blog_posts, newsletter, contact_form
+  home: [1, 2, 0, 0, 4, 3, 0, 1, 0, 2, 4, 3, 0, 4, 0, 0, 2, 3],
 }
 
 export function paletteDemo(base: Record<string, PremiumDemo>): Record<PaletteId, PremiumDemo> {

@@ -8,7 +8,7 @@
 
 import { cleanHandle, cleanSite, cleanUrl, THEMES, type ThemeId } from './config'
 import { isPalette, isPremium, PREMIUM_COPY, PREMIUM_DEMO, themeImage, type PremiumId } from './premium'
-import { PALETTE_IDS, PALETTES, paletteSchemes, type PaletteId } from './premium-palettes'
+import { PALETTE_IDS, PALETTE_SECTION_SCHEMES, PALETTES, paletteSchemes, type PaletteId } from './premium-palettes'
 import { fieldDefaults, SECTIONS, TEMPLATE_IDS, type Field, type GroupId, type TemplateId } from './schema'
 
 export interface Block {
@@ -650,6 +650,30 @@ function presetHome(preset: ThemeId): Section[] | null {
  * (used when converting an old site, which keeps its own content).
  */
 export function defaultDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean } = {}): SiteDoc {
+  const doc = baseDoc(opts)
+  if (opts.theme && isPalette(opts.theme)) paintPalette(doc)
+  return doc
+}
+
+/** Palette themes: every section gets its colour from the palette (announcement in the accent, footer in the opposite colour). */
+function paintPalette(doc: SiteDoc) {
+  const set = (sec: Section | undefined, n: number) => {
+    if (sec && 'scheme' in sec.settings) sec.settings.scheme = n
+  }
+  const home = PALETTE_SECTION_SCHEMES.home
+  doc.templates.home.forEach((sec, i) => set(sec, home[i] ?? 0))
+  set(doc.header.find((x) => x.type === 'announcement_bar'), 2)
+  set(doc.header.find((x) => x.type === 'header'), 0)
+  for (const f of doc.footer) set(f, 3)
+  const about = doc.templates.about ?? []
+  about.forEach((sec, i) => set(sec, [1, 0, 4, 0, 2][i] ?? 0))
+  const contact = doc.templates.contact ?? []
+  contact.forEach((sec, i) => set(sec, [1, 0, 4][i] ?? 0))
+  const product = doc.templates.product ?? []
+  product.forEach((sec, i) => set(sec, [0, 2, 4][i] ?? 0))
+}
+
+function baseDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean }): SiteDoc {
   const title = opts.title ?? ''
   const demo = opts.demo !== false && !!opts.theme && isPremium(opts.theme) ? (opts.theme as PremiumId) : null
   return {
