@@ -10,7 +10,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { cleanCss, parseVideo, PRESET_FONTS, SANS_STACK, SERIF_STACK, SOCIAL_LABELS, SOCIALS, type Block, type Section, type SiteDoc } from "@/lib/site/doc";
 import { parseRich, type Inline } from "@/lib/site/richtext";
 import { FOOTER_PAYMENTS, SECTIONS, type TemplateId } from "@/lib/site/schema";
-import { productSlug, type StoreData, type StoreProduct } from "@/lib/site/data";
+import type { StoreData, StoreProduct } from "@/lib/site/data";
+import { productSlug } from "@/lib/site/product-url";
 import type { BlogPost, MenuItem, StorePage } from "@/lib/site/content";
 import Script from "next/script";
 import { BasketProvider, PriceList, useBasket, useBasketMaybe } from "./basket";

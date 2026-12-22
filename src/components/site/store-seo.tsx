@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import type { StoreContent } from "@/lib/site/content";
 import { BUSINESS_TYPES, seoChecks, seoScore, type SeoGeo } from "@/lib/site/seo";
 import { AI_SEARCH_BOTS, AI_TRAINING_BOTS } from "@/lib/site/ai-scrapers";
+import { SeoAutofillButton } from "./seo-autofill-button";
 
 interface Audit { products: number; withDesc: number; withImg: number; posts: number; domain: string | null; enabled?: boolean; storeUrl: string | null }
 type Tab = "health" | "search" | "ai" | "local";
@@ -136,11 +137,14 @@ export function StoreSeo() {
             <h1 className="mt-1 font-display text-4xl leading-tight">Be found on Google and in AI answers</h1>
             <p className="mt-1 text-sm text-white/70">{audit ? `${passed} of ${checks.length} checks passed.` : "Checking your store…"} Search engines, ChatGPT, Claude, Perplexity and Gemini read the same signals.</p>
           </div>
-          {url && (
-            <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm hover:bg-white/10">
-              <Globe2 className="size-4" /> {host} <ExternalLink className="size-3.5 opacity-60" />
-            </a>
-          )}
+          <div className="flex flex-col items-stretch gap-2">
+            <SeoAutofillButton content={content} onFill={setContent} dark />
+            {url && (
+              <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm hover:bg-white/10">
+                <Globe2 className="size-4" /> {host} <ExternalLink className="size-3.5 opacity-60" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
 

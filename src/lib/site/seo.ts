@@ -1,6 +1,7 @@
 // SEO & GEO: search-engine and AI-search settings for a store, and the files
 // built from them (robots.txt, sitemap.xml, llms.txt, JSON-LD).
-import { productSlug, type StoreData } from './data'
+import type { StoreData } from './data'
+import { productSlug } from './product-url'
 import { AI_SEARCH_BOTS, AI_TRAINING_BOTS } from './ai-scrapers'
 
 export const BUSINESS_TYPES = ['Online store', 'Local shop', 'Online and local'] as const

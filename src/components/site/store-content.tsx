@@ -12,6 +12,7 @@ import { newPage, newPost, slugify, type BlogPost, type MenuItem, type StoreCont
 import { defaultDoc } from "@/lib/site/doc";
 import { CURRENCIES, LANGUAGES, languageOf, MAX_CURRENCIES, MAX_LANGUAGES } from "@/lib/site/markets";
 import { FieldControl, ImageField, type FieldCtx } from "./editor/fields";
+import { SeoAutofillButton } from "./seo-autofill-button";
 
 type Content = StoreContent & { prefs: StoreContent["prefs"] & { password_set?: boolean } };
 export type ContentTab = "pages" | "blog" | "navigation" | "preferences" | "embeds" | "markets";
@@ -295,7 +296,10 @@ function PreferencesEditor({ content, set, newPassword, setNewPassword }: { cont
   return (
     <>
       <div className={card}>
-        <h2 className="m-0 text-base font-semibold">Title and meta description</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="m-0 text-base font-semibold">Title and meta description</h2>
+          <SeoAutofillButton content={content} onFill={(c) => set({ prefs: { ...p, ...c.prefs }, seo: c.seo })} />
+        </div>
         <Label text="Home page title" hint={`${p.title.length}/70. Shown in Google and the browser tab.`}><input className={input} maxLength={70} value={p.title} onChange={(e) => upd({ title: e.target.value })} /></Label>
         <Label text="Meta description" hint={`${p.description.length}/320`}><textarea rows={3} maxLength={320} className={cn(input, "h-auto py-2")} value={p.description} onChange={(e) => upd({ description: e.target.value })} /></Label>
       </div>
