@@ -49,7 +49,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'The couture edit', heading: 'Form in', accent: 'motion', text: 'Sculptural silhouettes. A softer kind of statement.', button: 'Explore the collection' },
       { eyebrow: 'New season', heading: 'Draped in', accent: 'champagne', text: 'Pieces cut to move with you, from day to evening.', button: 'Shop new in' },
     ],
-    announce: ['New season collection now online', 'Complimentary alterations on every order'],
+    announce: ['New season collection now online', 'Pieces cut to move with you'],
   },
   soundwave: {
     name: 'Soundwave', base: 'volt', brand: 'Echo Audio', industry: 'Audio & gadgets',
@@ -60,7 +60,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Premium audio', heading: 'Sound', accent: 'redefined', text: 'Immersive sound, iconic design and all-day comfort.', button: 'Explore now' },
       { eyebrow: 'All-day battery', heading: 'Hear every', accent: 'detail', text: 'Deep bass, clear highs and 40 hours of play.', button: 'Shop audio' },
     ],
-    announce: ['Free 2-day delivery on all orders', '2-year warranty on every device'],
+    announce: ['New audio just landed', 'Immersive sound, iconic design'],
   },
   aurora: {
     name: 'Aurora', base: 'hearth', brand: 'Northform Studio', industry: 'Interiors & architecture',
@@ -71,7 +71,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Modern spaces', heading: 'Built', accent: 'differently', text: 'Pieces that blend form, function and a finer way of living.', button: 'Explore projects' },
       { eyebrow: 'Made to last', heading: 'Light, wood', accent: 'and stone', text: 'Natural materials, shaped with care.', button: 'Shop the range' },
     ],
-    announce: ['New pieces added every month', 'Free design advice on request'],
+    announce: ['New pieces added every month', 'Natural materials, shaped with care'],
   },
   velour: {
     name: 'Velour', base: 'hearth', brand: 'Velour Living', industry: 'Furniture & home',
@@ -82,7 +82,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Furniture collection', heading: 'Modern', accent: 'living', text: 'Comfort meets contemporary, in every room.', button: 'Explore the collection' },
       { eyebrow: 'New in', heading: 'Soft lines,', accent: 'warm woods', text: 'Pieces made to be lived with.', button: 'Shop new in' },
     ],
-    announce: ['Free delivery on orders over $150', 'New pieces just landed'],
+    announce: ['New pieces just landed', 'Soft lines, warm woods'],
   },
   aubergine: {
     name: 'Aubergine', base: 'spark', brand: 'Quiet Hours', industry: 'Wellness & sleep',
@@ -93,7 +93,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'A calmer tomorrow', heading: 'Slow is a', accent: 'new power', text: 'A mindful approach to better rest, every night.', button: 'Explore now' },
       { eyebrow: 'Made for rest', heading: 'Sleep', accent: 'deeper', text: 'Simple, comfortable and made to last.', button: 'Shop now' },
     ],
-    announce: ['Free shipping on every order', 'Try it for 30 nights'],
+    announce: ['A mindful approach to better rest', 'Simple, comfortable, made to last'],
   },
   neon: {
     name: 'Neon', base: 'kinetic', brand: 'Pulse Athletics', industry: 'Streetwear & activewear',
@@ -104,7 +104,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'New drop', heading: 'Build. Grow.', accent: 'Scale.', text: 'Gear for every rep, run and recovery.', button: 'Shop the drop' },
       { eyebrow: 'Limited release', heading: 'Move', accent: 'louder', text: 'Bold colours, built to perform.', button: 'Shop now' },
     ],
-    announce: ['New drop every Friday', 'Free shipping over $75'],
+    announce: ['New drop just landed', 'Bold colours, built to perform'],
   },
   hydra: {
     name: 'Hydra', base: 'verdant', brand: 'Hydra Botanics', industry: 'Skincare & wellness',
@@ -115,7 +115,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Stay refreshed', heading: 'Verve', accent: 'flow', text: 'Pure hydration, every day.', button: 'Shop now' },
       { eyebrow: 'Rooted in nature', heading: 'Glow,', accent: 'naturally', text: 'Gentle botanical formulas for calm skin.', button: 'Build your routine' },
     ],
-    announce: ['Free shipping on orders over $40', 'Vegan and cruelty free'],
+    announce: ['New botanical formulas', 'Vegan and cruelty free'],
   },
   summit: {
     name: 'Summit', base: 'velocity', brand: 'Summit Supply', industry: 'Tools & outdoor gear',
@@ -124,9 +124,9 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     palette: ['#14213d', '#f4eded', '#ff6b5b'], mode: 'dark', serif: false,
     hero: [
       { eyebrow: 'Beyond', heading: 'The', accent: 'form', text: 'Tools and gear built for every job.', button: 'Explore the range' },
-      { eyebrow: 'Built tough', heading: 'Ready for', accent: 'anything', text: 'Hundreds of products, ready to ship.', button: 'Shop now' },
+      { eyebrow: 'Built tough', heading: 'Ready for', accent: 'anything', text: 'Hundreds of products in one place.', button: 'Shop now' },
     ],
-    announce: ['Fast dispatch on every order', 'New stock added every week'],
+    announce: ['New gear just landed', 'Tools and gear for every job'],
   },
   nocturne: {
     name: 'Nocturne', base: 'lustre', brand: 'Nocturne Paris', industry: 'Perfume & fragrance',
@@ -137,7 +137,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'The scent of', heading: 'Power', accent: 'after dark', text: 'A bold signature for the night.', button: 'Explore the collection' },
       { eyebrow: 'Eau de parfum', heading: 'Wear the', accent: 'night', text: 'Deep woods, cool citrus and a trail that lingers.', button: 'Shop scents' },
     ],
-    announce: ['Free samples with every order', 'Gift wrapping available'],
+    announce: ['New scents just landed', 'Bold signatures for the night'],
   },
   marmalade: {
     name: 'Marmalade', base: 'launch', brand: 'Marmalade Pets', industry: 'Pets & toys',
@@ -148,7 +148,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Character studio', heading: 'Small creatures,', accent: 'big feelings', text: 'Toys and treats made for little characters.', button: 'Explore the studio' },
       { eyebrow: 'Made to play', heading: 'Happy', accent: 'paws', text: 'Safe, sturdy and loved by pets.', button: 'Shop now' },
     ],
-    announce: ['Free shipping over $35', 'New toys every month'],
+    announce: ['New toys just landed', 'Made for little characters'],
   },
   grove: {
     name: 'Grove', base: 'wholesale', brand: 'Grove Trade Co.', industry: 'B2B & trade supplies',
@@ -156,10 +156,10 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     features: ['Big-word hero', 'Bulk price list', 'Trust badges', 'Trade FAQ'],
     palette: ['#2d493b', '#f3eadb', '#ff7f50'], mode: 'light', serif: false,
     hero: [
-      { eyebrow: 'Trade supplies', heading: 'Innovation', accent: '& reliability', text: 'Bulk supplies at trade prices, shipped on time.', button: 'Get a quote' },
-      { eyebrow: 'For businesses', heading: 'Buy more,', accent: 'pay less', text: 'Better prices on bigger orders.', button: 'See the price list' },
+      { eyebrow: 'Trade supplies', heading: 'Innovation', accent: '& reliability', text: 'Supplies for trade and business.', button: 'Get a quote' },
+      { eyebrow: 'For businesses', heading: 'Built for', accent: 'big orders', text: 'Tell us what you need and we will send a quote.', button: 'See the price list' },
     ],
-    announce: ['Trade prices on bulk orders', 'Ask us for a quote on WhatsApp'],
+    announce: ['Supplies for trade and business', 'Ask us for a quote on WhatsApp'],
   },
   velvet: {
     name: 'Velvet', base: 'atelier', brand: 'Velvet Room', industry: 'Luxury fashion & accessories',
@@ -170,7 +170,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Spring – Summer', heading: 'Velvet', accent: 'room', text: 'Drapes for the modern muse.', button: 'Explore the collection' },
       { eyebrow: 'Festive edit', heading: 'Made to', accent: 'celebrate', text: 'Rich colours, fine finishes, made to be treasured.', button: 'Shop the edit' },
     ],
-    announce: ['Complimentary gift wrapping', 'New festive collection'],
+    announce: ['Rich colours, fine finishes', 'New festive collection'],
   },
   pistachio: {
     name: 'Pistachio', base: 'saffron', brand: 'Pistachio & Co.', industry: 'Food, sweets & desserts',
@@ -181,7 +181,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Artisan made', heading: 'Made', accent: 'daily', text: 'Fresh ingredients, bold flavours, family recipes.', button: 'Explore flavours' },
       { eyebrow: 'Small batch', heading: 'Taste the', accent: 'difference', text: 'Made by hand in small batches.', button: 'Shop now' },
     ],
-    announce: ['Made fresh every day', 'Free delivery on orders over $40'],
+    announce: ['Made fresh every day', 'Bold flavours, family recipes'],
   },
   harbor: {
     name: 'Harbor', base: 'aurum', brand: 'Harbor & Gold', industry: 'Jewellery & gifts',
@@ -190,20 +190,20 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     palette: ['#16284c', '#f4ede4', '#ffb547'], mode: 'dark', serif: true,
     hero: [
       { eyebrow: 'Spring – Summer', heading: 'Home', accent: 'collections', text: 'Curated pieces for timeless living.', button: 'Explore the collection' },
-      { eyebrow: 'Made by hand', heading: 'Gifts to', accent: 'treasure', text: 'Every piece arrives ready to give.', button: 'Shop gifts' },
+      { eyebrow: 'Made by hand', heading: 'Gifts to', accent: 'treasure', text: 'Pieces made to be given.', button: 'Shop gifts' },
     ],
-    announce: ['Complimentary engraving', 'Gift boxed as standard'],
+    announce: ['New season pieces now online', 'Curated for timeless living'],
   },
   petal: {
     name: 'Petal', base: 'maison', brand: 'Petal & Stem', industry: 'Flowers & gifts',
     description: 'Blush, deep wine and kelly green: a lush, romantic look for florists and gift shops.',
-    features: ['Blooming split hero', 'Occasion grid', 'Same-day note', 'Delivery FAQ'],
+    features: ['Blooming split hero', 'Occasion grid', 'Bouquet story', 'Delivery FAQ'],
     palette: ['#4a0f24', '#fff6f8', '#2dc92a'], extra: '#f6cbd4', mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Spring – Summer', heading: 'The bloom', accent: 'edit', text: 'A collection where couture meets nature.', button: 'Explore the collection' },
-      { eyebrow: 'Hand tied', heading: 'Say it with', accent: 'flowers', text: 'Fresh bouquets, delivered with care.', button: 'Shop bouquets' },
+      { eyebrow: 'Hand tied', heading: 'Say it with', accent: 'flowers', text: 'Fresh bouquets, tied by hand.', button: 'Shop bouquets' },
     ],
-    announce: ['Same-day delivery on orders before noon', 'Add a handwritten note'],
+    announce: ['New blooms this week', 'Bouquets tied by hand'],
   },
   voyage: {
     name: 'Voyage', base: 'atelier', brand: 'Voyage Co.', industry: 'Travel & leather goods',
@@ -214,7 +214,7 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Explore the', heading: 'World', accent: 'in style', text: 'Bags and goods made for the journey.', button: 'Plan your journey' },
       { eyebrow: 'Built to travel', heading: 'Pack', accent: 'lighter', text: 'Durable pieces that age beautifully.', button: 'Shop travel' },
     ],
-    announce: ['Free shipping worldwide over $200', 'Lifetime repairs'],
+    announce: ['New travel pieces just landed', 'Bags and goods made for the journey'],
   },
   crunch: {
     name: 'Crunch', base: 'saffron', brand: 'Golden Crunch', industry: 'Snacks & packaged food',
@@ -225,18 +225,18 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
       { eyebrow: 'Pure natural snacks', heading: 'Crispy', accent: 'by nature', text: 'Real ingredients, perfect crunch.', button: 'Shop now' },
       { eyebrow: 'Small batch', heading: 'Snack', accent: 'better', text: 'Made with care and no shortcuts.', button: 'See flavours' },
     ],
-    announce: ['Free shipping on bundles', 'New flavours every season'],
+    announce: ['Real ingredients, perfect crunch', 'New flavours every season'],
   },
   citrus: {
     name: 'Citrus', base: 'ember', brand: 'Citrus Co.', industry: 'Coffee, juice & drinks',
     description: 'Glacier blue, navy and lemon: bright and refreshing for drinks, coffee and beverages.',
-    features: ['Splash split hero', 'Drinks grid', 'Sourcing story', 'Subscription FAQ'],
+    features: ['Splash split hero', 'Drinks grid', 'Sourcing story', 'Drinks FAQ'],
     palette: ['#0c1b48', '#eef6fd', '#f2ea1e'], extra: '#62a7ea', mode: 'light', serif: true,
     hero: [
       { eyebrow: 'Pure · fresh · natural', heading: 'Fresh', accent: 'splash', text: 'Real ingredients. Pure refreshment in every sip.', button: 'Shop now' },
       { eyebrow: 'Made fresh', heading: 'Sip', accent: 'brighter', text: 'Small batches, big flavour.', button: 'See the range' },
     ],
-    announce: ['Free delivery over $40', 'Subscribe and save 15%'],
+    announce: ['New flavours just landed', 'Small batches, big flavour'],
   },
 }
 

@@ -523,16 +523,16 @@ function presetHome(preset: ThemeId): Section[] | null {
     case 'velocity':
       return [
         makeSection('slideshow', { height: 'Medium', align: 'Left' }, [
-          { type: 'slide', settings: { heading: 'New season stock is in', text: 'Hundreds of products, ready to ship.', button_label: 'Shop new arrivals', button_link: '/collections/all' } },
-          { type: 'slide', settings: { heading: 'Buy more, pay less', text: 'Better prices on bigger orders. Ask us on WhatsApp.', button_label: 'See best sellers', button_link: '/collections/all' } },
+          { type: 'slide', settings: { heading: 'New season stock is in', text: 'Hundreds of products in one place.', button_label: 'Shop new arrivals', button_link: '/collections/all' } },
+          { type: 'slide', settings: { heading: 'Ordering in bulk?', text: 'Tell us how many you need. Ask us on WhatsApp.', button_label: 'See best sellers', button_link: '/collections/all' } },
         ]),
-        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Fast', 'dispatch'), badge('Secure', 'payments'), badge('Real', 'human support'), badge('Worldwide', 'shipping')]),
+        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Easy', 'ordering'), badge('Secure', 'payments'), badge('Real', 'human support'), badge('Order', 'on WhatsApp')]),
         makeSection('collection_list', { heading: 'Shop by category', columns: 4, count: 8 }),
         makeSection('featured_collection', { heading: 'Best sellers', count: 8, columns: 4 }),
         makeSection('multicolumn', { heading: 'Shop with confidence', columns: 3, scheme: 4 }, [
           col('Easy ordering', 'Add products to your order and send it to us in one tap.'),
-          col('Tracked shipping', 'Every parcel ships with tracking so you always know where it is.'),
-          col('Help when you need it', 'Questions about a product? Message us and a person replies.'),
+          col('Clear product details', 'Photos, options and prices on every product.'),
+          col('Help when you need it', 'Questions about a product? Send us a message.'),
         ]),
         makeSection('featured_collection', { heading: 'New arrivals', count: 8, columns: 4 }),
         makeSection('newsletter', { heading: 'Get new stock alerts', text: 'One short email when new products land. No spam.' }),
@@ -545,7 +545,7 @@ function presetHome(preset: ThemeId): Section[] | null {
           btn('Shop now', '/collections/all'),
           { type: 'whatsapp', settings: { label: 'Ask us on WhatsApp' } },
         ]),
-        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Quality', 'checked by hand'), badge('Tracked', 'shipping'), badge('Secure', 'payment'), badge('Friendly', 'support')]),
+        makeSection('trust_badges', { columns: 4, scheme: 4 }, [badge('Quality', 'checked by hand'), badge('Easy', 'ordering'), badge('Secure', 'payment'), badge('Friendly', 'support')]),
         makeSection('featured_product', { media: 'Left' }, [{ type: 'title' }, { type: 'price' }, { type: 'variant_picker' }, { type: 'buy_buttons' }, { type: 'description' }]),
         makeSection('multicolumn', { heading: 'Why it works', columns: 3, image_ratio: 'Round' }, [
           col('Looks natural', 'Blends in from day one, no fuss.'),
@@ -554,7 +554,7 @@ function presetHome(preset: ThemeId): Section[] | null {
         ]),
         makeSection('image_with_text', { placement: 'Image second', align: 'Left', scheme: 4 }, [
           h('Made the right way'),
-          p('We check every piece before it leaves us. If something is not right, it does not ship.'),
+          p('We check every piece before it leaves us. Care goes into each step.'),
           btn('Our story', '/pages/about', 'Outline'),
         ]),
         makeSection('testimonials', { heading: 'What customers say' }),
@@ -563,7 +563,7 @@ function presetHome(preset: ThemeId): Section[] | null {
           q('How do I pay?', 'Add what you want to your order and send it on WhatsApp. We reply with a secure payment link.'),
           q('Can I ask questions first?', 'Of course. Tap the WhatsApp button and a person will help you choose.'),
         ]),
-        makeSection('newsletter', { heading: 'Be first to hear about offers', text: 'Join the list for restocks and launch-day prices.' }),
+        makeSection('newsletter', { heading: 'Be first to hear the news', text: 'Join the list for restocks and new products.' }),
       ]
     case 'atelier':
       return [
@@ -593,7 +593,7 @@ function presetHome(preset: ThemeId): Section[] | null {
         makeSection('trust_badges', { columns: 3 }, [badge('Minutes', 'to get started'), badge('Real', 'people on WhatsApp'), badge('Secure', 'payments')]),
         makeSection('multicolumn', { heading: 'Everything you need', columns: 3, align: 'Left' }, [
           col('Simple', 'Pick what you need and order in a few taps.'),
-          col('Fast', 'We process orders quickly and keep you updated.'),
+          col('Fast', 'A simple order form, on any phone.'),
           col('Supported', 'Questions answered by the team that makes it.'),
         ]),
         makeSection('image_with_text', { placement: 'Image second', align: 'Left', scheme: 4 }, [
@@ -627,7 +627,7 @@ function presetHome(preset: ThemeId): Section[] | null {
         ]),
         makeSection('photo_gallery', { heading: 'A closer look', columns: 4 }),
         makeSection('testimonials', { heading: 'Kind words' }),
-        makeSection('newsletter', { heading: 'Stay in touch', text: 'Offers, new arrivals and care tips, once a month.' }),
+        makeSection('newsletter', { heading: 'Stay in touch', text: 'New arrivals and care tips, once a month.' }),
       ]
     case 'prism':
       return [

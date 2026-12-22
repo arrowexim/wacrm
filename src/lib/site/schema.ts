@@ -208,7 +208,7 @@ export const SECTIONS: Record<string, SectionDef> = {
     ],
     blocks: { heading: HEADING, text: TEXT, button: BUTTON, whatsapp: WHATSAPP_BUTTON },
     defaultBlocks: [
-      { type: 'heading', settings: { text: 'Made for you, delivered fast', size: 'Large' } },
+      { type: 'heading', settings: { text: 'Made for you', size: 'Large' } },
       { type: 'text', settings: { text: 'Discover our best sellers and new arrivals.' } },
       { type: 'button', settings: { label: 'Shop all', link: '/collections/all' } },
       { type: 'whatsapp' },

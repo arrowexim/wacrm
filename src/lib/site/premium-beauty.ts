@@ -43,12 +43,12 @@ export const BEAUTY_DEMO: Record<BeautyId, PremiumDemo> = {
 
 export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
   tresses: {
-    announce: ['Free express shipping over $150', 'Book a free virtual colour match'],
+    announce: ['New textures just landed', 'Ask us which shade suits you'],
     slides: [
       { heading: 'Hair that moves like yours', text: 'Premium extensions and wigs, made to blend in and stand out.', button: 'Shop bundles' },
       { heading: 'Installed with care', text: 'Find a stylist near you or ask us for a fitting guide.', button: 'See how to install' },
     ],
-    badges: [['100%', 'human hair'], ['Can be', 'coloured & styled'], ['Free', 'colour match'], ['30-day', 'returns, unopened']],
+    badges: [['100%', 'human hair'], ['Can be', 'coloured & styled'], ['Many', 'textures'], ['Every', 'length']],
     categories: 'Shop by style',
     best: 'Bestsellers',
     fresh: 'New textures',
@@ -56,7 +56,7 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
     story: { heading: 'Sorted strand by strand', text: 'Every bundle is checked, washed and wefted by hand, so it looks full from root to tip.', button: 'Our quality' },
     feature: { heading: 'Length, volume, confidence', text: 'From a subtle boost to waist-length glamour, choose the length and texture that feels like you.', button: 'Find your length' },
     columnsHeading: 'Why Velvet Tresses',
-    columns: [['Natural look', 'Blends with your own hair for a seamless finish.'], ['Lasts longer', 'With good care, extensions last a year or more.'], ['Expert help', 'Ask us anything about textures, colour and care.']],
+    columns: [['Natural look', 'Blends with your own hair for a seamless finish.'], ['Lasts longer', 'Simple care helps extensions stay soft.'], ['Expert help', 'Ask us anything about textures, colour and care.']],
     collage: 'The collection',
     video: { heading: 'How to install clip-ins', text: 'Add a tutorial video.' },
     gallery: 'Worn by you',
@@ -65,10 +65,10 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
       ['How many bundles do I need?', 'Most full looks use 3 bundles up to 20" and 4 for longer lengths.'],
       ['Can I colour or curl the hair?', 'Yes. Use heat protection and ask a stylist for colour work.'],
       ['How do I care for my extensions?', 'Wash gently with sulphate-free shampoo, condition and air dry.'],
-      ['How long does delivery take?', 'Express delivery takes 3 to 5 working days.'],
+      ['How long does delivery take?', 'Delivery times depend on where you are. Message us your country and we will tell you.'],
     ],
     journal: 'Hair journal',
-    newsletter: { heading: 'Join the Velvet list', text: 'New textures, styling tips and member offers.' },
+    newsletter: { heading: 'Join the Velvet list', text: 'New textures and styling tips.' },
     contact: { heading: 'Talk to a hair expert', text: 'Not sure which texture or length? Send us a photo and we will help.' },
     about: { heading: 'Our story', text: 'Velvet Tresses began with one goal: hair extensions that look natural, feel soft and last.' },
     posts: [
@@ -78,12 +78,12 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
     ],
   },
   gloss: {
-    announce: ['Free shipping over $35', 'New: almond press-ons in three shades'],
+    announce: ['New: almond press-ons in three shades', 'Salon nails, at home'],
     slides: [
       { heading: 'Salon nails, at home', text: 'Long-wear polish, press-ons and gel kits made for perfect nails.', button: 'Shop nails' },
       { heading: 'Gel, made easy', text: 'Everything you need for a two-week manicure.', button: 'Shop the gel kit' },
     ],
-    badges: [['Long', 'wear'], ['Vegan &', 'cruelty free'], ['Salon', 'quality'], ['Free', 'shipping $35+']],
+    badges: [['Long', 'wear'], ['Vegan &', 'cruelty free'], ['Salon', 'quality'], ['Easy', 'to apply']],
     categories: 'Shop by category',
     best: 'Best sellers',
     fresh: 'New shades',
@@ -100,10 +100,10 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
       ['How long do press-ons last?', 'Up to two weeks with the included glue.'],
       ['Is gel safe at home?', 'Yes, follow the steps and use the lamp for the full cure time.'],
       ['Are your polishes vegan?', 'Yes, all our polishes are vegan and cruelty free.'],
-      ['How long does delivery take?', 'Orders arrive in 2 to 5 working days.'],
+      ['How long does delivery take?', 'Delivery times depend on where you are. Message us your country and we will tell you.'],
     ],
     journal: 'Nail notes',
-    newsletter: { heading: 'Get the new shades first', text: 'Launches, nail art ideas and offers.' },
+    newsletter: { heading: 'Get the new shades first', text: 'Launches and nail art ideas.' },
     contact: { heading: 'Say hello', text: 'Questions about a shade or your order? We are happy to help.' },
     about: { heading: 'About Gloss', text: 'Gloss started as a tiny nail studio. Now we bring studio-quality nails to your home.' },
     posts: [
@@ -113,7 +113,7 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
     ],
   },
   bloom: {
-    announce: ['Book online in seconds', 'New clients: 15% off your first visit'],
+    announce: ['Book your visit online', 'Hair, nails and skin under one roof'],
     slides: [
       { heading: 'Your time to bloom', text: 'Hair, nails and skin by people who love what they do.', button: 'Book a visit' },
       { heading: 'Treat yourself', text: 'Blowouts, manicures and facials, all under one roof.', button: 'See our services' },
@@ -133,12 +133,12 @@ export const BEAUTY_COPY: Record<BeautyId, PremiumCopy> = {
     faqHeading: 'Visiting us',
     faq: [
       ['How do I book?', 'Choose a service and send your booking request. We confirm by message.'],
-      ['Can I reschedule?', 'Yes, just let us know 24 hours before your visit.'],
+      ['Can I reschedule?', 'Message us as early as you can and we will find a new time.'],
       ['Do you have gift cards?', 'Yes, gift cards are available for any service or amount.'],
       ['Where are you?', 'Find our address and opening hours at the bottom of this page.'],
     ],
     journal: 'Beauty notes',
-    newsletter: { heading: 'Join the Bloom club', text: 'Seasonal offers and new treatments, once a month.' },
+    newsletter: { heading: 'Join the Bloom club', text: 'New treatments and beauty notes.' },
     contact: { heading: 'Book or ask a question', text: 'Tell us what you would like and when. We will confirm your time.' },
     about: { heading: 'About Bloom', text: 'Bloom is a neighbourhood salon and spa where everyone leaves feeling a little more like themselves.' },
     posts: [

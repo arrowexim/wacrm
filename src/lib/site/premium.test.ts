@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { THEME_INFO } from './config'
+import { THEME_INFO, THEMES } from './config'
 import { cleanDoc, defaultDoc } from './doc'
 import { premiumDemoStore, docPhotos } from './demo'
 import { isPalette, photoFolder, PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
@@ -54,6 +54,14 @@ describe('premium themes', () => {
       expect(bgs.some((b) => b === deep || b === light), id).toBe(true)
       expect(doc.theme.schemes.some((x) => x.includes(accent)), id).toBe(true)
     }
+  })
+
+  it('theme text makes no promises for the owner', () => {
+    // Returns, delivery terms, warranties, freebies and discounts are the owner's to write.
+    const PROMISE = /(?<!-)\bfree (?!from\b|edge\b)|complimentary|warranty (?!and we)|guarantee|money.back|no questions asked|\d+.(day|night|month|year)s?.(returns?|trial|warranty|delivery)|(same|next|\d+)[- ]day delivery|within \d+ (days|hours)|lifetime|for life\b|\d+% off|save \d+%|discount|over \$\d+|working days|ships? (within|the same|today)|trial/i
+    const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [])
+    for (const id of PREMIUM_IDS) for (const s of strings([PREMIUM_COPY[id], PREMIUM_DEMO[id].products])) expect(s, `${id}: ${s}`).not.toMatch(PROMISE)
+    for (const id of THEMES) for (const s of strings([THEME_INFO[id].description, THEME_INFO[id].features, defaultDoc({ theme: id })])) expect(s, `${id}: ${s}`).not.toMatch(PROMISE)
   })
 
   it('demo store swaps in the theme brand, products and journal', () => {
