@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Globe2, Mail, MapPin, Plus, Receipt, Store, Trash2, Truck, UserRound, Users } from "lucide-react";
+import { Briefcase, Globe2, Mail, MapPin, Plus, Receipt, Store, Trash2, Truck, UserRound, Users } from "lucide-react";
 import { StorePage, btn, btnPrimary, card, inputCls, muted } from "./store-shell";
 import { Pill, storeSend } from "./store-products";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +15,8 @@ import { COUNTRY_CODES } from "@/lib/store/checkout";
 import { cleanShipping, cleanTax, dutyRate, rateOptions, taxRegion, type CustomerSettings, type RateKind, type ShippingRate, type ShippingSettings, type ShippingZone, type TaxRegion, type TaxSettings } from "@/lib/store/settings";
 
 interface Account { id: string; email: string; name: string | null; phone: string | null; accepts_marketing: boolean; disabled: boolean; created_at: string; last_login_at: string | null }
-interface Data { shipping: ShippingSettings; tax: TaxSettings; customers: CustomerSettings; ready: boolean; accounts: Account[]; mailbox: string | null }
+interface Trade { id: string; customer_id: string; company: string; business_type: string | null; country: string | null; website: string | null; whatsapp: string | null; volume: string | null; note: string | null; status: "pending" | "approved" | "declined"; discount_pct: number; created_at: string; decided_at: string | null }
+interface Data { shipping: ShippingSettings; tax: TaxSettings; customers: CustomerSettings; ready: boolean; accounts: Account[]; mailbox: string | null; wholesale: Trade[] | null }
 
 function useSettings() {
   const [data, setData] = useState<Data | null>(null);
@@ -373,7 +374,7 @@ export function StoreCustomerAccounts() {
   return (
     <StorePage title="Customer accounts" sub="Buyers sign in with a code sent to their email: no passwords. They see their orders and check out faster." narrow actions={<button type="button" className={btnPrimary} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</button>}>
       <NotReady ready={data.ready} />
-      {!data.mailbox && c.mode !== "off" && (
+      {!data.mailbox && (c.mode !== "off" || c.wholesale.on) && (
         <div className={cn(card, "flex items-center gap-3 border-amber-300 bg-amber-50 p-4 text-[13px] dark:bg-amber-950/30")}>
           <Mail className="size-4 shrink-0" />
           <span className="flex-1">Sign-in codes are emailed from your own mailbox. Connect one first.</span>
@@ -398,6 +399,23 @@ export function StoreCustomerAccounts() {
         )}
       </Section>
 
+      <Section icon={Briefcase} title="Wholesale buyers" sub="Trade buyers apply on your store's wholesale page. You approve them here and set their discount; only approved buyers see wholesale prices, and checkout charges them." right={<Switch checked={c.wholesale.on} onCheckedChange={(v: boolean) => setC({ ...c, wholesale: { ...c.wholesale, on: v } })} aria-label="Wholesale page" />}>
+        {c.wholesale.on && (
+          <>
+            <label className="flex flex-col gap-1 text-[13px] font-medium">Line on the wholesale page<textarea rows={2} value={c.wholesale.intro} onChange={(e) => setC({ ...c, wholesale: { ...c.wholesale, intro: e.target.value } })} className={inputCls} /></label>
+            <label className="flex items-center gap-3 text-[13px] font-medium"><span className="flex-1">Starting discount when you approve a buyer</span><input type="number" min={0} max={90} step={0.5} value={c.wholesale.discount} onChange={(e) => setC({ ...c, wholesale: { ...c.wholesale, discount: Number(e.target.value) } })} className={cn(inputCls, "w-24")} /> %</label>
+            {storeUrl && <p className={cn("m-0 text-[12px]", muted)}>Wholesale page: <a href={storeUrl.replace(/\/account$/, "/wholesale")} target="_blank" rel="noreferrer" className="font-medium text-[#4f46e5]">{storeUrl.replace(/\/account$/, "/wholesale")}</a> (on your own domain: /wholesale). Buyers sign in with an email code, so connect a mailbox. Save to apply.</p>}
+          </>
+        )}
+        {data.wholesale === null ? (
+          <p className={cn("m-0 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] dark:bg-amber-950/30")}>Run <code>supabase/migrations/129_store_wholesale.sql</code> in the Supabase SQL Editor, then reload.</p>
+        ) : data.wholesale.length > 0 && (
+          <ul className="m-0 flex list-none flex-col divide-y divide-black/[0.06] p-0 dark:divide-white/10">
+            {data.wholesale.map((w) => <TradeRow key={w.id} w={w} email={data.accounts.find((a) => a.id === w.customer_id)?.email ?? ""} start={c.wholesale.discount} done={() => void load()} />)}
+          </ul>
+        )}
+      </Section>
+
       <Section icon={Users} title={`Customer accounts (${data.accounts.length})`} sub="Everyone who has signed in to your store.">
         {data.accounts.length === 0 ? (
           <p className={cn("m-0 text-[13px]", muted)}>No accounts yet.</p>
@@ -418,5 +436,38 @@ export function StoreCustomerAccounts() {
         )}
       </Section>
     </StorePage>
+  );
+}
+
+function TradeRow({ w, email, start, done }: { w: Trade; email: string; start: number; done: () => void }) {
+  const [pct, setPct] = useState(String(w.status === "approved" ? w.discount_pct : start));
+  const [busy, setBusy] = useState(false);
+  async function decide(status: Trade["status"]) {
+    setBusy(true);
+    const d = await storeSend("/api/site/store-settings", { trade: w.id, status, discount: Number(pct) });
+    setBusy(false);
+    if (d) {
+      toast.success(status === "approved" ? `${w.company} approved at ${pct}% off` : status === "declined" ? `${w.company} declined` : "Moved back to waiting");
+      done();
+    }
+  }
+  return (
+    <li className="flex flex-col gap-2 py-3 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <b className="min-w-0 flex-1">{w.company}</b>
+        <Pill tone={w.status === "approved" ? "green" : w.status === "declined" ? "grey" : "yellow"}>{w.status === "approved" ? `Approved · ${w.discount_pct}% off` : w.status === "declined" ? "Declined" : "Waiting"}</Pill>
+      </div>
+      <span className={cn("text-[12px]", muted)}>
+        {[w.business_type, w.country, email, w.whatsapp, w.volume ? `Volume: ${w.volume}` : null].filter(Boolean).join(" · ")}
+        {w.website && <> · <a href={w.website} target="_blank" rel="noreferrer noopener" className="text-[#4f46e5]">{w.website.replace(/^https?:\/\//, "")}</a></>}
+      </span>
+      {w.note && <span className="text-[12px]">“{w.note}”</span>}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1 text-[12px]">Discount <input type="number" min={0} max={90} step={0.5} value={pct} onChange={(e) => setPct(e.target.value)} className={cn(inputCls, "w-20")} /> %</label>
+        <button type="button" className={btnPrimary} disabled={busy} onClick={() => decide("approved")}>{w.status === "approved" ? "Update" : "Approve"}</button>
+        {w.status !== "declined" && <button type="button" className={btn} disabled={busy} onClick={() => decide("declined")}>Decline</button>}
+        {w.status !== "pending" && <button type="button" className={btn} disabled={busy} onClick={() => decide("pending")}>Back to waiting</button>}
+      </div>
+    </li>
   );
 }

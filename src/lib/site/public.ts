@@ -61,7 +61,7 @@ export async function storeFor(token: string, theme?: string | null, lang?: stri
   const settings = await loadStoreSettings(supabaseAdmin(), link.account_id).catch(() => null)
   const buyer = settings ? buyerInfo(settings.shipping, checkout ? payments?.methods ?? [] : []) : undefined
   const base = await storeBase(token)
-  return { ...data, previewTheme: previewing, locked, checkout, base, token, buyer }
+  return { ...data, previewTheme: previewing, locked, checkout, base, token, buyer, wholesale: settings?.customers.wholesale.on === true }
 }
 
 export function storeMeta(data: StoreData | null, title?: string, description?: string, image?: string): Metadata {

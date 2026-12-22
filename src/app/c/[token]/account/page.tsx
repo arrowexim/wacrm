@@ -13,5 +13,5 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   const link = await checkoutLink(token)
   if (!link) notFound()
   const home = (await storeBase(token)) || '/'
-  return <StoreAccount token={token} store={link.title} home={home} next={sp.next === 'checkout' ? 'checkout' : null} />
+  return <StoreAccount token={token} store={link.title} home={home} next={sp.next === 'checkout' || sp.next === 'wholesale' ? sp.next : null} />
 }

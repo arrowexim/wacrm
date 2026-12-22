@@ -7,14 +7,15 @@ import { COUNTRY_CODES } from "@/lib/store/checkout";
 
 interface Order { id: string; number: string; status: string; fulfillment: string; tracking: string | null; total: number; currency: string; lines: { description: string; qty: number }[]; created_at: string }
 interface Customer { email: string; name: string | null; phone: string | null; address: Record<string, string>; accepts_marketing: boolean }
-interface Data { mode: "off" | "optional" | "required"; store: string; welcome?: string; marketingDefault?: boolean; customer?: Customer | null; orders?: Order[] }
+interface Trade { status: "none" | "pending" | "approved" | "declined"; discount: number; company: string | null }
+interface Data { mode: "off" | "optional" | "required"; store: string; welcome?: string; marketingDefault?: boolean; customer?: Customer | null; orders?: Order[]; wholesaleOn?: boolean; wholesale?: Trade | null }
 
 const input = "min-h-[46px] w-full rounded-xl border border-[#ddd5c8] bg-white px-3 text-[15px] text-[#1b1722] outline-none focus:border-[#1b1722]";
 const btn = "inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#1b1722] px-5 text-[15px] font-semibold text-white disabled:opacity-50";
 const STATUS: Record<string, string> = { paid: "Paid", pending: "Not paid", refunded: "Refunded" };
 const SHIP: Record<string, string> = { unfulfilled: "Preparing", packed: "Packed", shipped: "Shipped", delivered: "Delivered" };
 
-export function StoreAccount({ token, store, home, next }: { token: string; store: string; home: string; next: "checkout" | null }) {
+export function StoreAccount({ token, store, home, next }: { token: string; store: string; home: string; next: "checkout" | "wholesale" | null }) {
   const api = `/api/public/store/${token}/account`;
   const [data, setData] = useState<Data | null>(null);
   const [step, setStep] = useState<"email" | "code">("email");
@@ -59,6 +60,10 @@ export function StoreAccount({ token, store, home, next }: { token: string; stor
         window.location.href = home;
         return;
       }
+      if (next === "wholesale") {
+        window.location.href = `${home.replace(/\/$/, "")}/wholesale`;
+        return;
+      }
       await load();
     }
   }
@@ -79,7 +84,7 @@ export function StoreAccount({ token, store, home, next }: { token: string; stor
         ) : data.mode === "off" ? (
           <Card><h1 className="m-0 text-2xl font-semibold">Accounts are not open</h1><p className="m-0 text-[#4a4452]">{store} takes orders without an account. Go back to the store to shop.</p></Card>
         ) : data.customer ? (
-          <Signed customer={data.customer} orders={data.orders ?? []} post={post} reload={load} busy={busy} msg={msg} />
+          <Signed customer={data.customer} orders={data.orders ?? []} post={post} reload={load} busy={busy} msg={msg} prefix={home.replace(/\/$/, "")} trade={data.wholesaleOn ? data.wholesale ?? { status: "none", discount: 0, company: null } : null} />
         ) : (
           <Card>
             <h1 className="m-0 text-2xl font-semibold">{step === "email" ? "Sign in" : "Check your email"}</h1>
@@ -113,7 +118,7 @@ function Card({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-[0_12px_40px_rgba(27,23,34,.08)]">{children}</div>;
 }
 
-function Signed({ customer, orders, post, reload, busy, msg }: { customer: Customer; orders: Order[]; post: (b: Record<string, unknown>) => Promise<boolean>; reload: () => Promise<void>; busy: boolean; msg: { ok: boolean; text: string } | null }) {
+function Signed({ customer, orders, post, reload, busy, msg, prefix, trade }: { customer: Customer; orders: Order[]; post: (b: Record<string, unknown>) => Promise<boolean>; reload: () => Promise<void>; busy: boolean; msg: { ok: boolean; text: string } | null; prefix: string; trade: Trade | null }) {
   const [f, setF] = useState({ name: customer.name ?? "", phone: customer.phone ?? "", line1: customer.address.line1 ?? "", line2: customer.address.line2 ?? "", city: customer.address.city ?? "", state: customer.address.state ?? "", postcode: customer.address.postcode ?? "", country: customer.address.country ?? "" });
   const [marketing, setMarketing] = useState(customer.accepts_marketing);
   const [saved, setSaved] = useState(false);
@@ -128,7 +133,20 @@ function Signed({ customer, orders, post, reload, busy, msg }: { customer: Custo
       <Card>
         <h1 className="m-0 text-2xl font-semibold">Hi{customer.name ? `, ${customer.name.split(" ")[0]}` : ""}</h1>
         <p className="m-0 text-[#4a4452]">{customer.email}</p>
+        <div className="flex flex-wrap gap-2 text-sm">
+          <a href={`${prefix}/saved`} className="rounded-full border border-[#ddd5c8] px-4 py-2 font-medium">Saved items</a>
+          <a href={`${prefix}/collections/all`} className="rounded-full border border-[#ddd5c8] px-4 py-2 font-medium">Shop</a>
+        </div>
       </Card>
+      {trade && (
+        <Card>
+          <h2 className="m-0 text-lg font-semibold">Wholesale</h2>
+          <p className="m-0 text-sm text-[#4a4452]">
+            {trade.status === "approved" ? `Approved${trade.company ? ` for ${trade.company}` : ""}: ${trade.discount}% off every product while you're signed in.` : trade.status === "pending" ? "Your trade application is being reviewed." : trade.status === "declined" ? "Your last application wasn't approved. You can apply again with more detail." : "Buying for a salon, shop or brand? Apply for trade prices."}
+          </p>
+          <a href={`${prefix}/wholesale`} className={`${btn} self-start`}>{trade.status === "approved" ? "Ask for a quote" : trade.status === "pending" ? "See your application" : "Apply for wholesale"}</a>
+        </Card>
+      )}
       <Card>
         <h2 className="m-0 text-lg font-semibold">Your orders</h2>
         {orders.length === 0 ? (
@@ -146,7 +164,13 @@ function Signed({ customer, orders, post, reload, busy, msg }: { customer: Custo
                   {o.status === "paid" ? ` · ${SHIP[o.fulfillment] ?? o.fulfillment}` : ""}
                 </div>
                 <div className="text-sm">{(o.lines ?? []).map((l) => `${l.qty} × ${l.description}`).join(", ")}</div>
-                {o.tracking && <div className="text-sm">Tracking: <b>{o.tracking}</b></div>}
+                {o.status === "paid" && <Progress step={o.fulfillment} />}
+                {o.tracking && (
+                  <div className="text-sm">
+                    Tracking: <b>{o.tracking}</b>{" "}
+                    <a href={trackingUrl(o.tracking)} target="_blank" rel="noopener noreferrer" className="underline">Track parcel</a>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -185,4 +209,31 @@ function Signed({ customer, orders, post, reload, busy, msg }: { customer: Custo
       </Card>
     </>
   );
+}
+
+const STEPS = ["unfulfilled", "packed", "shipped", "delivered"];
+function Progress({ step }: { step: string }) {
+  const at = Math.max(0, STEPS.indexOf(step));
+  return (
+    <ol className="m-0 mt-1 grid list-none grid-cols-4 gap-1 p-0" aria-label="Order progress">
+      {STEPS.map((s, i) => (
+        <li key={s} className="flex flex-col gap-1">
+          <span className={`h-1.5 rounded-full ${i <= at ? "bg-[#1b1722]" : "bg-[#e6dfd3]"}`} />
+          <span className={`text-[11px] ${i <= at ? "font-semibold" : "text-[#8a8294]"}`}>{SHIP[s]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A tracking number or link: links open as they are; numbers open the courier's page when we can tell which, else a universal tracker. */
+export function trackingUrl(t: string): string {
+  const v = t.trim();
+  if (/^https?:\/\//i.test(v)) return v;
+  const n = v.replace(/\s+/g, "");
+  if (/^\d{10}$/.test(n)) return `https://www.dhl.com/global-en/home/tracking.html?tracking-id=${n}`;
+  if (/^\d{12}$|^\d{15}$/.test(n)) return `https://www.fedex.com/fedextrack/?trknbr=${n}`;
+  if (/^1Z[0-9A-Z]{16}$/i.test(n)) return `https://www.ups.com/track?tracknum=${n}`;
+  if (/^(94|93|92|95)\d{20}$|^[A-Z]{2}\d{9}US$/i.test(n)) return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}`;
+  return `https://t.17track.net/en#nums=${encodeURIComponent(n)}`;
 }

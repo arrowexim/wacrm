@@ -34,6 +34,7 @@ interface Quote {
   lines: { description: string; qty: number; unitPrice: number; lineTotal: number }[];
   subtotal: number;
   discountPct: number;
+  wholesale?: boolean;
   discount: number;
   shipping: number;
   weightKg: number;
@@ -353,7 +354,7 @@ export function CheckoutPanel({ token, lines, onClose }: { token: string; lines:
             <dd className="m-0 text-right tabular-nums">{money(quote.subtotal)}</dd>
             {quote.discount - (quote.codeDiscount ?? 0) > 0.001 && (
               <>
-                <dt>{t("Volume discount")} {quote.discountPct}%</dt>
+                <dt>{quote.wholesale ? t("Wholesale price") : t("Volume discount")} {quote.discountPct}%</dt>
                 <dd className="m-0 text-right tabular-nums">−{money(quote.discount - (quote.codeDiscount ?? 0))}</dd>
               </>
             )}

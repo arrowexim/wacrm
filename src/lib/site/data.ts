@@ -65,6 +65,8 @@ export interface StoreData {
   checkout?: boolean
   /** What buyers should know before checkout: dispatch time, shipping, ways to pay, bulk pricing. */
   buyer?: BuyerInfo
+  /** The store has a wholesale page (trade buyers apply; approved ones see their price). */
+  wholesale?: boolean
   /** Buyer's language ("en" when not translated). */
   lang?: string
   /** Translations of the storefront's fixed words for this language. */

@@ -8,6 +8,7 @@
 // ============================================================
 
 import type { Quote } from '@/lib/sales/pricing'
+import { cleanWholesaleSettings, DEFAULT_WHOLESALE, type WholesaleSettings } from './wholesale'
 import { COUNTRY_CODES } from './checkout'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -227,14 +228,20 @@ export interface CustomerSettings {
   /** Tick "email me offers" by default at sign-up. */
   marketing_default: boolean
   welcome: string
+  /** Trade buyers apply on the store's wholesale page; approved ones get their price. */
+  wholesale: WholesaleSettings
 }
-export const DEFAULT_CUSTOMERS: CustomerSettings = { mode: 'off', marketing_default: false, welcome: 'Sign in to see your orders and check out faster.' }
+export const DEFAULT_CUSTOMERS: CustomerSettings = { mode: 'off', marketing_default: false, welcome: 'Sign in to see your orders and check out faster.', wholesale: DEFAULT_WHOLESALE }
+
+/** Sign-in is open when accounts are on, or when the wholesale page is (trade buyers need an account). */
+export const signInOpen = (c: CustomerSettings) => c.mode !== 'off' || c.wholesale.on
 export function cleanCustomers(raw: unknown): CustomerSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   return {
     mode: r.mode === 'optional' || r.mode === 'required' ? r.mode : 'off',
     marketing_default: r.marketing_default === true,
     welcome: str(r.welcome, 200) || DEFAULT_CUSTOMERS.welcome,
+    wholesale: cleanWholesaleSettings(r.wholesale),
   }
 }
 

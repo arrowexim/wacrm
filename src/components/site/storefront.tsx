@@ -42,6 +42,8 @@ interface Ctx {
   post?: BlogPost;
   t: Tr;
   money: (usd: number) => string;
+  /** An approved trade buyer's discount (%), 0 for everyone else. */
+  trade?: number;
   /** Products this shopper saved (hearts), once the page has loaded. */
   saved?: string[] | null;
 }
@@ -198,12 +200,40 @@ function ProductCard({ p, ctx }: { p: StoreProduct; ctx: Ctx }) {
         )}
       </div>
       <span className="text-sm leading-snug">{p.name}</span>
-      <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}{ctx.money(min)}</span>
+      <span className="text-sm opacity-80">{p.options.length > 1 ? `${ctx.t("From")} ` : ""}<Price usd={min} ctx={ctx} /></span>
     </a>
     {t.basket && !ctx.editor && <CardAdd p={p} ctx={ctx} soldOut={soldOut} />}
     <SaveHeart id={p.id} label={p.name} className="absolute right-2 top-2" />
     </div>
   );
+}
+
+/** A price; approved trade buyers see the retail price struck through and their own. */
+function Price({ usd, ctx }: { usd: number; ctx: Ctx }) {
+  const pct = ctx.trade ?? 0;
+  if (!(pct > 0) || !(usd > 0)) return <>{ctx.money(usd)}</>;
+  return (
+    <>
+      <s className="mr-1 opacity-60">{ctx.money(usd)}</s>
+      <span className="font-semibold">{ctx.money(Math.round(usd * (100 - pct)) / 100)}</span>
+      <span className="ml-1 text-[0.75em] font-semibold uppercase tracking-wide opacity-80">{ctx.t("Trade")}</span>
+    </>
+  );
+}
+
+/** A signed-in, approved wholesale buyer's discount, read from their account (never in the page itself). */
+function useTrade(data: StoreData, editor: boolean): number {
+  const [pct, setPct] = useState(0);
+  useEffect(() => {
+    if (!data.wholesale || !data.token || editor) return;
+    let gone = false;
+    fetch(`/api/public/store/${data.token}/account`, { cache: "no-store", credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!gone && d?.wholesale?.status === "approved") setPct(Number(d.wholesale.discount) || 0); })
+      .catch(() => {});
+    return () => { gone = true; };
+  }, [data.wholesale, data.token, editor]);
+  return pct;
 }
 
 /** Add to cart straight from a product card; products with several options open their page to choose. */
@@ -1024,7 +1054,9 @@ function BuyerPanel({ ctx, option, name }: { ctx: Ctx; option: StoreProduct["opt
           <p className="m-0 mt-1.5 text-xs opacity-70">{ctx.t("Any mix of lengths and textures. Applied in the basket.")}</p>
         </div>
       )}
-      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold" style={{ color: "var(--text)" }}>{ctx.t("Buying wholesale? Ask for bulk prices")} →</a>}
+      {ctx.data.wholesale ? (
+        !(ctx.trade && ctx.trade > 0) && <a href={href(ctx, "/wholesale")} className="text-sm font-semibold" style={{ color: "var(--text)" }}>{ctx.t("Trade buyer? Apply for wholesale prices")} →</a>
+      ) : wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold" style={{ color: "var(--text)" }}>{ctx.t("Buying wholesale? Ask for bulk prices")} →</a>}
     </div>
   );
 }
@@ -1062,7 +1094,7 @@ function MainProduct({ sec, ctx, product }: { sec: Section; ctx: Ctx; product?: 
                   <h2 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}><a href={href(ctx, `/products/${productSlug(p)}`)} className="no-underline" style={{ color: "inherit" }}>{p.name}</a></h2>
                 ) : <h1 key={b.id} className="m-0 text-3xl leading-tight @3xl:text-4xl" style={HEAD_STYLE}>{p.name}</h1>;
               case "price":
-                return <p key={b.id} className="m-0 text-xl">{ctx.money(o.price)}{o.soldOut && <span className="ml-3 px-2 py-1 align-middle text-xs font-semibold" style={{ background: "var(--text)", color: "var(--bg)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Sold out")}</span>}</p>;
+                return <p key={b.id} className="m-0 text-xl"><Price usd={o.price} ctx={ctx} />{o.soldOut && <span className="ml-3 px-2 py-1 align-middle text-xs font-semibold" style={{ background: "var(--text)", color: "var(--bg)", borderRadius: "var(--btn-radius)" }}>{ctx.t("Sold out")}</span>}</p>;
               case "variant_picker":
                 return p.options.length > 1 ? (
                   <fieldset key={b.id} className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -1548,7 +1580,8 @@ function StoreBody({
     theme.heading_font === "Serif" ? SERIF_STACK : theme.heading_font === "Sans" ? SANS_STACK : theme.heading_font === "Classic" ? "Georgia, 'Times New Roman', serif" : PRESET_FONTS[theme.preset].heading;
   const serif = theme.heading_font === "Serif" || theme.heading_font === "Classic" || (theme.heading_font === "Theme default" && PRESET_FONTS[theme.preset].serif);
   const saved = useSavedIds();
-  const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money, saved };
+  const trade = useTrade(data, !!editor);
+  const ctx: Ctx = { data, doc, base, editor, product, collection, query, page, post, t, money, saved, trade };
   usePolish(theme.polish);
   const language = languageOf(data.lang);
   const spacing = theme.spacing === "Compact" ? 0.65 : theme.spacing === "Spacious" ? 1.4 : 1;

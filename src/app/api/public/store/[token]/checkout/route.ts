@@ -13,7 +13,8 @@ import { usesHairCatalog } from '@/lib/account/hair-catalog'
 import { buyerCharge, chargeIn, createRazorpayLink, createStripeSession, PAYPAL_CURRENCIES } from '@/lib/store/providers'
 import { createGatewayPayment, GATEWAYS, isGateway } from '@/lib/store/gateways'
 import { methodsFor } from '@/lib/store/regions'
-import { finalizeQuote, type FinalQuote } from '@/lib/store/settings'
+import { finalizeQuote, signInOpen, type FinalQuote } from '@/lib/store/settings'
+import { applyWholesale, loadWholesale } from '@/lib/store/wholesale'
 import { customerCookieName, loadCustomer, readCustomer } from '@/lib/store/customer-session'
 import { cookies } from 'next/headers'
 import { applyCode, cleanCode, codeProblem, findCode, type CodedQuote } from '@/lib/store/discounts'
@@ -56,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   const settings = await loadStoreSettings(db, link.accountId)
   const jar = await cookies()
-  const customer = settings.customers.mode === 'off' ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
+  const customer = !signInOpen(settings.customers) ? null : await loadCustomer(db, link.accountId, readCustomer(jar.get(customerCookieName(token))?.value, link.accountId))
   let quote: CodedQuote
   let items: OrderInput['items']
   try {
@@ -68,6 +69,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     quote = quoteOrder(order)
     // The bulk discount is a store's own choice (off unless turned on).
     if (!settings.shipping.volume_discounts) quote = { ...quote, discountPct: 0, discount: 0 }
+    // An approved trade buyer gets their wholesale price (when it beats the volume discount).
+    if (customer && settings.customers.wholesale.on) {
+      const trade = await loadWholesale(db, link.accountId, customer.id)
+      if (trade?.status === 'approved') quote = applyWholesale(quote, Number(trade.discount_pct))
+    }
   } catch (e) {
     if (e instanceof CheckoutError || e instanceof QuoteError) return NextResponse.json({ error: e.message }, { status: 400 })
     throw e
@@ -89,7 +95,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       codeError,
       // Ways to pay for the buyer's country (all of them until a country is picked).
       methods: methodList(body?.country),
-      account: settings.customers.mode === 'off' ? null : { mode: settings.customers.mode, signedIn: Boolean(customer), welcome: settings.customers.welcome, customer: customer ? { email: customer.email, name: customer.name, phone: customer.phone, address: customer.address } : null },
+      account: !signInOpen(settings.customers) ? null : { mode: settings.customers.mode === 'off' ? 'optional' : settings.customers.mode, signedIn: Boolean(customer), welcome: settings.customers.welcome, customer: customer ? { email: customer.email, name: customer.name, phone: customer.phone, address: customer.address } : null },
     })
   }
   if (code && codeError) return NextResponse.json({ error: codeError }, { status: 400 })
