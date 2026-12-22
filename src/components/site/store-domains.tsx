@@ -41,6 +41,10 @@ export function StoreDomains() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  /** A name typed without its ending (thehumanhairstore), so the .com can be offered. */
+  const bare = input.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  const noEnding = !!bare && !bare.includes(".") && /^[a-z0-9-]+$/i.test(bare);
 
   const load = useCallback(async () => {
     const d = await fetch("/api/site/domains").then((r) => r.json()).catch(() => ({}));
@@ -56,10 +60,12 @@ export function StoreDomains() {
   async function post(body: Record<string, unknown>, key: string) {
     setBusy(key);
     setMsg(null);
+    setAddError(null);
     const r = await fetch("/api/site/domains", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     setBusy(null);
-    if (!r.ok) setMsg({ ok: false, text: d.error || "Could not save." });
+    if (!r.ok && !body.action) setAddError(d.error || "Could not add this domain.");
+    else if (!r.ok) setMsg({ ok: false, text: d.error || "Could not save." });
     else if (body.action === "verify") setMsg({ ok: !!d.verified, text: d.verified ? "Connected. Your store opens on this domain." : d.message });
     else if (!body.action) setInput("");
     await load();
@@ -93,17 +99,31 @@ export function StoreDomains() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (noEnding) {
+              setAddError(`Add the ending, like ${bare.toLowerCase()}.com`);
+              return;
+            }
             void post({ domain: input }, "add");
           }}
           className="relative mt-5 flex flex-wrap gap-2 rounded-2xl bg-white p-1.5"
         >
           <label className="sr-only" htmlFor="new-domain">Domain</label>
           <span className="hidden items-center pl-3 text-sm text-[#6b6280] sm:flex">https://</span>
-          <input id="new-domain" value={input} onChange={(e) => setInput(e.target.value)} placeholder="shop.yourbrand.com" autoComplete="off" spellCheck={false} className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-[#140f22] outline-none" />
+          <input id="new-domain" value={input} onChange={(e) => { setInput(e.target.value); setAddError(null); }} placeholder="shop.yourbrand.com" autoComplete="off" spellCheck={false} className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-[#140f22] outline-none" />
           <button type="submit" disabled={!input.trim() || busy === "add"} className="min-h-11 rounded-xl bg-[#4f46e5] px-5 text-sm font-semibold text-white disabled:opacity-50">
             {busy === "add" ? "Adding…" : "Connect domain"}
           </button>
         </form>
+        {addError && (
+          <div role="alert" className="relative mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span>{addError}</span>
+            {noEnding && (
+              <button type="button" onClick={() => { setInput(`${bare.toLowerCase()}.com`); setAddError(null); }} className="rounded-lg bg-amber-900 px-2.5 py-1 text-xs font-semibold text-white">
+                Use {bare.toLowerCase()}.com
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <DomainShop onBought={() => void load()} />
