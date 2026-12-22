@@ -61,6 +61,8 @@ export async function checkDomain(db: SupabaseClient, row: { id: string; domain:
   const hc = owned && pointed && !secure ? hostingConfig() : null
   if (hc) {
     hosting = await ensureOnHosting(hc, row.domain)
+    // The www name of a root domain gets its certificate too, so www.brand.com opens and moves to brand.com.
+    if (hosting.ok && isRootDomain(row.domain)) await ensureOnHosting(hc, `www.${row.domain}`).catch(() => null)
     if (hosting.ok && hosting.state === 'active') secure = await opensSecurely(row.domain)
   }
   const now = new Date().toISOString()

@@ -62,6 +62,14 @@ export async function middleware(request: NextRequest) {
     // the business's own domain as they are. An unknown host falls through
     // to the app as before.
     const token = path.startsWith('/api/') || path.startsWith('/_next/') || BUYER_PATH.test(path) ? null : await storeTokenFor(host)
+    // www.brand.com and brand.com are one store: when only one of them is
+    // connected, the other sends visitors there.
+    if (!token && !path.startsWith('/api/') && !path.startsWith('/_next/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const twin = host.startsWith('www.') ? host.slice(4) : `www.${host}`
+      if (twin.includes('.') && (await storeTokenFor(twin))) {
+        return NextResponse.redirect(new URL(`https://${twin}${path}${request.nextUrl.search}`), 308)
+      }
+    }
     if (token) {
       if (path !== '/robots.txt' && isAiScraper(request.headers.get('user-agent'))) return new NextResponse('AI training crawlers are not allowed on this store.', { status: 403 })
       const url = request.nextUrl.clone()
