@@ -82,7 +82,7 @@ export function StoreHome() {
               <h2 id="setup" className="text-base font-bold tracking-tight">Setup guide</h2>
               <p className="text-[13px] text-[#6b6280] dark:text-[#a59cb8]">A few steps and your store is ready to sell. {steps.length - left} of {steps.length} done.</p>
             </div>
-            <div className="h-2 w-40 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10" aria-hidden="true">
+            <div className="h-2 w-full overflow-hidden rounded-full sm:w-40 bg-black/[0.06] dark:bg-white/10" aria-hidden="true">
               <div className="h-full rounded-full bg-gradient-to-r from-[#4f46e5] to-[#ec4899]" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} />
             </div>
           </div>
@@ -102,7 +102,7 @@ export function StoreHome() {
                   </button>
                   {isOpen && (
                     <div className="flex flex-wrap items-center gap-4 px-5 pb-4 pl-[52px]">
-                      <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-[#6b6280] dark:text-[#a59cb8]">{s.text}</p>
+                      <p className="min-w-0 basis-full text-[13px] leading-relaxed sm:flex-1 sm:basis-0 text-[#6b6280] dark:text-[#a59cb8]">{s.text}</p>
                       <Link href={s.href} className={btnPrimary}><s.icon className="size-4" aria-hidden="true" />{s.done ? "Open" : s.cta}</Link>
                     </div>
                   )}

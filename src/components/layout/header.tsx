@@ -71,7 +71,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
     "U";
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/60 px-4 backdrop-blur-xl lg:px-6">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-1 border-b border-border bg-background/60 sm:gap-3 px-4 backdrop-blur-xl lg:px-6">
       <div className="flex min-w-0 items-center gap-2">
         {/* Hamburger — mobile only. 44×44 hit target per Apple HIG. */}
         <button
@@ -87,7 +87,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
             <mod.icon className="size-5" />
           </span>
         )}
-        <h1 className="truncate text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+        <h1 className="truncate text-base font-extrabold tracking-tight text-foreground sm:text-2xl">
           {mod ? ts(mod.labelKey as string) : pathname.startsWith("/help") ? "Help" : t(titleKey as string)}
         </h1>
       </div>
@@ -106,12 +106,13 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         <button type="button" onClick={openCommandPalette} aria-label="Search" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden">
           <Search className="size-5" />
         </button>
-        <Link href="/home" aria-label="All apps" title="All apps" className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        <Link href="/home" aria-label="All apps" title="All apps" className="hidden size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:flex">
           <LayoutGrid className="size-5" />
         </Link>
         <HelpButton />
         <AskAiButton />
-        <ModeToggle />
+        {/* On a phone the title needs the room: All apps is the menu's logo, and the mode is in Settings → Appearance. */}
+        <div className="hidden sm:block"><ModeToggle /></div>
 
         <DropdownMenu>
         <DropdownMenuTrigger

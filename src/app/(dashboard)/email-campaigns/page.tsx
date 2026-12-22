@@ -84,7 +84,7 @@ export default function EmailCampaignsPage() {
           <p className="mt-1 text-sm text-muted-foreground">Send one email to many contacts. Only verified emails, with unsubscribe and bounce protection built in.</p>
         </div>
         {canEditSettings && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link href="/settings?tab=email-sending" className={buttonVariants({ variant: 'outline' })}>
               <Settings2 className="size-4" /> Sending setup
             </Link>
