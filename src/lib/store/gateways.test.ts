@@ -125,7 +125,7 @@ describe('PayGlocal', async () => {
     expect(await createGatewayPayment('payglocal', creds, { ...order, currency: 'USD', name: 'Ana Maria Lopez', country: 'US' })).toEqual({ id: 'gl-1', url: 'https://pay.uat.payglocal.in/x' })
     expect(String(f.mock.calls[0][0])).toBe('https://api.uat.payglocal.in/gl/v1/payments/initiate/paycollect')
     const sent = JSON.parse(f.mock.calls[0][1].body)
-    expect(sent.paymentData).toMatchObject({ totalAmount: '12.50', txnCurrency: 'USD', billingData: { firstName: 'Ana', lastName: 'Maria Lopez', addressCountry: 'US' } })
+    expect(sent.paymentData).toMatchObject({ totalAmount: '12.50', txnCurrency: 'USD', billingData: { firstName: 'Ana', lastName: 'Maria Lopez' } })
     expect(sent.merchantCallbackURL).toBe('https://orchidbird.com/api/public/pay-return?to=%2Fc%2Fx%2Fcheckout%2Freturn%3Fo%3D1')
     expect(f.mock.calls[0][1].headers['x-gl-merchantid']).toBe('arrowexim1')
     vi.stubGlobal('fetch', reply(200, { data: { status: 'SENT_FOR_CAPTURE', totalAmount: '12.50', txnCurrency: 'USD' } }))

@@ -321,7 +321,7 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
   if (id === 'payglocal') {
     const ref = `${o.reference}-${Date.now().toString(36)}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)
     const [first, ...rest] = o.name.trim().split(/\s+/)
-    const country = (o.country ?? '').toUpperCase()
+    // PayGlocal wants a three-letter country (IND); the buyer types theirs on PayGlocal's page instead.
     const { json } = await pglCall<{ gid?: string; data?: { redirectUrl?: string; statusUrl?: string } }>(c, '/gl/v1/payments/initiate/paycollect', {
       merchantTxnId: ref,
       merchantUniqueId: ref,
@@ -332,7 +332,6 @@ export async function createGatewayPayment(id: GatewayId, c: GatewayCreds, o: Ga
           firstName: (first || 'Buyer').slice(0, 50),
           lastName: (rest.join(' ') || first || 'Buyer').slice(0, 50),
           emailId: o.email,
-          ...(/^[A-Z]{2}$/.test(country) ? { addressCountry: country } : {}),
           ...(o.phone ? { phoneNumber: o.phone.replace(/[^\d]/g, '').slice(-15) } : {}),
         },
       },
