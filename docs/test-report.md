@@ -24,26 +24,34 @@ Nothing was sent, paid or deleted, and no payment keys were connected.
 | 15 | Whole app | Hair examples shown to every business (Analytics, chat widget message, email, social and store hints, "Lace & caps" expense). | Open those screens in a new workspace. | Medium | Yes |
 | 16 | Products | "Cost in" starts as INR in a US dollar workspace. | Add product. | Medium | Yes |
 | 17 | WhatsApp bot | A shop link typed as an email address (`https://hello@…`) is sent to buyers. The demo workspace has one saved. | Leads → Get leads shows the warning. | Medium | Yes: the bot no longer sends it. The saved link still needs correcting |
-| 18 | Store | Products with no stock can still be bought; the store never says "Sold out". | Found in the code. | High | No: your decision |
-| 19 | Finance, Daily brief, Ads | Amounts are in rupees, with GST & LUT, in a US dollar workspace. | Open them in the demo workspace. | Medium | No: your decision |
+| 18 | Store | Products with no stock can still be bought; the store never says "Sold out". | Found in the code. | High | Yes. "Sold out" label, no adding to the order, and checkout refuses it. Products whose stock was never counted (made to order) stay on sale |
+| 19 | Finance, Daily brief, Ads | Amounts are in rupees, with GST & LUT, in a US dollar workspace. | Open them in the demo workspace. | Medium | Yes. They use the workspace currency; GST & LUT shows only for rupee workspaces and hair exporters. A connected ad account keeps its own currency |
 | 20 | Contacts | The form says the name is required; it is the phone number. A wrong number gives a misleading message. | Add Contact. | Low | Yes |
 | 21 | Store product page | An empty "You may also like" box when there is one product; "1 items"; the pay button says PayPal when PayPal is off. | Store with one product. | Low | Yes |
 | 22 | Products | Bulk edit shows an inherited price as blank. | Select a product → Bulk edit. | Low | Yes |
 | 23 | Settings | Profile shows the role "user" for the owner. The Violet colour also says "The default". | Settings → Your profile / Appearance. | Low | Yes |
 | 24 | Store domains | Every customer's page makes an owner-only request that fails (403). | Store → Domains with the console open. | Low | Yes |
 | 25 | Help | "1 options" on guide cards. | Open Help. | Low | Yes |
-| 26 | Sign up | Sign-up and password reset accept 6 characters; Settings asks for 8. | Compare the forms. | Low | No: your decision |
-| 27 | Home page | Says "13 tools" but shows 14 cards. The sharing pictures also say 13. | Open `/`. | Low | No: your decision |
+| 26 | Sign up | Sign-up and password reset accept 6 characters; Settings asks for 8. | Compare the forms. | Low | Yes. 8 characters in all three places |
+| 27 | Home page | Says "13 tools" but shows 14 cards. The sharing pictures also say 13. | Open `/`. | Low | Yes. The heading counts the cards (14); the sharing pictures and the sign-in picture were redrawn |
 | 28 | Store themes | The 18 new palette themes had no photos of their own (404). | Store → Themes. | Medium | Yes: photos added |
 | 29 | Hosting | One request returned "503 Service Unavailable". | Not repeatable. | Watch | No: needs the hosting logs |
+| 30 | Theme demos | Premium themes promised returns, free delivery, warranties, free extras and discounts in the owner's name. | Open any premium theme demo. | High | Yes. Neutral text in all premium themes, the 18 palette themes and the announcement bars; a test keeps it that way |
+| 31 | Ads | A budget for an ad account in a currency without cents (such as yen) was sent to Meta 100 times too high. | Found in the code. | High | Yes |
+| 32 | Store orders | An order paid on the store does not lower the stock count, so a product only becomes "Sold out" when the stock is changed by hand or by a connected shop. | Found in the code. | High | No: your decision |
+
+## Decisions made (22 December 2026)
+
+1. Sold-out products stay visible with a "Sold out" label and cannot be ordered, unless their stock is not tracked.
+2. Finance, Daily brief and Ads use the workspace currency.
+3. Theme demo text makes no promises.
+4. Passwords need at least 8 characters everywhere.
+5. The home page counts its tool cards: 14.
 
 ## Decisions needed
 
-1. **Sold-out products:** hide them, show "Sold out", or keep selling (made to order)?
-2. **Finance, Daily brief and Ads:** follow the workspace currency, or stay rupee-only for Indian exporters?
-3. **Theme demo text:** premium themes put promises in the owner's store ("30-day easy returns", "Free delivery on orders over $150"). Keep them, or use neutral text?
-4. **Password length:** 8 characters everywhere?
-5. **Home page:** "13 tools" or "14 tools"?
+1. **Store orders and stock (issue 32):** should a paid store order lower the stock, and a cancelled or refunded one put it back?
+2. **Supabase:** set the minimum password length to 8 there too (Authentication settings). The app checks it, but Supabase has its own setting.
 
 ## What was checked
 
