@@ -4,7 +4,7 @@
 // the PayPal connection that turns checkout on.
 
 import { useCallback, useEffect, useState } from "react";
-import { GATEWAYS, GATEWAY_IDS, type GatewayId } from "@/lib/store/gateways";
+import { GATEWAYS, GATEWAY_IDS, type GatewayId } from "@/lib/store/gateways-info";
 import { REGION_LABEL, isRegional } from "@/lib/store/regions";
 
 interface Order {
