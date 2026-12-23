@@ -464,7 +464,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
         </Wrap>
       );
     case "main_product":
-      return <MainProduct sec={sec} ctx={ctx} />;
+      return <MainProduct key={ctx.product?.id ?? "none"} sec={sec} ctx={ctx} />;
     case "featured_product": {
       const p = ctx.data.products.find((x) => x.id === st.product) ?? ctx.data.products[0];
       return <MainProduct key={p?.id ?? "none"} sec={sec} ctx={ctx} product={p} />;
@@ -1861,7 +1861,7 @@ function StoreBody({
         </div>
       )}
       <style>{SITE_CSS + HEART_CSS + (theme.polish ? POLISH_CSS : "") + (theme.custom_css ? `.site-root{${cleanCss(theme.custom_css)}}` : "")}</style>
-      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket} checkoutToken={data.checkout && !editor && data.token ? data.token : null}>
+      <BasketProvider whatsapp={data.whatsapp} accent={schemes[0][2]} accentText={schemes[0][3]} contained={!!editor} enabled={theme.basket} checkoutToken={data.checkout && !editor && data.token ? data.token : null} storeToken={!editor && data.token ? data.token : null}>
         {groups.map(({ list, key }) =>
           list.filter((x) => x.on).map((sec) => {
             const sc = schemes[typeof sec.settings.scheme === "number" ? sec.settings.scheme : 0] ?? schemes[0];

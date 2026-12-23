@@ -527,20 +527,42 @@ function premiumHome(id: PremiumId): Section[] {
 function premiumPages(id: PremiumId): Partial<Record<TemplateId, Section[]>> {
   const c = PREMIUM_COPY[id]
   const img = (f: string) => themeImage(id, f)
+  const lay = layoutOf(id)
+  const vary = <T,>(opts: T[]): T => opts[lay.index % opts.length]
+  const steps = STEPS_COPY[isPalette(id) ? PALETTES[id].base : id]
+  const stepsSection = makeSection('process_steps', { eyebrow: steps.eyebrow, heading: steps.heading, layout: vary(['Cards', 'Big numbers']) }, steps.steps.map(([title, text]) => ({ type: 'step', settings: { title, text } })))
+  const storyBand = makeSection('image_with_text', { image: img('story'), placement: vary(['Image second', 'Image first']), align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text)])
+  const news = makeSection('newsletter', { heading: c.newsletter.heading, text: c.newsletter.text, whatsapp: true, scheme: 4 })
   return {
     about: [
       makeSection('image_banner', { image: img('hero-2'), height: 'Medium', overlay: 35 }, [h(c.about.heading, 'Large')]),
       makeSection('rich_text', { align: 'Center', pad_top: 64, pad_bottom: 48 }, [p(c.about.text)]),
-      makeSection('image_with_text', { image: img('story'), placement: 'Image first', align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text)]),
+      makeSection('image_with_text', { image: img('story'), placement: vary(['Image first', 'Image second']), align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text)]),
+      stepsSection,
       makeSection('multicolumn', { heading: c.columnsHeading, columns: 3 }, c.columns.map(([t, x]) => col(t, x))),
-      makeSection('trust_badges', { columns: 4 }, c.badges.map(([v, l]) => badge(v, l))),
+      makeSection('trust_badges', { columns: 4, scheme: 4 }, c.badges.map(([v, l]) => badge(v, l))),
+      makeSection('image_with_text', { image: img('feature'), placement: vary(['Image second', 'Image first']), align: 'Left' }, [h(c.feature.heading), p(c.feature.text), btn(c.feature.button, '/collections/all')]),
+      news,
     ],
     contact: [
-      makeSection('rich_text', {}, [h(c.contact.heading, 'Large'), p(c.contact.text)]),
-      makeSection('contact_form', { heading: c.contact.heading, text: c.contact.text }),
+      makeSection('image_banner', { image: img('story'), height: 'Small', overlay: 45 }, [h(c.contact.heading, 'Large'), p(c.contact.text)]),
+      makeSection('contact_form', { heading: '', text: '' }),
       makeSection('faq', { heading: c.faqHeading }, c.faq.map(([a, b]) => q(a, b))),
     ],
-    product: [makeSection('main_product'), makeSection('trust_badges', { columns: 4, scheme: 4 }, c.badges.map(([v, l]) => badge(v, l))), makeSection('featured_collection', { heading: 'You may also like', count: 4, columns: 4 })],
+    collection: [
+      makeSection('image_banner', { image: img('feature'), height: 'Small', overlay: 40 }, [h(c.categories, 'Medium'), p(c.slides[0].text)]),
+      makeSection('main_collection', { facet_layout: PRESET_FONTS[id].serif ? 'Sidebar' : 'Bar' }),
+      news,
+    ],
+    product: [
+      makeSection('main_product'),
+      makeSection('trust_badges', { columns: 4, scheme: 4 }, c.badges.map(([v, l]) => badge(v, l))),
+      ...(lay.id === 'editorial' || lay.id === 'playful' ? [storyBand, stepsSection] : [stepsSection, storyBand]),
+      makeSection('featured_collection', { heading: 'You may also like', count: 4, columns: 4 }),
+      makeSection('faq', { heading: c.faqHeading }, c.faq.map(([a, b]) => q(a, b))),
+    ],
+    blog: [makeSection('main_blog'), news],
+    article: [makeSection('main_article'), makeSection('featured_collection', { heading: c.best, count: 4, columns: 4 }), news],
   }
 }
 
@@ -689,12 +711,17 @@ function paintPalette(doc: SiteDoc) {
   set(doc.header.find((x) => x.type === 'announcement_bar'), 2)
   set(doc.header.find((x) => x.type === 'header'), 0)
   for (const f of doc.footer) set(f, 3)
-  const about = doc.templates.about ?? []
-  about.forEach((sec, i) => set(sec, [1, 0, 4, 0, 2][i] ?? 0))
-  const contact = doc.templates.contact ?? []
-  contact.forEach((sec, i) => set(sec, [1, 0, 4][i] ?? 0))
-  const product = doc.templates.product ?? []
-  product.forEach((sec, i) => set(sec, [0, 2, 4][i] ?? 0))
+  // Inner pages: each kind of section has its colour; two coloured bands never touch.
+  const colour: Record<string, number> = { image_banner: 1, trust_badges: 2, image_with_text: 4, process_steps: 3, newsletter: 2 }
+  for (const t of ['about', 'contact', 'collection', 'product', 'blog', 'article'] as const) {
+    let last = -1
+    for (const sec of doc.templates[t] ?? []) {
+      const n = colour[sec.type] ?? 0
+      const use = n === last ? 0 : n
+      set(sec, use)
+      last = use
+    }
+  }
 }
 
 function baseDoc(opts: { title?: string; theme?: ThemeId; demo?: boolean }): SiteDoc {

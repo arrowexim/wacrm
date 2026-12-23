@@ -7,6 +7,7 @@ import { premiumDemoStore, docPhotos } from './demo'
 import { isPalette, photoFolder, PREMIUM_COPY, PREMIUM_DEMO, PREMIUM_IDS } from './premium'
 import { PALETTES, contrast, paletteSchemes } from './premium-palettes'
 import { GUIDE_COPY, homeOrder, LAYOUTS } from './premium-layouts'
+import { PALETTE_PRODUCTS } from './palette-products'
 import type { StoreData } from './data'
 
 const ALL = ['slideshow', 'trust_badges', 'collection_list', 'featured_collection', 'image_with_text', 'featured_product', 'multicolumn', 'image_banner', 'collage', 'rich_text', 'video', 'photo_gallery', 'faq', 'blog_posts', 'newsletter', 'contact_form']
@@ -72,6 +73,8 @@ describe('premium themes', () => {
     // Returns, delivery terms, warranties, freebies and discounts are the owner's to write.
     const PROMISE = /(?<!-)\bfree (?!from\b|edge\b)|complimentary|warranty (?!and we)|guarantee|money.back|no questions asked|\d+.(day|night|month|year)s?.(returns?|trial|warranty|delivery)|(same|next|\d+)[- ]day delivery|within \d+ (days|hours)|lifetime|for life\b|\d+% off|save \d+%|discount|over \$\d+|working days|ships? (within|the same|today)|trial/i
     const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [])
+    for (const s of strings(PALETTE_PRODUCTS)) expect(s).not.toMatch(PROMISE)
+    for (const list of Object.values(PALETTE_PRODUCTS)) expect(list).toHaveLength(6)
     for (const id of PREMIUM_IDS) for (const s of strings([PREMIUM_COPY[id], PREMIUM_DEMO[id].products])) expect(s, `${id}: ${s}`).not.toMatch(PROMISE)
     for (const id of THEMES) for (const s of strings([THEME_INFO[id].description, THEME_INFO[id].features, defaultDoc({ theme: id })])) expect(s, `${id}: ${s}`).not.toMatch(PROMISE)
   })

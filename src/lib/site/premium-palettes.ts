@@ -4,6 +4,7 @@
 // "base"), renamed to its own sample brand. Everything is sample content the
 // owner replaces; no prices, reviews or claims about a real store.
 import type { PremiumCopy, PremiumDemo } from './premium'
+import { OWN_PHOTO_SETS, PALETTE_PRODUCTS } from './palette-products'
 import type { HomeKey } from './premium-layouts'
 
 type Base = 'prism' | 'volt' | 'hearth' | 'spark' | 'kinetic' | 'verdant' | 'velocity' | 'lustre' | 'launch' | 'wholesale' | 'atelier' | 'saffron' | 'aurum' | 'maison' | 'ember'
@@ -327,7 +328,7 @@ export function paletteDemo(base: Record<string, PremiumDemo>): Record<PaletteId
   return Object.fromEntries(PALETTE_IDS.map((id) => {
     const t = PALETTES[id]
     const b = base[t.base]
-    return [id, { ...rebrand(b, b.brand, t.brand), brand: t.brand }]
+    return [id, OWN_PHOTO_SETS.includes(id) ? { brand: t.brand, products: PALETTE_PRODUCTS[id] } : { ...rebrand(b, b.brand, t.brand), brand: t.brand }]
   })) as Record<PaletteId, PremiumDemo>
 }
 

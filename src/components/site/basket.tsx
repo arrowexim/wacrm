@@ -5,7 +5,7 @@
 // business turned checkout on) or send the list on WhatsApp, where the
 // sales bot prices it and sends an invoice.
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CheckoutPanel } from "./checkout";
 import { basketMessage } from "@/lib/site/config";
 import type { PriceRow } from "@/lib/site/data";
@@ -29,6 +29,23 @@ interface Basket {
   open: () => void;
 }
 
+// The basket is kept in the browser for a week, so it is still there on the
+// next page. Prices are checked again by the server at checkout.
+const cartKey = (token: string) => `ob-cart:${token.slice(0, 16)}`;
+const KEEP_MS = 7 * 86_400_000;
+export function readCart(raw: string | null, now = Date.now()): Line[] {
+  try {
+    const v = JSON.parse(raw ?? "null") as { at?: number; lines?: unknown } | null;
+    if (!v || typeof v.at !== "number" || now - v.at > KEEP_MS || !Array.isArray(v.lines)) return [];
+    return (v.lines as Line[]).filter((l) => l && typeof l.key === "string" && typeof l.label === "string" && Number.isInteger(l.qty) && l.qty > 0 && l.qty <= 999 && Number.isFinite(l.unit) && l.unit >= 0).slice(0, 100);
+  } catch {
+    return [];
+  }
+}
+export function clearCart(token: string) {
+  try { window.localStorage.removeItem(cartKey(token)); } catch { /* private mode */ }
+}
+
 const Ctx = createContext<Basket | null>(null);
 /** The basket when the page has one (the header uses this). */
 export const useBasketMaybe = () => useContext(Ctx);
@@ -38,11 +55,29 @@ export const useBasket = () => {
   return b;
 };
 
-export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true, checkoutToken = null }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean; checkoutToken?: string | null }) {
+export function BasketProvider({ children, whatsapp, accent, accentText, contained = false, enabled = true, checkoutToken = null, storeToken = null }: { children: ReactNode; whatsapp: string | null; accent: string; accentText: string; contained?: boolean; enabled?: boolean; checkoutToken?: string | null; storeToken?: string | null }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [paying, setPaying] = useState(false);
   const [small, setSmall] = useState(false);
   const { t, money, currency } = useStoreI18n();
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!storeToken) return;
+    let raw: string | null = null;
+    try { raw = window.localStorage.getItem(cartKey(storeToken)); } catch { /* private mode */ }
+    const saved = readCart(raw);
+    // Coming back to a basket: show it folded, so it doesn't cover the page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after the page loads
+    if (saved.length) { setLines(saved); setSmall(true); }
+    loaded.current = true;
+  }, [storeToken]);
+  useEffect(() => {
+    if (!storeToken || !loaded.current) return;
+    try {
+      if (lines.length) window.localStorage.setItem(cartKey(storeToken), JSON.stringify({ at: Date.now(), lines }));
+      else window.localStorage.removeItem(cartKey(storeToken));
+    } catch { /* private mode */ }
+  }, [lines, storeToken]);
   const value = useMemo<Basket>(
     () => ({
       lines,

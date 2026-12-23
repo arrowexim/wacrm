@@ -5,19 +5,21 @@
 // unless the owner clicks "Add to library".
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Monitor, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { THEME_INFO, THEMES, type ThemeId } from "@/lib/site/config";
 import { defaultDoc } from "@/lib/site/doc";
 import { fillDemoImages, premiumDemoStore, storePhotos } from "@/lib/site/demo";
+import { demoPath, demoView } from "@/lib/site/demo-nav";
+import { productSlug } from "@/lib/site/product-url";
 import { isPremium } from "@/lib/site/premium";
 import type { StoreData } from "@/lib/site/data";
 import { TEMPLATE_LABELS, type TemplateId } from "@/lib/site/schema";
 import { Storefront } from "@/components/site/storefront";
 
-const PAGES: TemplateId[] = ["home", "product", "collection", "about", "contact", "blog"];
+const PAGES: TemplateId[] = ["home", "product", "collection", "about", "contact", "blog", "article"];
 
 function Demo() {
   const params = useSearchParams();
@@ -25,7 +27,15 @@ function Demo() {
   const raw = params.get("t") ?? "";
   const preset: ThemeId = (THEMES as readonly string[]).includes(raw) ? (raw as ThemeId) : "lustre";
   const [store, setStore] = useState<StoreData | null>(null);
-  const [page, setPage] = useState<TemplateId>("home");
+  // The page being looked at, kept in the address so Back works.
+  const path = params.get("p") ?? "/";
+  const main = useRef<HTMLElement>(null);
+  const go = (to: string) => {
+    const q = new URLSearchParams({ t: preset });
+    if (to !== "/") q.set("p", to);
+    window.history.pushState(null, "", `/theme-demo?${q}`);
+  };
+  useEffect(() => { main.current?.scrollTo({ top: 0 }); }, [path, preset]);
   const [phone, setPhone] = useState(false);
   const [adding, setAdding] = useState(false);
 
@@ -52,9 +62,30 @@ function Demo() {
   );
   // Shown as buyers see it (no editor hints), with tracking off.
   const shown = useMemo<StoreData | null>(
-    () => (base ? { ...base, content: { ...base.content, prefs: { ...base.content.prefs, ga4: '', meta_pixel: '' } } } : null),
+    // Nothing in a demo reaches the real store: no checkout, forms or orders.
+    () => (base ? { ...base, token: undefined, checkout: false, wholesale: true, whatsapp: base.whatsapp || "10000000000", content: { ...base.content, prefs: { ...base.content.prefs, ga4: '', meta_pixel: '' } } } : null),
     [base],
   );
+
+  const view = shown ? demoView(shown, path) : null;
+  const demoOnly = () => toast("This is a demo. It works on your own store once you add the theme.");
+  const onClick = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    if (!a) return;
+    e.preventDefault();
+    const to = a.getAttribute("href") ?? "";
+    if (to.startsWith("#")) main.current?.querySelector(to.length > 1 ? `[id="${CSS.escape(to.slice(1))}"]` : "h1")?.scrollIntoView({ behavior: "smooth" });
+    else if (to.startsWith("/")) go(to);
+    else demoOnly();
+  };
+  const onSubmit = (e: FormEvent) => {
+    const form = e.target as HTMLFormElement;
+    // Filters inside the page keep working; search opens the results; the rest would send something.
+    e.preventDefault();
+    e.stopPropagation();
+    if (form.getAttribute("role") === "search") go(`/search?q=${encodeURIComponent(String(new FormData(form).get("q") ?? ""))}`);
+    else demoOnly();
+  };
 
   const add = async () => {
     setAdding(true);
@@ -91,7 +122,7 @@ function Demo() {
           </label>
           <label className="flex items-center gap-1.5 text-[12px] text-[#6b6280]">
             Page
-            <select value={page} onChange={(e) => setPage(e.target.value as TemplateId)} className="h-9 rounded-lg border border-[#ddd5ea] bg-white px-2 text-[13px] text-[#140f22]">
+            <select value={view && PAGES.includes(view.template) ? view.template : "home"} onChange={(e) => shown && go(demoPath(shown, e.target.value as TemplateId, productSlug))} className="h-9 rounded-lg border border-[#ddd5ea] bg-white px-2 text-[13px] text-[#140f22]">
               {PAGES.map((p) => <option key={p} value={p}>{TEMPLATE_LABELS[p]}</option>)}
             </select>
           </label>
@@ -103,23 +134,21 @@ function Demo() {
           </button>
         </div>
       </header>
-      <main className="isolate min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {!shown || !doc ? (
+      <main ref={main} className="isolate min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {!shown || !doc || !view ? (
           <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-[#6b6280]" /></div>
         ) : (
           <div
             className={phone ? "mx-auto max-w-[390px] overflow-hidden rounded-[28px] border-[8px] border-[#140f22] bg-white" : "mx-auto max-w-full bg-white shadow-[0_1px_4px_rgba(0,0,0,.12)]"}
-            // A demo: links and forms do nothing; use the Page menu above.
-            onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); }}
-            onSubmitCapture={(e) => e.preventDefault()}
+            // Links open the demo's own pages; nothing is sent anywhere.
+            onClickCapture={onClick}
+            onSubmitCapture={onSubmit}
           >
             <Storefront
               data={shown}
               doc={doc}
-              template={page}
               base=""
-              product={page === "product" ? shown.products[0] : undefined}
-              collection="all"
+              {...view}
             />
           </div>
         )}

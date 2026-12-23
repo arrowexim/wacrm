@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { checkoutLink, storeBase } from '@/lib/site/public'
 import { findOrder, loadPayments, settleOrder } from '@/lib/store/orders'
+import { ClearCart } from '@/components/site/clear-cart'
 import { GATEWAYS, isGateway } from '@/lib/store/gateways'
 
 export const dynamic = 'force-dynamic'
@@ -62,6 +63,7 @@ export default async function CheckoutReturn({ params, searchParams }: P) {
   const details = waiting && order.provider === 'manual' ? pay.manual?.details ?? '' : ''
   return (
     <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#fbf8f3', color: '#1b1722', fontFamily: 'system-ui, sans-serif' }}>
+      {(paid || waiting) && <ClearCart token={token} />}
       <div style={{ maxWidth: 520, width: '100%', background: '#fff', borderRadius: 20, padding: 32, boxShadow: '0 12px 40px rgba(27,23,34,.1)', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ fontSize: 14, color: '#6b6474' }}>{link.title}</div>
         <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2 }}>{title}</h1>

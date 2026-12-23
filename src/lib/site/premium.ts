@@ -6,6 +6,7 @@
 
 import { MORE_COPY, MORE_DEMO, MORE_IDS } from './premium-more'
 import { BEAUTY_COPY, BEAUTY_DEMO, BEAUTY_IDS } from './premium-beauty'
+import { OWN_PHOTO_SETS } from './palette-products'
 import { PALETTE_IDS, PALETTES, paletteCopy, paletteDemo, type PaletteId } from './premium-palettes'
 
 const NEW_IDS = ['hearth', 'ember', 'kinetic', 'aurum', 'volt', 'verdant'] as const
@@ -16,7 +17,7 @@ export type PremiumId = (typeof PREMIUM_IDS)[number]
 const APP = (process.env.NEXT_PUBLIC_APP_URL || 'https://orchidbird.com').replace(/\/+$/, '')
 
 /** Photos a palette theme has of its own; the rest come from its base theme's set. */
-export const PALETTE_OWN_PHOTOS: Partial<Record<PaletteId, readonly string[]>> = Object.fromEntries(PALETTE_IDS.map((id) => [id, ['hero']]))
+export const PALETTE_OWN_PHOTOS: Partial<Record<PaletteId, readonly string[]>> = Object.fromEntries(PALETTE_IDS.map((id) => [id, OWN_PHOTO_SETS.includes(id) ? ['hero', 'hero-2', 'story', 'feature', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6'] : ['hero']]))
 
 /** Folder a theme's photo file lives in. */
 export function photoFolder(id: PremiumId, file: string): string {
