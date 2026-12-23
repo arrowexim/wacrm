@@ -8,6 +8,8 @@ from pathlib import Path
 from PIL import Image
 
 src, out = Path(sys.argv[1]), Path('public/themes')
+# Sheets that came back with a visible gap between photos need a wider trim.
+WIDER = {'harbor': 46, 'voyage': 26, 'grove': 26}
 
 
 def cut(im, cols, rows, inset):
@@ -21,7 +23,7 @@ def cut(im, cols, rows, inset):
 for sheet in sorted(src.glob('*-products.*')):
     theme = sheet.stem[: -len('-products')]
     (out / theme).mkdir(parents=True, exist_ok=True)
-    for i, p in enumerate(cut(Image.open(sheet).convert('RGB'), 3, 2, 14), 1):
+    for i, p in enumerate(cut(Image.open(sheet).convert('RGB'), 3, 2, WIDER.get(theme, 14)), 1):
         p.resize((760, 760), Image.LANCZOS).save(out / theme / f'p{i}.jpg', quality=84, progressive=True)
 for sheet in sorted(src.glob('*-scenes.*')):
     theme = sheet.stem[: -len('-scenes')]

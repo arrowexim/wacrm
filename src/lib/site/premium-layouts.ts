@@ -80,12 +80,12 @@ export const GUIDE_COPY: Record<PremiumId, [string, string]> = {
   aubergine: ['Tonight, choose', 'What helps you switch off?'],
   neon: ['Pick your kit', 'Built for how you move'],
   hydra: ['Know your skin', 'What does your skin need today?'],
-  summit: ['Pack list', 'Gear for the job in hand'],
+  summit: ['Pack list', 'Gear for the way you go'],
   nocturne: ['Scent families', 'Which night is yours?'],
   marmalade: ['Pet personalities', 'What is your little one like?'],
   grove: ['Fast finder', 'Stock up by type'],
   velvet: ['The wardrobe', 'Pieces with presence'],
-  pistachio: ['Flavour finder', 'Sweet, spiced or both?'],
+  pistachio: ['Flavour finder', 'Nutty, fruity or both?'],
   harbor: ['Gift guide', 'A piece for every occasion'],
   petal: ['Say it with stems', 'Who are you sending to?'],
   voyage: ['Trip planner', 'How long are you away?'],
@@ -112,8 +112,14 @@ export const GUIDE_COPY: Record<PremiumId, [string, string]> = {
 }
 
 type Steps = { eyebrow: string; heading: string; steps: [string, string][] }
-/** "How it is made", by kind of shop (palette themes use their base's steps). */
+/** "How it is made", by kind of shop (a palette theme without its own uses its base's steps). */
 export const STEPS_COPY: Record<string, Steps> = {
+  couture: { eyebrow: 'In the studio', heading: 'From cloth to evening', steps: [['Drape', 'Satin pinned on the stand until the line is right.'], ['Cut', 'One pattern, cut slowly and by hand.'], ['Fit', 'Worn, walked in and adjusted.']] },
+  summit: { eyebrow: 'Before you go', heading: 'Plan, pack, climb', steps: [['Plan', 'Check the route, the weather and the way back.'], ['Pack', 'Heavy things close to your back.'], ['Climb', 'Start early and turn around when you should.']] },
+  velvet: { eyebrow: 'The craft', heading: 'From thread to celebration', steps: [['Woven', 'Silk and gold thread on the loom.'], ['Embroidered', 'Patterns drawn, then stitched by hand.'], ['Finished', 'Tassels, borders and a careful fold.']] },
+  pistachio: { eyebrow: 'In the kitchen', heading: 'How a tray comes together', steps: [['Crush', 'Pistachios, chopped just before baking.'], ['Bake', 'Small trays, watched closely.'], ['Finish', 'Honey, berries and one more handful.']] },
+  crunch: { eyebrow: 'Snack kitchen', heading: 'How we get the crunch', steps: [['Pick', 'Good nuts, whole grains, real spice.'], ['Roast', 'High heat, small pans, constant tossing.'], ['Pack', 'Sealed as soon as they are cool.']] },
+  citrus: { eyebrow: 'From crate to glass', heading: 'How we make it', steps: [['Pick', 'Ripe, heavy fruit with bright skin.'], ['Press', 'Squeezed and tasted, batch by batch.'], ['Chill', 'Served cold, always over ice.']] },
   hearth: { eyebrow: 'In the workshop', heading: 'Made slowly, on purpose', steps: [['Drawn by hand', 'Every piece starts as a sketch and a sample.'], ['Shaped by makers', 'Clay, oak and wool worked in small batches.'], ['Finished and checked', 'Glazed, oiled or washed, then looked over once more.']] },
   ember: { eyebrow: 'From tree to cup', heading: 'How we roast', steps: [['Picked ripe', 'Beans chosen by taste, lot by lot.'], ['Roasted in small batches', 'Each origin gets its own roast.'], ['Rested and packed', 'Packed when the flavour has settled.']] },
   kinetic: { eyebrow: 'Test, sweat, repeat', heading: 'How a drop gets made', steps: [['Designed with athletes', 'We start with what gets in the way.'], ['Tested in training', 'Worn hard, washed often, then changed.'], ['Released in drops', 'Small runs, so each one is worth the wait.']] },

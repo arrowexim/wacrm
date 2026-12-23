@@ -4,6 +4,7 @@
 // "base"), renamed to its own sample brand. Everything is sample content the
 // owner replaces; no prices, reviews or claims about a real store.
 import type { PremiumCopy, PremiumDemo } from './premium'
+import { PALETTE_WORDS } from './palette-copy'
 import { OWN_PHOTO_SETS, PALETTE_PRODUCTS } from './palette-products'
 import type { HomeKey } from './premium-layouts'
 
@@ -191,10 +192,10 @@ export const PALETTES: Record<PaletteId, PaletteTheme> = {
     features: ['Arched photo hero', 'Gift guide', 'Atelier story', 'Client care FAQ'],
     palette: ['#16284c', '#f4ede4', '#ffb547'], mode: 'dark', serif: true,
     hero: [
-      { eyebrow: 'Spring – Summer', heading: 'Home', accent: 'collections', text: 'Curated pieces for timeless living.', button: 'Explore the collection' },
+      { eyebrow: 'Spring – Summer', heading: 'Evening', accent: 'gold', text: 'Pearl, deep blue stone and warm gold, made to be kept.', button: 'Explore the collection' },
       { eyebrow: 'Made by hand', heading: 'Gifts to', accent: 'treasure', text: 'Pieces made to be given.', button: 'Shop gifts' },
     ],
-    announce: ['New season pieces now online', 'Curated for timeless living'],
+    announce: ['New season pieces now online', 'Pearl, gold and deep blue'],
   },
   petal: {
     name: 'Petal', base: 'maison', brand: 'Petal & Stem', industry: 'Flowers & gifts',
@@ -339,6 +340,8 @@ export function paletteCopy(base: Record<string, PremiumCopy>, demo: Record<stri
     return [id, {
       ...c,
       gallery: c.gallery.startsWith('#') ? `Life with ${t.brand}` : c.gallery,
+      // words written for the theme's own photos
+      ...(OWN_PHOTO_SETS.includes(id) ? PALETTE_WORDS[id] : {}),
       announce: t.announce,
       slides: t.hero.map((x) => ({ heading: `${x.heading} ${x.accent}`, text: x.text, button: x.button })),
     }]

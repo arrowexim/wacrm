@@ -478,7 +478,7 @@ function premiumHome(id: PremiumId): Section[] {
   const guideLook = { editorial: 'Strip', product: 'Cards', ritual: 'Cards', playful: 'Circles', energy: 'Strip', trade: 'Circles' }[lay.id]
   const stepsLook = { editorial: 'Big numbers', product: 'Cards', ritual: 'Timeline', playful: 'Cards', energy: 'Big numbers', trade: 'Cards' }[lay.id]
   const tradeLook = { editorial: 'Split', product: 'Card', ritual: 'Split', playful: 'Card', energy: 'Band', trade: 'Band' }[lay.id]
-  const steps = STEPS_COPY[pal ? pal.base : id]
+  const steps = STEPS_COPY[id] ?? STEPS_COPY[pal!.base]
   const [guideEyebrow, guideHeading] = GUIDE_COPY[id]
   const hero = pal
     ? makeSection('split_hero', { scheme: 1, side: vary(['Right', 'Left']), frame: pal.serif ? vary(['Arch', 'Plain', 'Rounded']) : vary(['Glow', 'Rounded']) }, pal.hero.map((x, i) => ({ type: 'slide', settings: { image: img(i ? 'hero-2' : 'hero'), eyebrow: x.eyebrow, heading: x.heading, accent: x.accent, text: x.text, button_label: x.button, button_link: '/collections/all' } })))
@@ -529,7 +529,7 @@ function premiumPages(id: PremiumId): Partial<Record<TemplateId, Section[]>> {
   const img = (f: string) => themeImage(id, f)
   const lay = layoutOf(id)
   const vary = <T,>(opts: T[]): T => opts[lay.index % opts.length]
-  const steps = STEPS_COPY[isPalette(id) ? PALETTES[id].base : id]
+  const steps = STEPS_COPY[id] ?? STEPS_COPY[PALETTES[id as PaletteId].base]
   const stepsSection = makeSection('process_steps', { eyebrow: steps.eyebrow, heading: steps.heading, layout: vary(['Cards', 'Big numbers']) }, steps.steps.map(([title, text]) => ({ type: 'step', settings: { title, text } })))
   const storyBand = makeSection('image_with_text', { image: img('story'), placement: vary(['Image second', 'Image first']), align: 'Left', scheme: 4 }, [h(c.story.heading), p(c.story.text)])
   const news = makeSection('newsletter', { heading: c.newsletter.heading, text: c.newsletter.text, whatsapp: true, scheme: 4 })

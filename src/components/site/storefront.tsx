@@ -516,7 +516,7 @@ function renderSection(sec: Section, ctx: Ctx, isFirst: boolean): ReactNode {
             {s(st.heading) && <Heading text={s(st.heading)} size="Medium" />}
             <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @2xl:grid-rows-2">
               {tiles.map((b, i) => (
-                <div key={b.id} className={`min-h-56 ${i === 0 ? `@2xl:row-span-2 @2xl:min-h-[460px] ${right ? "@2xl:order-2" : ""}` : ""}`}>
+                <div key={b.id} className={`min-h-56 ${i === 0 ? `@2xl:row-span-2 @2xl:min-h-[460px] ${right && tiles.length > 1 ? "@2xl:col-start-2 @2xl:row-start-1" : ""}` : ""}`}>
                   <CollageTile b={b} ctx={ctx} />
                 </div>
               ))}
@@ -1668,7 +1668,7 @@ function WholesaleInvite({ sec, ctx }: { sec: Section; ctx: Ctx }) {
 function CollectionTabs({ sec, ctx }: { sec: Section; ctx: Ctx }) {
   const st = sec.settings;
   const fromBlocks = sec.blocks.filter((b) => b.on).map((b) => ({ handle: s(b.settings.collection) || "all", label: s(b.settings.label) }));
-  const tabs = (fromBlocks.length ? fromBlocks : ctx.data.collections.slice(0, 4).map((c) => ({ handle: c.handle, label: "" })))
+  const tabs = (fromBlocks.length ? fromBlocks : [{ handle: "all", label: "" }, ...ctx.data.collections.filter((c) => c.handle !== "all").slice(0, 4).map((c) => ({ handle: c.handle, label: "" }))])
     .map((t) => ({ ...t, label: t.label || (t.handle === "all" ? ctx.t("All") : ctx.data.collections.find((c) => c.handle === t.handle)?.name ?? t.handle) }))
     .filter((t) => t.handle === "all" || ctx.data.products.some((p) => p.handle === t.handle));
   const [at, setAt] = useState(0);

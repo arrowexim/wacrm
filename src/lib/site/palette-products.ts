@@ -3,8 +3,11 @@
 import type { DemoProduct } from './premium'
 import type { PaletteId } from './premium-palettes'
 
-/** Themes whose own photo set (hero-2, story, feature, p1 to p6) is in public/themes/<id>. Until then a theme borrows its base theme's photos and products. */
-export const OWN_PHOTO_SETS: readonly PaletteId[] = []
+/** Themes whose own photo set (hero-2, story, feature, p1 to p6) is in public/themes/<id>. A theme left out borrows its base theme's photos and products. */
+export const OWN_PHOTO_SETS: readonly PaletteId[] = [
+  'couture', 'soundwave', 'aurora', 'velour', 'aubergine', 'neon', 'hydra', 'summit', 'nocturne',
+  'marmalade', 'grove', 'velvet', 'pistachio', 'harbor', 'petal', 'voyage', 'crunch', 'citrus',
+]
 
 const x = (name: string, category: string, price: number, description: string, options?: string[]): DemoProduct => ({ name, category, price, description, ...(options ? { options } : {}) })
 const SIZES = ['S', 'M', 'L']
