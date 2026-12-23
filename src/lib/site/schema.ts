@@ -535,9 +535,9 @@ export const SECTIONS: Record<string, SectionDef> = {
   wholesale_invite: {
     name: 'Wholesale invite',
     group: 'template',
-    description: 'Invite salons, shops and brands to buy in bulk; links to your wholesale page or WhatsApp',
+    description: 'Invite shops, brands and resellers to buy in bulk; links to your wholesale page or WhatsApp',
     fields: [
-      { type: 'text', id: 'eyebrow', label: 'Small line above', default: 'For salons, shops and brands', max: 60 },
+      { type: 'text', id: 'eyebrow', label: 'Small line above', default: 'For shops, brands and resellers', max: 60 },
       { type: 'text', id: 'heading', label: 'Heading', default: 'Buy wholesale', max: 120 },
       { type: 'richtext', id: 'text', label: 'Text', default: 'Trade prices, samples before you order, and private-label packing.' },
       { type: 'textarea', id: 'perks', label: 'Points (one per line)', default: 'Trade prices once approved\nSamples before bulk orders\nPrivate label on request', max: 600 },
