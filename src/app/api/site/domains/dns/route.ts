@@ -34,7 +34,7 @@ const shape = (r: ZoneRecord, target: string) => ({
   store: isStoreRecord({ type: r.type, host: r.host ?? '', answer: r.answer }, target),
 })
 
-const fail = (e: unknown) => NextResponse.json({ error: e instanceof NamecomError ? e.message : e instanceof Error ? e.message : 'Name.com did not answer.' }, { status: e instanceof NamecomError && e.status < 500 ? 400 : 502 })
+const fail = (e: unknown) => NextResponse.json({ error: (e instanceof Error ? e.message : '').replace(/Name\.com/g, 'The domain service') || 'The domain service did not answer.' }, { status: e instanceof NamecomError && e.status < 500 ? 400 : 502 })
 
 export async function GET(request: Request) {
   try {

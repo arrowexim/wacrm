@@ -27,15 +27,29 @@ const COUNTRIES = [["IN", "India"], ["US", "United States"], ["GB", "United King
 
 function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: boolean; owner: boolean; onClose: () => void; onDone: () => void }) {
   const [years, setYears] = useState(1);
+  const [quotes, setQuotes] = useState<{ years: number; price: number; cost?: number }[] | null>(null);
+  // The owner can look at the dialog as a customer sees it.
+  const [asCustomer, setAsCustomer] = useState(false);
+  const mine = owner && !asCustomer;
   const [use, setUse] = useState<"store" | "app">("store");
   const [f, setF] = useState({ firstName: "", lastName: "", companyName: "", address1: "", city: "", state: "", zip: "", country: "IN", email: "", phone: "+91" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  useEffect(() => {
+    let on = true;
+    void fetch("/api/site/domains/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "quote", domain: hit.domain }) })
+      .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
+      .then(({ ok, d }) => { if (!on) return; if (ok) { setQuotes(d.quotes); if (!d.quotes.some((x: { years: number }) => x.years === 1)) setYears(d.quotes[0].years); } else { setQuotes([]); setErr(d.error || "Could not get the price."); } })
+      .catch(() => { if (on) { setQuotes([]); setErr("Could not get the price. Check your connection."); } });
+    return () => { on = false; };
+  }, [hit.domain]);
+  const amount = (x: { price: number; cost?: number } | undefined) => (x ? (mine ? x.cost ?? x.price : x.price) : null);
+  const total = amount(quotes?.find((x) => x.years === years));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
   async function pay() {
     setBusy(true);
     setErr("");
-    const r = await fetch("/api/site/domains/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "buy", domain: hit.domain, years, contact: f, use }) });
+    const r = await fetch("/api/site/domains/shop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "buy", domain: hit.domain, years, contact: f, use, shown: total }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok && d.registered) { toast.success(`${d.domain} is registered${d.test ? " (test)" : ""}. Cost $${Number(d.cost).toFixed(2)} from your Name.com account.`); onDone(); return; }
     if (!r.ok || !d.approveUrl) { setBusy(false); setErr(d.error || "Could not start the payment."); return; }
@@ -51,18 +65,22 @@ function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: bool
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-2 hover:bg-[#f4f2fa]"><X className="size-4" /></button>
         </div>
-        {test && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Test mode: the domain is registered in Name.com&apos;s sandbox, not for real.</p>}
+        {test && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Test mode: this is a practice purchase. The domain is not registered for real.</p>}
         <div className="mb-4 flex flex-wrap gap-2">
-          {[1, 2, 3, 5].map((y) => (
+          {quotes === null && <p className="flex items-center gap-2 text-sm text-[#6b6280]"><Loader2 className="size-4 animate-spin" /> Getting the price</p>}
+          {quotes?.map(({ years: y, ...x }) => (
             <button key={y} type="button" onClick={() => setYears(y)} aria-pressed={years === y} className={`rounded-xl border px-4 py-2 text-sm ${years === y ? "border-[#140f22] bg-[#140f22] text-white" : "hover:bg-[#f4f2fa]"}`}>
-              {y} year{y > 1 ? "s" : ""} · {usd((hit.price ?? 0) * y)}
+              {y} year{y > 1 ? "s" : ""} · {usd(amount(x))}
             </button>
           ))}
         </div>
         {owner && (
+          <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={asCustomer} onChange={(e) => setAsCustomer(e.target.checked)} /> See this as a customer</label>
+        )}
+        {mine && (
           <div className="mb-4 rounded-2xl border border-[#4f46e5]/30 bg-[#f6f3ff] p-3 text-sm">
             <p className="font-semibold">OrchidBird owner purchase</p>
-            <p className="mb-2 text-xs text-[#6b6280]">No PayPal: Name.com charges your reseller account at cost.</p>
+            <p className="mb-2 text-xs text-[#6b6280]">Only you see this box. No PayPal: Name.com charges your reseller account at cost. Customers pay the full price with PayPal.</p>
             <div className="flex gap-2">
               {(["store", "app"] as const).map((u) => (
                 <button key={u} type="button" onClick={() => setUse(u)} aria-pressed={use === u} className={`rounded-xl border px-3 py-1.5 text-xs ${use === u ? "border-[#140f22] bg-[#140f22] text-white" : "bg-white"}`}>
@@ -88,9 +106,9 @@ function BuyDialog({ hit, test, owner, onClose, onDone }: { hit: Hit; test: bool
         </div>
         {err && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{err}</p>}
         <div className="mt-4 flex items-center gap-3 border-t pt-4">
-          <div className="flex-1 text-sm"><p className="font-semibold">{usd((hit.price ?? 0) * years)}</p><p className="text-xs text-[#6b6280]">Renews at {usd(hit.renewal)}/year · auto-renew on · free WHOIS privacy</p></div>
-          <button type="button" onClick={() => void pay()} disabled={busy} className="flex h-11 items-center gap-2 rounded-xl bg-[#4f46e5] px-5 text-sm font-semibold text-white disabled:opacity-60">
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />} {owner ? "Register now" : "Pay with PayPal"}
+          <div className="flex-1 text-sm"><p className="font-semibold">{usd(total)}{years > 1 ? ` for ${years} years` : " for the first year"}</p><p className="text-xs text-[#6b6280]">Renews at {usd(hit.renewal)}/year after that · WHOIS privacy included where the extension allows</p></div>
+          <button type="button" onClick={() => void pay()} disabled={busy || total === null || (owner && asCustomer)} className="flex h-11 items-center gap-2 rounded-xl bg-[#4f46e5] px-5 text-sm font-semibold text-white disabled:opacity-60">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />} {mine ? "Register now" : "Pay with PayPal"}
           </button>
         </div>
         <p className="mt-2 text-[11px] text-[#6b6280]">Domains can&apos;t be refunded once registered. After payment the domain is connected to your store automatically.</p>
@@ -214,7 +232,7 @@ export function DomainShop({ onBought }: { onBought?: () => void }) {
                   <span className="min-w-0 flex-1 truncate font-medium">{h.domain}{h.premium && <span className="ml-2 rounded-full bg-[#f1edff] px-2 py-0.5 text-[11px] text-[#4b32c8]">Premium</span>}</span>
                   {h.available ? (
                     <>
-                      <span className="text-right text-sm"><b>{usd(h.price)}</b><span className="text-[#6b6280]">/yr</span></span>
+                      <span className="text-right text-sm"><b>{usd(h.price)}</b><span className="text-[#6b6280]"> first year</span>{h.renewal !== null && <span className="block text-xs text-[#6b6280]">then {usd(h.renewal)}/yr</span>}</span>
                       <button type="button" onClick={() => setBuy(h)} className="h-9 rounded-xl bg-[#4f46e5] px-4 text-sm font-semibold text-white">Buy</button>
                     </>
                   ) : <span className="text-xs text-[#6b6280]">Taken</span>}

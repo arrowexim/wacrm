@@ -82,6 +82,14 @@ export async function searchDomains(c: NamecomCreds, keyword: string, tlds?: str
   return j.results ?? []
 }
 
+/** What Name.com will charge in total for this many years. The first year is
+ *  often a promotion, so years must never be multiplied from it. */
+export async function priceForYears(c: NamecomCreds, domain: string, years: number): Promise<number> {
+  const j = await call<{ purchasePrice?: number }>(c, 'GET', `/core/v1/domains/${encodeURIComponent(domain)}:getPricing?years=${years}`)
+  if (typeof j.purchasePrice !== 'number' || !(j.purchasePrice > 0)) throw new NamecomError('Name.com gave no price for that many years.', 502)
+  return j.purchasePrice
+}
+
 /** One exact domain: available, and at what price. */
 export async function lookupDomain(c: NamecomCreds, domain: string): Promise<SearchHit | null> {
   const hits = await searchDomains(c, domain)
@@ -153,6 +161,17 @@ export async function accountBalance(c: NamecomCreds): Promise<number | null> {
 export function retailPrice(cost: number, markupPct: number, minMargin: number): number {
   const target = Math.max(cost * (1 + markupPct / 100), cost + minMargin)
   return Math.ceil(target) - 0.01
+}
+
+/** Retail total for several years: the markup on the real total, at least the minimum margin for each year. */
+export function retailTotal(totalCost: number, years: number, markupPct: number, minMargin: number): number {
+  return Math.round(retailPrice(totalCost, markupPct, minMargin * years) * 100) / 100
+}
+
+/** An error a customer may read: OrchidBird sells the domain, so account and registrar details stay with the owner. */
+export function customerError(message: string | null | undefined): string | null {
+  if (!message) return null
+  return /name\.com|token|username|balance|credit|fund/i.test(message) ? 'We could not finish this automatically. Write to hello@orchidbird.com and we will sort it out.' : message
 }
 
 const NAME = /^[A-Za-z][A-Za-z .'-]{0,59}$/

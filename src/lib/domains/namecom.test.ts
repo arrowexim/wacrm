@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { cleanContact, namecomBase, namecomUser, retailPrice } from './namecom'
+import { cleanContact, customerError, namecomBase, namecomUser, retailPrice, retailTotal } from './namecom'
 
 describe('Name.com helpers', () => {
   it('prices with markup and a minimum margin, ending .99', () => {
     expect(retailPrice(10.99, 30, 3)).toBe(14.99)
     expect(retailPrice(2, 30, 3)).toBe(4.99)
+  })
+  it('prices several years from the real total, never the promo year times the years', () => {
+    // $1.99 the first year, $75 the second: two years cost $76.99
+    expect(retailTotal(76.99, 2, 30, 3)).toBe(100.99)
+    expect(retailTotal(4, 2, 30, 3)).toBe(9.99)
+  })
+  it('hides registrar account details from customers', () => {
+    expect(customerError('Name.com answered 402: insufficient balance')).not.toMatch(/name\.com|balance/i)
+    expect(customerError(null)).toBeNull()
   })
   it('uses the sandbox user and host in test mode', () => {
     expect(namecomBase('test')).toBe('https://api.dev.name.com')

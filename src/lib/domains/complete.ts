@@ -10,12 +10,12 @@ import { ensureOnHosting, hostingConfig } from '@/lib/hosting/hostinger'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function completeDomainOrder(db: SupabaseClient, cfg: RegistrarConfig, o: any, opts: { connectStore?: boolean } = {}): Promise<{ ok: boolean; error?: string }> {
   try {
-    const perYear = Number(o.cost_usd) / Number(o.years)
     const reg = await registerDomain(cfg, {
       domain: o.domain,
       years: o.years,
       contact: o.contact as Contact,
-      premiumPrice: o.premium ? perYear : undefined,
+      // a premium name needs the total for the same number of years
+      premiumPrice: o.premium ? Number(o.cost_usd) : undefined,
       idempotencyKey: `orchidra-${o.id}`,
     })
     await db.from('domain_orders').update({
